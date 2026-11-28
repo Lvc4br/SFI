@@ -194,11 +194,11 @@ Este arquivo é a referência única para design e roadmap. Atualizar o conteúd
 
 - Frontend agora autentica com cadastro/login, valida sessão e renova access token usando refresh token com coordenação de chamadas concorrentes.
 - Primeiro acesso sem conta mostra orientação para cadastrar a primeira conta; o saldo disponível não soma valores de cartões de crédito como dinheiro disponível.
-- Perfil permite cadastrar contas e categorias e alterar a senha. A alteração invalida a sessão e exige novo login, conforme contrato da API.
-- Início consome resumo, saldos e movimentações reais da API; sem valores financeiros fictícios.
-- Movimentações permite registrar receitas/despesas, pesquisar por descrição, filtrar por tipo e carregar páginas adicionais (200 por chamada).
-- Planejar lista orçamentos do mês atual com gasto, limite, restante, percentual e estado; permite criar orçamento por categoria usando os endpoints existentes.
-- Tema, navegação adaptável e estados de sincronização foram mantidos; a busca local considera os registros já carregados, não substitui filtro de servidor.
-- Lacunas restantes: edição/detalhe e reversão de movimentações na UI; transferências; edição/remoção de contas, categorias e orçamentos; recorrências e previsão na UI; listas de compras (API e UI); testes automatizados de componentes/fluxos e QA assistivo/manual.
+- Perfil permite cadastrar contas e categorias e alterar a senha. A alteração invalida a sessão e exige novo login, conforme contrato da API. Sessões renovam access token via refresh token com coordenação de chamadas concorrentes.
+- Início consome resumo, saldos e movimentações reais da API; sem valores financeiros fictícios. O saldo disponível exclui cartões de crédito, e os totais de fluxo excluem transferências internas e movimentações estornadas.
+- Movimentações permite registrar receitas/despesas com data/hora escolhida, pesquisar por descrição, filtrar por tipo e carregar páginas adicionais (200 por chamada). Correções de lançamentos são feitas por estorno compensatório, preservando o histórico; a API expõe os vínculos de transferência/estorno.
+- Planejar lista orçamentos do mês atual com gasto, limite, restante, percentual e estado; permite criar orçamento por categoria. Inclui gestão de recorrências (criar, pausar/retomar) e previsão dos próximos 30 dias, identificada como estimativa.
+- Tema, navegação adaptável e estados de sincronização foram mantidos; a busca local considera os registros já carregados, não substitui filtro de servidor. Transferências entre contas podem ser criadas e desfeitas pelo histórico com lançamentos compensatórios.
+- Lacunas restantes: tela de detalhes e edição de lançamentos; gestão/edição/remoção de contas, categorias e orçamentos; filtros server-side e paginação com total; listas de compras (API e UI); testes automatizados de componentes/fluxos, auditoria com leitor de tela e QA de performance/segurança.
 - A interface usa armazenamento de sessão do navegador para tokens; avaliar migração para cookies HttpOnly/SameSite antes de produção, conforme arquitetura de autenticação disponível.
 

@@ -25,7 +25,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
 const money = (value: string|number, currency="BRL") => new Intl.NumberFormat("pt-BR",{style:"currency",currency}).format(Number(value||0));
 const parseMoney=(value:string)=>{const raw=value.trim().replace(/\s/g,"");return Number(raw.includes(",")?raw.replace(/\./g,"").replace(",","."):raw)};
 const dateLabel = (value:string) => new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(value));
-function readTheme(): Theme { try { const saved=sessionStorage.getItem("sfi-theme"); if(saved==="light"||saved==="dark")return saved; return matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"; } catch { return "light"; } }
+function readTheme(): Theme { try { const saved=localStorage.getItem("sfi-theme"); if(saved==="light"||saved==="dark")return saved; return matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"; } catch { return "light"; } }
 function token(key:string){try{return sessionStorage.getItem("sfi-"+key)}catch{return null}}
 function saveTokens(data:TokenResponse){try{sessionStorage.setItem("sfi-access",data.access_token);sessionStorage.setItem("sfi-refresh",data.refresh_token)}catch{}}
 function clearTokens(){try{sessionStorage.removeItem("sfi-access");sessionStorage.removeItem("sfi-refresh")}catch{}}
@@ -76,7 +76,7 @@ function App(){
   const [recurrenceOpen,setRecurrenceOpen]=useState(false); const [recurrenceType,setRecurrenceType]=useState<"income"|"expense">("expense"); const [recurrenceAmount,setRecurrenceAmount]=useState(""); const [recurrenceDescription,setRecurrenceDescription]=useState(""); const [recurrenceAccount,setRecurrenceAccount]=useState(""); const [recurrenceCategory,setRecurrenceCategory]=useState(""); const [recurrenceFrequency,setRecurrenceFrequency]=useState<"weekly"|"monthly"|"yearly">("monthly"); const [recurrenceStart,setRecurrenceStart]=useState(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}); const [recurrenceError,setRecurrenceError]=useState(""); const [recurrenceSaving,setRecurrenceSaving]=useState(false);
   const [budgetOpen,setBudgetOpen]=useState(false); const [budgetCategory,setBudgetCategory]=useState(""); const [budgetLimit,setBudgetLimit]=useState(""); const [budgetError,setBudgetError]=useState(""); const [budgetSaving,setBudgetSaving]=useState(false);
 
-  useEffect(()=>{document.documentElement.dataset.theme=theme;try{sessionStorage.setItem("sfi-theme",theme)}catch{}},[theme]);
+  useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem("sfi-theme",theme)}catch{}},[theme]);
   const loadData=useCallback(async()=>{
     setDataBusy(true);setDataError("");
     try{

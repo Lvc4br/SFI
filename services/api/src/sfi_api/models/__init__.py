@@ -1,6 +1,7 @@
 from sfi_api.models.base import Base
 from sfi_api.models.finance import Account, Budget, Category, Transaction, Transfer
 from sfi_api.models.recurrence import Recurrence
+from sfi_api.models.shopping import ShoppingList, ShoppingListItem
 from sfi_api.models.refresh_token import RefreshToken
 from sfi_api.models.revoked_access_token import RevokedAccessToken
 from sfi_api.models.transfer_reversal import TransferReversal
@@ -13,6 +14,8 @@ __all__ = [
     "Category",
     "Recurrence",
     "RefreshToken",
+    "ShoppingList",
+    "ShoppingListItem",
     "RevokedAccessToken",
     "Transaction",
     "Transfer",

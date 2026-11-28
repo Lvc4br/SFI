@@ -210,7 +210,10 @@ async def update_shopping_item(
             )
         )
         if category is None:
-            raise HTTPException(status_code=422, detail="Selecione uma categoria de despesa válida.")
+            raise HTTPException(
+                status_code=422,
+                detail="Selecione uma categoria de despesa válida.",
+            )
     for key, value in updates.items():
         setattr(item, key, value)
     await session.commit()

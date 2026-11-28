@@ -37,7 +37,9 @@ class ShoppingItemCreate(BaseModel):
 class ShoppingItemUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     quantity: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=3)
-    estimated_unit_price: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=2)
+    estimated_unit_price: Decimal | None = Field(
+        default=None, ge=0, max_digits=18, decimal_places=2
+    )
     category_id: uuid.UUID | None = None
 
     @field_validator("name")

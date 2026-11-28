@@ -100,7 +100,7 @@ function App(){
         request<Forecast>("/finance/cash-flow/forecast?start_date="+date(now)+"&end_date="+date(forecastEnd)),
         request<TransferHistory[]>("/finance/transfers?limit=100&offset=0")
       ]);
-      setSummary(s);setTransactions(t);setHasMore(t.length===200);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingLists(sl);setShoppingListActive(current=>current||sl[0]?.id||"");setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
+      setSummary(s);setTransactions(t);setHasMore(t.length===200);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingLists(sl);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
     }catch(error){setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.")}
     finally{setDataBusy(false)}
   },[]);
@@ -143,7 +143,7 @@ function App(){
     setShoppingBusy(true);
     try{
       const created=await request<ShoppingList>("/planning/shopping-lists",{method:"POST",body:JSON.stringify({name:shoppingListName.trim()})});
-      setShoppingListName("");setShoppingLists(current=>[created,...current]);setShoppingListActive(created.id);
+      setShoppingListName("");setShoppingLists(current=>[created,...current]);
       await loadData();
     }catch(error){setShoppingError(error instanceof Error?error.message:"Não foi possível criar a lista.")}
     finally{setShoppingBusy(false)}

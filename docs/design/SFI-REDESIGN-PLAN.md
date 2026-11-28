@@ -226,3 +226,12 @@ Este arquivo é a referência única para design e roadmap. Atualizar o conteúd
 
 
 - A primeira execução de CI deste hardening encontrou somente problemas de lint (ordenação de imports e linhas longas); os testes de frontend passaram. Os pontos de lint foram corrigidos e a validação foi reenviada.
+
+
+## Registro de execução — 28/11/2026 (gate de hardening e regressão de acessibilidade)
+
+- CI #46203056248 concluída com sucesso nos dois jobs: testes/build web e Ruff/pytest/smoke de migrações PostgreSQL 16 da API.
+- O hardening de configuração de produção foi validado pela CI; isso não equivale a auditoria integral nem autoriza deploy.
+- Adicionado teste automatizado de contrato que verifica se todos os diálogos possuem `role="dialog"`, `aria-modal="true"` e título associado por `aria-labelledby`.
+- O teste também protege a presença do fluxo de teclado para Escape, Tab e restauração do foco.
+- Limitação: é uma verificação estática de regressão; não substitui testes de interação em navegador, leitor de tela ou auditoria WCAG.

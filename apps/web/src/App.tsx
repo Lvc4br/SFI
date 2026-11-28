@@ -45,7 +45,7 @@ function App(){
   const [accountOpen,setAccountOpen]=useState(false); const [accountName,setAccountName]=useState(""); const [accountType,setAccountType]=useState("checking"); const [openingBalance,setOpeningBalance]=useState("0"); const [accountError,setAccountError]=useState(""); const [accountSaving,setAccountSaving]=useState(false);
   const [formOpen,setFormOpen]=useState(false); const [formType,setFormType]=useState<"income"|"expense">("expense");
   const [amount,setAmount]=useState(""); const [description,setDescription]=useState(""); const [accountId,setAccountId]=useState(""); const [categoryId,setCategoryId]=useState(""); const [formError,setFormError]=useState(""); const [saving,setSaving]=useState(false);
-  const [movementSearch,setMovementSearch]=useState(""); const [movementType,setMovementType]=useState("all");
+  const [movementSearch,setMovementSearch]=useState(""); const [movementType,setMovementType]=useState("all"); const [hasMore,setHasMore]=useState(false); const [loadingMore,setLoadingMore]=useState(false);
   const [categoryOpen,setCategoryOpen]=useState(false); const [categoryName,setCategoryName]=useState(""); const [categoryType,setCategoryType]=useState<"income"|"expense">("expense"); const [categoryError,setCategoryError]=useState(""); const [categorySaving,setCategorySaving]=useState(false);
   const [budgetOpen,setBudgetOpen]=useState(false); const [budgetCategory,setBudgetCategory]=useState(""); const [budgetLimit,setBudgetLimit]=useState(""); const [budgetError,setBudgetError]=useState(""); const [budgetSaving,setBudgetSaving]=useState(false);
 
@@ -62,7 +62,7 @@ function App(){
         request<Account[]>("/finance/accounts"),request<Category[]>("/finance/categories"),
         request<Budget[]>("/finance/budgets?period="+period)
       ]);
-      setSummary(s);setTransactions(t);setAccounts(a);setCategories(c);setBudgets(b);setAccountId(current=>current||a[0]?.id||"");
+      setSummary(s);setTransactions(t);setHasMore(t.length===200);setAccounts(a);setCategories(c);setBudgets(b);setAccountId(current=>current||a[0]?.id||"");
     }catch(error){setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.")}
     finally{setDataBusy(false)}
   },[]);
@@ -89,6 +89,16 @@ function App(){
     catch(error){setAccountError(error instanceof Error?error.message:"Não foi possível cadastrar a conta.")}
     finally{setAccountSaving(false)}
   }
+  async function loadMoreTransactions(){
+    if(loadingMore||!hasMore)return;
+    setLoadingMore(true);
+    try{
+      const next=await request<Transaction[]>("/finance/transactions?limit=200&offset="+transactions.length);
+      setTransactions(current=>[...current,...next]);setHasMore(next.length===200);
+    }catch(error){setDataError(error instanceof Error?error.message:"Não foi possível carregar mais movimentações.")}
+    finally{setLoadingMore(false)}
+  }
+
   async function submitCategory(event:FormEvent){
     event.preventDefault();setCategoryError("");
     if(!categoryName.trim()){setCategoryError("Informe um nome para a categoria.");return}
@@ -176,7 +186,7 @@ function App(){
           <TransactionList items={transactions.slice(0,6)} accounts={accounts} busy={dataBusy}/>
           <div className="quick-actions"><button className="primary-button" onClick={()=>{setFormType("expense");setFormOpen(true)}}>＋ Adicionar movimentação</button><button className="secondary-button" onClick={()=>setSection("planejar")}>Planejar meu mês</button></div>
         </>}
-        {section==="movimentacoes"&&<><div className="section-heading"><div><span className="eyebrow">SEU HISTÓRICO</span><h2>Todas as movimentações</h2><p>{transactions.length} registros carregados</p></div><button className="primary-button" onClick={()=>setFormOpen(true)}>＋ Adicionar</button></div><div className="movement-filters"><label className="search-field"><span>Buscar</span><input aria-label="Buscar movimentações" value={movementSearch} onChange={e=>setMovementSearch(e.target.value)} placeholder="Descrição da movimentação"/></label><label className="filter-field"><span>Tipo</span><select value={movementType} onChange={e=>setMovementType(e.target.value)}><option value="all">Todos</option><option value="income">Receitas</option><option value="expense">Despesas</option></select></label></div><TransactionList items={visibleTransactions} accounts={accounts} busy={dataBusy}/>{!dataBusy&&visibleTransactions.length===0&&transactions.length>0&&<p className="muted">Nenhuma movimentação corresponde aos filtros.</p>}</>}
+        {section==="movimentacoes"&&<><div className="section-heading"><div><span className="eyebrow">SEU HISTÓRICO</span><h2>Todas as movimentações</h2><p>{transactions.length} registros carregados</p></div><button className="primary-button" onClick={()=>setFormOpen(true)}>＋ Adicionar</button></div><div className="movement-filters"><label className="search-field"><span>Buscar</span><input aria-label="Buscar movimentações" value={movementSearch} onChange={e=>setMovementSearch(e.target.value)} placeholder="Descrição da movimentação"/></label><label className="filter-field"><span>Tipo</span><select value={movementType} onChange={e=>setMovementType(e.target.value)}><option value="all">Todos</option><option value="income">Receitas</option><option value="expense">Despesas</option></select></label></div><TransactionList items={visibleTransactions} accounts={accounts} busy={dataBusy}/>{!dataBusy&&visibleTransactions.length===0&&transactions.length>0&&<p className="muted">Nenhuma movimentação corresponde aos filtros.</p>}{hasMore&&movementSearch===""&&movementType==="all"&&<div className="load-more-row"><button className="secondary-button" onClick={()=>void loadMoreTransactions()} disabled={loadingMore}>{loadingMore?"Carregando…":"Carregar mais movimentações"}</button></div>}</>}
         {section==="planejar"&&<><div className="section-heading"><div><span className="eyebrow">ORGANIZAÇÃO DO MÊS</span><h2>Orçamentos por categoria</h2><p>Acompanhe quanto planejou gastar e quanto já foi utilizado.</p></div><button className="primary-button" onClick={()=>setBudgetOpen(true)}>＋ Criar orçamento</button></div>{budgets.length===0?<section className="empty-panel"><span className="empty-symbol">▤</span><h2>Seu planejamento começa aqui.</h2><p>Crie um limite para uma categoria de despesa e acompanhe o valor restante ao longo do mês.</p></section>:<section className="budget-grid">{budgets.map(b=><article className="budget-card" key={b.id}><div className="budget-card-heading"><strong>{b.category_name}</strong><span className={b.status==="over_limit"?"budget-status over":b.status==="reached_limit"?"budget-status reached":"budget-status"}>{b.status==="over_limit"?"Acima do limite":b.status==="reached_limit"?"Limite atingido":"Dentro do limite"}</span></div><strong className="budget-remaining">{money(b.remaining_amount,b.currency)}</strong><span className="muted">restantes de {money(b.limit_amount,b.currency)}</span><div className="budget-track" role="progressbar" aria-label={"Uso do orçamento de "+b.category_name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,Number(b.usage_percent))}><span style={{width:Math.min(100,Math.max(0,Number(b.usage_percent)))+"%"}}/></div><div className="budget-card-footer"><span>Usado: {money(b.spent_amount,b.currency)}</span><strong>{Number(b.usage_percent).toLocaleString("pt-BR",{maximumFractionDigits:0})}%</strong></div></article>)}</section>}<p className="muted planning-note">Os valores refletem as despesas registradas no mês atual. Listas de compras e previsões ainda não estão disponíveis.</p></>}
         {section==="perfil"&&<section className="profile-grid"><article className="feature-card"><span className="eyebrow">SUA CONTA</span><h3>{user.email}</h3><p>Conta criada em {dateLabel(user.created_at)}.</p><button onClick={logout}>Sair da conta →</button></article><article className="feature-card"><span className="eyebrow">CONTAS FINANCEIRAS</span><h3>{accounts.length} {accounts.length===1?"conta cadastrada":"contas cadastradas"}</h3><p>{accounts.map(a=>a.name).join(", ")||"Nenhuma conta cadastrada ainda."}</p><button onClick={()=>setAccountOpen(true)}>＋ Cadastrar conta</button></article><article className="feature-card"><span className="eyebrow">CATEGORIAS</span><h3>{categories.length} categorias</h3><p>{categories.map(c=>c.name).join(", ")||"Crie categorias para classificar receitas e despesas."}</p><button onClick={()=>setCategoryOpen(true)}>＋ Criar categoria</button></article></section>}
         <footer className="page-footer"><span>SFI · Sistema Financeiro Inteligente</span><span>{dataBusy?"Atualizando dados…":"Dados sincronizados com a API"}</span></footer>

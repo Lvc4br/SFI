@@ -51,7 +51,7 @@ class ShoppingItemUpdate(BaseModel):
 
 class ShoppingItemComplete(BaseModel):
     account_id: uuid.UUID
-    actual_total: Decimal = Field(ge=0, max_digits=18, decimal_places=2)
+    actual_total: Decimal = Field(gt=0, max_digits=18, decimal_places=2)
     occurred_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     idempotency_key: str = Field(min_length=16, max_length=100)
 

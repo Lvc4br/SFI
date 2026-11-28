@@ -38,7 +38,7 @@ async def _list_response(session: AsyncSession, shopping_list: ShoppingList) -> 
         (
             item.quantity * item.estimated_unit_price
             for item in items
-            if item.estimated_unit_price is not None and not item.is_completed
+            if item.estimated_unit_price is not None
         ),
         Decimal("0.00"),
     )
@@ -142,6 +142,8 @@ async def delete_shopping_list(
                 status_code=409,
                 detail="Esta lista contém compras registradas no financeiro e não pode ser excluída.",
             )
+    for item in items.all():
+        await session.delete(item)
     await session.delete(shopping_list)
     await session.commit()
 

@@ -10,15 +10,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
 from sfi_api.models.finance import Account, Budget, Category, Transaction, Transfer
+from sfi_api.models.recurrence import Recurrence
+from sfi_api.models.shopping import ShoppingListItem
 from sfi_api.models.transfer_reversal import TransferReversal
 from sfi_api.models.user import User
 from sfi_api.schemas.finance import (
     AccountCreate,
     AccountResponse,
+    AccountUpdate,
     BudgetCreate,
     BudgetResponse,
+    BudgetUpdate,
     CategoryCreate,
     CategoryResponse,
+    CategoryUpdate,
     TransactionCreate,
     TransactionResponse,
     TransactionReversalResponse,
@@ -54,6 +59,62 @@ async def list_accounts(
     return [AccountResponse.model_validate(item) for item in result.all()]
 
 
+@router.patch("/accounts/{account_id}", response_model=AccountResponse)
+async def update_account(
+    account_id: uuid.UUID,
+    payload: AccountUpdate,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> AccountResponse:
+    account = await session.scalar(
+        select(Account).where(Account.id == account_id, Account.user_id == user.id)
+    )
+    if account is None:
+        raise HTTPException(status_code=404, detail="Conta não encontrada.")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(account, key, value)
+    await session.commit()
+    await session.refresh(account)
+    return AccountResponse.model_validate(account)
+
+
+@router.delete("/accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(
+    account_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> None:
+    account = await session.scalar(
+        select(Account).where(Account.id == account_id, Account.user_id == user.id)
+    )
+    if account is None:
+        raise HTTPException(status_code=404, detail="Conta não encontrada.")
+    transaction_count = await session.scalar(
+        select(func.count(Transaction.id)).where(
+            Transaction.user_id == user.id, Transaction.account_id == account_id
+        )
+    )
+    transfer_count = await session.scalar(
+        select(func.count(Transfer.id)).where(
+            Transfer.user_id == user.id,
+            (Transfer.source_account_id == account_id)
+            | (Transfer.destination_account_id == account_id),
+        )
+    )
+    recurrence_count = await session.scalar(
+        select(func.count(Recurrence.id)).where(
+            Recurrence.user_id == user.id, Recurrence.account_id == account_id
+        )
+    )
+    if transaction_count or transfer_count or recurrence_count:
+        raise HTTPException(
+            status_code=409,
+            detail="Esta conta já possui histórico financeiro e não pode ser excluída.",
+        )
+    await session.delete(account)
+    await session.commit()
+
+
 @router.post("/categories", response_model=CategoryResponse, status_code=status.HTTP_201_CREATED)
 async def create_category(
     payload: CategoryCreate,
@@ -85,6 +146,68 @@ async def list_categories(
         query = query.where(Category.category_type == category_type)
     result = await session.scalars(query.order_by(Category.name.asc()))
     return [CategoryResponse.model_validate(item) for item in result.all()]
+
+
+@router.patch("/categories/{category_id}", response_model=CategoryResponse)
+async def update_category(
+    category_id: uuid.UUID,
+    payload: CategoryUpdate,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> CategoryResponse:
+    category = await session.scalar(
+        select(Category).where(Category.id == category_id, Category.user_id == user.id)
+    )
+    if category is None:
+        raise HTTPException(status_code=404, detail="Categoria não encontrada.")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(category, key, value)
+    try:
+        await session.commit()
+        await session.refresh(category)
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Já existe uma categoria com este nome e tipo.",
+        ) from None
+    return CategoryResponse.model_validate(category)
+
+
+@router.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_category(
+    category_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> None:
+    category = await session.scalar(
+        select(Category).where(Category.id == category_id, Category.user_id == user.id)
+    )
+    if category is None:
+        raise HTTPException(status_code=404, detail="Categoria não encontrada.")
+    counts = await session.execute(
+        select(
+            select(func.count(Transaction.id)).where(
+                Transaction.user_id == user.id, Transaction.category_id == category_id
+            ).scalar_subquery(),
+            select(func.count(Budget.id)).where(
+                Budget.user_id == user.id, Budget.category_id == category_id
+            ).scalar_subquery(),
+            select(func.count(Recurrence.id)).where(
+                Recurrence.user_id == user.id, Recurrence.category_id == category_id
+            ).scalar_subquery(),
+            select(func.count(ShoppingListItem.id)).where(
+                ShoppingListItem.user_id == user.id, ShoppingListItem.category_id == category_id
+            ).scalar_subquery(),
+        )
+    )
+    if any(counts.one()):
+        raise HTTPException(
+            status_code=409,
+            detail="Esta categoria está vinculada a registros e não pode ser excluída.",
+        )
+    await session.delete(category)
+    await session.commit()
 
 
 @router.post(
@@ -157,6 +280,23 @@ async def create_transaction(
             status_code=status.HTTP_409_CONFLICT,
             detail="Conflito ao registrar movimentação; confira a chave de idempotência.",
         ) from None
+    return TransactionResponse.model_validate(transaction)
+
+
+@router.get("/transactions/{transaction_id}", response_model=TransactionResponse)
+async def get_transaction(
+    transaction_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> TransactionResponse:
+    transaction = await session.scalar(
+        select(Transaction).where(
+            Transaction.id == transaction_id,
+            Transaction.user_id == user.id,
+        )
+    )
+    if transaction is None:
+        raise HTTPException(status_code=404, detail="Movimentação não encontrada.")
     return TransactionResponse.model_validate(transaction)
 
 
@@ -280,6 +420,43 @@ async def create_budget(
             detail="Já existe um orçamento para esta categoria neste mês.",
         ) from None
     return await _budget_response(session, user.id, budget, category)
+
+
+@router.patch("/budgets/{budget_id}", response_model=BudgetResponse)
+async def update_budget(
+    budget_id: uuid.UUID,
+    payload: BudgetUpdate,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> BudgetResponse:
+    budget = await session.scalar(
+        select(Budget).where(Budget.id == budget_id, Budget.user_id == user.id)
+    )
+    if budget is None:
+        raise HTTPException(status_code=404, detail="Orçamento não encontrado.")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(budget, key, value)
+    await session.commit()
+    await session.refresh(budget)
+    category = await session.scalar(
+        select(Category).where(Category.id == budget.category_id, Category.user_id == user.id)
+    )
+    return await _budget_response(session, user.id, budget, category)
+
+
+@router.delete("/budgets/{budget_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_budget(
+    budget_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> None:
+    budget = await session.scalar(
+        select(Budget).where(Budget.id == budget_id, Budget.user_id == user.id)
+    )
+    if budget is None:
+        raise HTTPException(status_code=404, detail="Orçamento não encontrado.")
+    await session.delete(budget)
+    await session.commit()
 
 
 @router.get("/budgets", response_model=list[BudgetResponse])

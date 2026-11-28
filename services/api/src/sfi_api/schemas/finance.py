@@ -36,12 +36,40 @@ class CategoryCreate(BaseModel):
         return value
 
 
+class AccountUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+
+    @field_validator("name")
+    @classmethod
+    def trim_account_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        value = value.strip()
+        if not value:
+            raise ValueError("O nome da conta não pode ficar vazio.")
+        return value
+
+
 class CategoryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     name: str
     category_type: str
     created_at: datetime
+
+
+class CategoryUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+
+    @field_validator("name")
+    @classmethod
+    def trim_category_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        value = value.strip()
+        if not value:
+            raise ValueError("O nome da categoria não pode ficar vazio.")
+        return value
 
 
 class TransactionCreate(BaseModel):
@@ -123,6 +151,10 @@ class BudgetCreate(BaseModel):
     period: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
     currency: str = Field(default="BRL", pattern=r"^[A-Z]{3}$")
     limit_amount: Decimal = Field(gt=0, max_digits=18, decimal_places=2)
+
+
+class BudgetUpdate(BaseModel):
+    limit_amount: Decimal | None = Field(default=None, gt=0, max_digits=18, decimal_places=2)
 
 
 class BudgetResponse(BaseModel):

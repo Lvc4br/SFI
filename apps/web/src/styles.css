@@ -6,3 +6,22 @@
 @media(max-width:1000px){.sidebar{width:218px}.main-area{margin-left:218px}.topbar{padding:0 28px}.page-content{padding:38px 28px 24px}.balance-art{right:3%}.metric-grid{gap:9px}.metric-grid article{padding:15px}}
 @media(max-width:700px){.sidebar{display:none}.main-area{margin-left:0;padding-bottom:76px}.topbar{height:62px;padding:0 17px}.mobile-brand{display:flex;align-items:center;gap:9px;font:800 19px Manrope}.mobile-brand .brand-mark{width:30px;height:30px;border-radius:10px;font-size:20px}.breadcrumb{font-size:11px}.breadcrumb span,.breadcrumb strong{display:none}.user-email{max-width:145px;font-size:10px}.desktop-theme{width:36px;height:36px}.page-content{padding:29px 17px 20px}.welcome{align-items:flex-start;margin-bottom:23px}.welcome h1{font-size:26px}.welcome p{max-width:340px;font-size:12px}.date-chip{display:none}.balance-panel{min-height:185px;padding:23px 19px}.balance-copy{max-width:84%}.balance-panel h2{font-size:29px}.balance-panel p{font-size:11px}.balance-art{right:-75px;width:140px;height:140px;opacity:.55}.metric-grid{grid-template-columns:1fr;gap:8px;margin-top:11px}.metric-grid article{grid-template-columns:1fr auto;align-items:center;padding:13px 15px}.metric-grid article strong{font-size:15px}.section-heading{margin-top:28px}.transaction-row{gap:10px;padding:12px}.transaction-description strong{max-width:175px}.amount{font-size:11px}.quick-actions{flex-direction:column}.profile-grid{grid-template-columns:1fr}.page-footer{flex-direction:column;gap:7px;margin-top:32px}.mobile-nav{position:fixed;inset:auto 0 0;z-index:10;display:grid;grid-template-columns:repeat(4,1fr);padding:7px 7px max(7px,env(safe-area-inset-bottom));border-top:1px solid var(--border);background:var(--surface)}.mobile-nav-item{min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;border-radius:9px;background:transparent;color:var(--muted)}.mobile-nav-item span{font-size:20px;line-height:1.2}.mobile-nav-item small{font-size:9px;font-weight:600}.mobile-nav-item.active{background:var(--primary-soft);color:var(--primary)}.auth-card{padding:27px 22px}.transaction-modal{padding:20px}.modal-actions .primary-button,.modal-actions .secondary-button{flex:1}.notice{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Planning and movement controls */
+.movement-filters{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:14px;margin:18px 0 16px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+.movement-filters label{display:grid;gap:7px;color:var(--muted);font-size:12px;font-weight:600}
+.movement-filters input,.movement-filters select{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text)}
+.budget-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.budget-card{padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow)}
+.budget-card-heading,.budget-card-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.budget-card-heading strong{font-size:15px}
+.budget-status{padding:5px 8px;border-radius:99px;background:var(--primary-soft);color:var(--primary);font-size:11px;font-weight:700}
+.budget-status.over{background:#fce8e6;color:#a12a22}
+.budget-status.reached{background:#fff1d6;color:#80500c}
+.budget-remaining{display:block;margin:22px 0 2px;font-size:28px;letter-spacing:-1px}
+.budget-card>.muted{font-size:12px}
+.budget-track{height:9px;margin:16px 0 10px;overflow:hidden;border-radius:99px;background:var(--surface-muted)}
+.budget-track span{display:block;height:100%;border-radius:99px;background:var(--primary)}
+.budget-card-footer{font-size:12px;color:var(--muted)}
+.planning-note{margin-top:18px;font-size:12px}
+@media(max-width:640px){.movement-filters{grid-template-columns:1fr}.budget-grid{grid-template-columns:1fr}}

@@ -1,4 +1,5 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 
 type Theme = "light" | "dark";
 type Section = "inicio" | "movimentacoes" | "planejar" | "perfil";

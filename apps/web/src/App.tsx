@@ -41,6 +41,7 @@ function App(){
   const [accounts,setAccounts]=useState<Account[]>([]); const [categories,setCategories]=useState<Category[]>([]);
   const [dataBusy,setDataBusy]=useState(false); const [dataError,setDataError]=useState("");
   const [showBalance,setShowBalance]=useState(true);
+  const [accountOpen,setAccountOpen]=useState(false); const [accountName,setAccountName]=useState(""); const [accountType,setAccountType]=useState("checking"); const [openingBalance,setOpeningBalance]=useState("0"); const [accountError,setAccountError]=useState(""); const [accountSaving,setAccountSaving]=useState(false);
   const [formOpen,setFormOpen]=useState(false); const [formType,setFormType]=useState<"income"|"expense">("expense");
   const [amount,setAmount]=useState(""); const [description,setDescription]=useState(""); const [accountId,setAccountId]=useState(""); const [categoryId,setCategoryId]=useState(""); const [formError,setFormError]=useState(""); const [saving,setSaving]=useState(false);
 
@@ -73,6 +74,15 @@ function App(){
     finally{setAuthBusy(false)}
   }
   async function logout(){try{await request<void>("/auth/logout",{method:"POST",body:JSON.stringify({refresh_token:token("refresh")})})}catch{}clearTokens();setUser(null);setSummary(null);setTransactions([])}
+  async function submitAccount(event:FormEvent){
+    event.preventDefault();setAccountError("");setAccountSaving(true);
+    const opening=Number(openingBalance.replace(/\\./g,"").replace(",","."));
+    if(!accountName.trim()){setAccountError("Informe um nome para a conta.");setAccountSaving(false);return}
+    if(!Number.isFinite(opening)||opening<0){setAccountError("Informe um saldo inicial válido.");setAccountSaving(false);return}
+    try{await request<Account>("/finance/accounts",{method:"POST",body:JSON.stringify({name:accountName.trim(),account_type:accountType,currency:"BRL",opening_balance:opening.toFixed(2)})});setAccountOpen(false);setAccountName("");setOpeningBalance("0");await loadData()}
+    catch(error){setAccountError(error instanceof Error?error.message:"Não foi possível cadastrar a conta.")}
+    finally{setAccountSaving(false)}
+  }
   async function submitTransaction(event:FormEvent){
     event.preventDefault();setFormError("");
     const parsed=Number(amount.replace(",","."));
@@ -136,11 +146,12 @@ function App(){
         </>}
         {section==="movimentacoes"&&<><div className="section-heading"><div><span className="eyebrow">SEU HISTÓRICO</span><h2>Todas as movimentações</h2></div><button className="primary-button" onClick={()=>setFormOpen(true)}>＋ Adicionar</button></div><TransactionList items={transactions} accounts={accounts} busy={dataBusy}/></>}
         {section==="planejar"&&<section className="empty-panel"><span className="empty-symbol">▤</span><h2>Vamos organizar seu mês.</h2><p>Orçamentos e previsões serão conectados aqui. As listas de compras dependem de uma ampliação da API e ainda não estão disponíveis.</p></section>}
-        {section==="perfil"&&<section className="profile-grid"><article className="feature-card"><span className="eyebrow">SUA CONTA</span><h3>{user.email}</h3><p>Conta criada em {dateLabel(user.created_at)}.</p><button onClick={logout}>Sair da conta →</button></article><article className="feature-card"><span className="eyebrow">CONTAS FINANCEIRAS</span><h3>{accounts.length} {accounts.length===1?"conta cadastrada":"contas cadastradas"}</h3><p>{accounts.map(a=>a.name).join(", ")||"Nenhuma conta cadastrada ainda."}</p></article></section>}
+        {section==="perfil"&&<section className="profile-grid"><article className="feature-card"><span className="eyebrow">SUA CONTA</span><h3>{user.email}</h3><p>Conta criada em {dateLabel(user.created_at)}.</p><button onClick={logout}>Sair da conta →</button></article><article className="feature-card"><span className="eyebrow">CONTAS FINANCEIRAS</span><h3>{accounts.length} {accounts.length===1?"conta cadastrada":"contas cadastradas"}</h3><p>{accounts.map(a=>a.name).join(", ")||"Nenhuma conta cadastrada ainda."}</p><button onClick={()=>setAccountOpen(true)}>＋ Cadastrar conta</button></article></section>}
         <footer className="page-footer"><span>SFI · Sistema Financeiro Inteligente</span><span>{dataBusy?"Atualizando dados…":"Dados sincronizados com a API"}</span></footer>
       </div>
     </main>
     <nav className="mobile-nav" aria-label="Navegação principal">{navigation.map(item=><button key={item.id} className={section===item.id?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>setSection(item.id)} aria-current={section===item.id?"page":undefined}><span aria-hidden="true">{item.icon}</span><small>{item.label}</small></button>)}</nav>
+    {accountOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setAccountOpen(false)}}><section className="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="account-title"><div className="modal-heading"><div><span className="eyebrow">PERFIL FINANCEIRO</span><h2 id="account-title">Cadastrar conta</h2></div><button className="icon-button" aria-label="Fechar" onClick={()=>setAccountOpen(false)}>×</button></div><form className="transaction-form" onSubmit={submitAccount}><label htmlFor="account-name">Nome da conta</label><input id="account-name" required maxLength={80} value={accountName} onChange={e=>setAccountName(e.target.value)} placeholder="Ex.: Conta principal"/><label htmlFor="account-type">Tipo de conta</label><select id="account-type" value={accountType} onChange={e=>setAccountType(e.target.value)}><option value="checking">Conta corrente</option><option value="savings">Poupança</option><option value="cash">Dinheiro</option><option value="credit">Cartão de crédito</option></select><label htmlFor="opening-balance">Saldo inicial (R$)</label><input id="opening-balance" inputMode="decimal" value={openingBalance} onChange={e=>setOpeningBalance(e.target.value)}/>{accountError&&<p className="form-error" role="alert">{accountError}</p>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setAccountOpen(false)}>Cancelar</button><button className="primary-button" disabled={accountSaving}>{accountSaving?"Salvando…":"Salvar conta"}</button></div></form></section></div>}
     {formOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setFormOpen(false)}}><section className="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-title">
       <div className="modal-heading"><div><span className="eyebrow">NOVA MOVIMENTAÇÃO</span><h2 id="transaction-title">Adicionar lançamento</h2></div><button className="icon-button" aria-label="Fechar" onClick={()=>setFormOpen(false)}>×</button></div>
       <form className="transaction-form" onSubmit={submitTransaction}>

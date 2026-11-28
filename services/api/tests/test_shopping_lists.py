@@ -1,4 +1,10 @@
+import pytest
 from fastapi.testclient import TestClient
+
+
+@pytest.fixture
+def client(test_client):
+    return test_client
 
 
 def register(client: TestClient, email: str) -> str:

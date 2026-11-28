@@ -26,7 +26,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "inicio", label: "Início", icon: "⌂" }, { id: "movimentacoes", label: "Movimentações", icon: "↕" },
   { id: "planejar", label: "Planejar", icon: "▤" }, { id: "perfil", label: "Perfil", icon: "◎" },
 ];
-import { formatMoney as money, parseMoney } from "./finance-utils.js";
+import { formatMoney as money, parseMoney } from "./finance-utils.mjs";
 const dateLabel = (value:string) => new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(value));
 function readTheme(): Theme { try { const saved=localStorage.getItem("sfi-theme"); if(saved==="light"||saved==="dark")return saved; return matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"; } catch { return "light"; } }
 function token(key:string){try{return sessionStorage.getItem("sfi-"+key)}catch{return null}}

@@ -27,3 +27,5 @@
 @media(max-width:640px){.movement-filters{grid-template-columns:1fr}.budget-grid{grid-template-columns:1fr}}
 
 .load-more-row{display:flex;justify-content:center;margin:18px 0 8px}.load-more-row .secondary-button{min-height:44px;padding:0 18px}
+
+.form-success{padding:10px 12px;border:1px solid #9bd0ad;border-radius:9px;background:#eaf7ee;color:#176b45;font-size:13px}

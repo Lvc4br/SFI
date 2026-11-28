@@ -20,7 +20,7 @@ from sfi_api.schemas.finance import (
     AccountUpdate,
     BudgetCreate,
     BudgetResponse,
-    BudgetUpdate,
+    BudgetUpdate,\n    TransactionPageResponse,
     CategoryCreate,
     CategoryResponse,
     CategoryUpdate,
@@ -354,12 +354,78 @@ async def list_transactions(
     return [TransactionResponse.model_validate(item) for item in result.all()]
 
 
+@router.get("/transactions/page", response_model=TransactionPageResponse)
+async def page_transactions(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    account_id: uuid.UUID | None = None,
+    category_id: uuid.UUID | None = None,
+    transaction_type: str | None = Query(default=None, pattern="^(income|expense)$"),
+    search: str | None = Query(default=None, max_length=160),
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
+    min_amount: Decimal | None = Query(default=None, gt=0),  # noqa: B008
+    max_amount: Decimal | None = Query(default=None, gt=0),  # noqa: B008
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> TransactionPageResponse:
+    if start_at is not None and (start_at.tzinfo is None or start_at.utcoffset() is None):
+        raise HTTPException(status_code=422, detail="start_at precisa conter fuso horário.")
+    if end_at is not None and (end_at.tzinfo is None or end_at.utcoffset() is None):
+        raise HTTPException(status_code=422, detail="end_at precisa conter fuso horário.")
+    if start_at is not None and end_at is not None and end_at < start_at:
+        raise HTTPException(status_code=422, detail="end_at não pode ser anterior a start_at.")
+    if min_amount is not None and max_amount is not None and max_amount < min_amount:
+        raise HTTPException(
+            status_code=422, detail="max_amount não pode ser menor que min_amount."
+        )
+
+    conditions = [Transaction.user_id == user.id]
+    if account_id is not None:
+        conditions.append(Transaction.account_id == account_id)
+    if category_id is not None:
+        conditions.append(Transaction.category_id == category_id)
+    if transaction_type is not None:
+        conditions.append(Transaction.transaction_type == transaction_type)
+    if search and search.strip():
+        conditions.append(Transaction.description.ilike(f"%{search.strip()}%"))
+    if start_at is not None:
+        conditions.append(Transaction.occurred_at >= start_at)
+    if end_at is not None:
+        conditions.append(Transaction.occurred_at <= end_at)
+    if min_amount is not None:
+        conditions.append(Transaction.amount >= min_amount)
+    if max_amount is not None:
+        conditions.append(Transaction.amount <= max_amount)
+
+    total = await session.scalar(
+        select(func.count(Transaction.id)).where(*conditions)
+    )
+    result = await session.scalars(
+        select(Transaction)
+        .where(*conditions)
+        .order_by(Transaction.occurred_at.desc(), Transaction.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return TransactionPageResponse(
+        items=[TransactionResponse.model_validate(item) for item in result.all()],
+        total=total or 0,
+        limit=limit,
+        offset=offset,
+    )
+
+
 async def _budget_response(
     session: AsyncSession, user_id, budget: Budget, category: Category
 ) -> BudgetResponse:
     year, month = (int(part) for part in budget.period.split("-"))
     start = datetime(year, month, 1, tzinfo=UTC)
     end = datetime(year + (month == 12), month % 12 + 1, 1, tzinfo=UTC)
+    reversed_transaction_ids = select(Transaction.reversal_of_transaction_id).where(
+        Transaction.user_id == user_id,
+        Transaction.reversal_of_transaction_id.is_not(None),
+    )
     spent = await session.scalar(
         select(func.coalesce(func.sum(Transaction.amount), 0)).where(
             Transaction.user_id == user_id,
@@ -368,6 +434,10 @@ async def _budget_response(
             Transaction.currency == budget.currency,
             Transaction.occurred_at >= start,
             Transaction.occurred_at < end,
+            Transaction.transfer_id.is_(None),
+            Transaction.transfer_reversal_id.is_(None),
+            Transaction.reversal_of_transaction_id.is_(None),
+            Transaction.id.not_in(reversed_transaction_ids),
         )
     )
     spent_amount = Decimal(spent or 0)

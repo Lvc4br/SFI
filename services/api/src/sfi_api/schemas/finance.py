@@ -112,6 +112,13 @@ class TransactionResponse(BaseModel):
     created_at: datetime
 
 
+class TransactionPageResponse(BaseModel):
+    items: list[TransactionResponse]
+    total: int
+    limit: int
+    offset: int
+
+
 class AccountBalanceResponse(BaseModel):
     account_id: uuid.UUID
     name: str

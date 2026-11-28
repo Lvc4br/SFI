@@ -98,7 +98,8 @@ function App(){
         request<Budget[]>("/finance/budgets?period="+period),
         request<Recurrence[]>("/finance/recurrences?active_only=false"),
         request<Forecast>("/finance/cash-flow/forecast?start_date="+date(now)+"&end_date="+date(forecastEnd)),
-        request<TransferHistory[]>("/finance/transfers?limit=100&offset=0")
+        request<TransferHistory[]>("/finance/transfers?limit=100&offset=0"),
+        request<ShoppingList[]>("/planning/shopping-lists")
       ]);
       setSummary(s);setTransactions(t);setHasMore(t.length===200);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingLists(sl);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
     }catch(error){setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.")}
@@ -192,7 +193,6 @@ function App(){
     setShoppingBusy(true);setShoppingError("");
     try{
       await request<void>("/planning/shopping-lists/"+list.id,{method:"DELETE"});
-      if(shoppingListActive===list.id)setShoppingListActive("");
       await loadData();
     }catch(error){setShoppingError(error instanceof Error?error.message:"Não foi possível excluir a lista.")}
     finally{setShoppingBusy(false)}

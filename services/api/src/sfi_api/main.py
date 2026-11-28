@@ -25,6 +25,9 @@ app = FastAPI(
     title=settings.app_name,
     version="0.2.0",
     description="API central do SFI.",
+    docs_url="/docs" if settings.environment.strip().lower() != "production" else None,
+    redoc_url="/redoc" if settings.environment.strip().lower() != "production" else None,
+    openapi_url=f"{settings.api_prefix}/openapi.json" if settings.environment.strip().lower() != "production" else None,
     lifespan=lifespan,
 )
 
@@ -51,11 +54,13 @@ app.include_router(dashboard_router, prefix=settings.api_prefix)
 
 @app.get("/", tags=["system"])
 async def root() -> dict[str, str]:
-    return {
+    response = {
         "name": settings.app_name,
         "status": "running",
-        "docs": "/docs",
     }
+    if settings.environment.strip().lower() != "production":
+        response["docs"] = "/docs"
+    return response
 
 
 @app.get(f"{settings.api_prefix}/health/live", tags=["health"])

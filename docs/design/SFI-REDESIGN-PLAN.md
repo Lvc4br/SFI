@@ -215,3 +215,11 @@ Este arquivo é a referência única para design e roadmap. Atualizar o conteúd
 - Todas as janelas modais do frontend agora recebem foco inicial ao abrir, mantêm a navegação por Tab/Shift+Tab dentro do diálogo, fecham pelo teclado com Escape e devolvem o foco ao elemento que abriu a janela.
 - O gerenciamento é centralizado no shell da aplicação e acompanha a troca entre tipos de diálogo, sem duplicar lógica em cada formulário.
 - Esta melhoria cobre comportamento de teclado; ainda é necessário validar com leitores de tela, navegação real em navegador e auditoria WCAG/contraste antes de release.
+
+
+## Registro de execução — 28/11/2026 (hardening de configuração)
+
+- A API agora valida a configuração quando o ambiente é explicitamente `production`: exige URL de banco, segredo JWT com pelo menos 32 bytes, algoritmo HS256 e origens CORS HTTPS explícitas (sem wildcard).
+- Swagger, ReDoc e OpenAPI ficam desabilitados em produção; permanecem disponíveis nos ambientes de desenvolvimento e teste.
+- Adicionados testes de configuração para caminhos válidos, ausência de segredos/banco, CORS inseguro, algoritmo JWT diferente e defaults locais.
+- Esta proteção é um gate de configuração, não uma auditoria completa: rate limiting, cookies HttpOnly/SameSite, gestão de segredos, observabilidade e revisão de infraestrutura continuam pendentes.

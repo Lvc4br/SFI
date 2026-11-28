@@ -1,0 +1,60 @@
+import pytest
+
+from sfi_api.config import Settings
+
+
+def test_production_settings_accept_explicit_https_origins():
+    settings = Settings(
+        environment="production",
+        database_url="postgresql+asyncpg://user:pass@db.example.com/sfi",
+        jwt_secret_key="production-secret-key-with-more-than-32-bytes",
+        cors_origins="https://sfi.example.com,https://app.example.com",
+    )
+    assert settings.environment == "production"
+    assert settings.parsed_cors_origins == [
+        "https://sfi.example.com",
+        "https://app.example.com",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        (
+            {"database_url": None},
+            "SFI_DATABASE_URL é obrigatória",
+        ),
+        (
+            {"jwt_secret_key": "curta"},
+            "SFI_JWT_SECRET_KEY deve ter pelo menos 32 bytes",
+        ),
+        (
+            {"cors_origins": "*"},
+            "SFI_CORS_ORIGINS deve listar origens HTTPS explícitas",
+        ),
+        (
+            {"cors_origins": "http://sfi.example.com"},
+            "Todas as origens CORS devem ser URLs HTTPS explícitas",
+        ),
+        (
+            {"jwt_algorithm": "HS512"},
+            "SFI_JWT_ALGORITHM deve ser HS256",
+        ),
+    ],
+)
+def test_production_settings_reject_unsafe_configuration(overrides, message):
+    values = {
+        "environment": "production",
+        "database_url": "postgresql+asyncpg://user:pass@db.example.com/sfi",
+        "jwt_secret_key": "production-secret-key-with-more-than-32-bytes",
+        "cors_origins": "https://sfi.example.com",
+        **overrides,
+    }
+    with pytest.raises(ValueError, match=message):
+        Settings(**values)
+
+
+def test_development_settings_keep_local_defaults():
+    settings = Settings()
+    assert settings.environment == "development"
+    assert settings.parsed_cors_origins == ["http://localhost:5173"]

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatMoney, parseMoney } from "../src/finance-utils.mjs";
+import { formatMoney, parseMoney } from "../src/finance-utils.js";
 
 test("parseMoney accepts Brazilian thousands and decimal separators", () => {
   assert.equal(parseMoney("1.234,56"), 1234.56);

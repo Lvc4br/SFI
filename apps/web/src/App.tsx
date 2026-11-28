@@ -17,6 +17,7 @@ type Forecast = {start_date:string;end_date:string;occurrences:{recurrence_id:st
 type Budget = {id:string;category_id:string;category_name:string;period:string;currency:string;limit_amount:string;spent_amount:string;remaining_amount:string;usage_percent:string;status:"within_limit"|"reached_limit"|"over_limit";created_at:string};
 type ShoppingItem = {id:string;shopping_list_id:string;category_id:string|null;name:string;quantity:string;estimated_unit_price:string|null;actual_total:string|null;is_completed:boolean;expense_transaction_id:string|null;completed_at:string|null;created_at:string};
 type ShoppingList = {id:string;name:string;created_at:string;estimated_total:string;actual_total:string;completed_items:number;items:ShoppingItem[]};
+type TransactionPage = {items:Transaction[];total:number;limit:number;offset:number};
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const API = API_URL + "/api/v1";
@@ -71,7 +72,7 @@ function App(){
   const [accountOpen,setAccountOpen]=useState(false); const [accountName,setAccountName]=useState(""); const [accountType,setAccountType]=useState("checking"); const [openingBalance,setOpeningBalance]=useState("0"); const [accountError,setAccountError]=useState(""); const [accountSaving,setAccountSaving]=useState(false);
   const [formOpen,setFormOpen]=useState(false); const [formType,setFormType]=useState<"income"|"expense">("expense");
   const [amount,setAmount]=useState(""); const [occurredAt,setOccurredAt]=useState(()=>{const now=new Date();return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16)}); const [description,setDescription]=useState(""); const [accountId,setAccountId]=useState(""); const [categoryId,setCategoryId]=useState(""); const [formError,setFormError]=useState(""); const [saving,setSaving]=useState(false);
-  const [movementSearch,setMovementSearch]=useState(""); const [movementType,setMovementType]=useState("all"); const [movementAccount,setMovementAccount]=useState("all"); const [movementCategory,setMovementCategory]=useState("all"); const [hasMore,setHasMore]=useState(false); const [loadingMore,setLoadingMore]=useState(false);
+  const [movementSearch,setMovementSearch]=useState(""); const [movementType,setMovementType]=useState("all"); const [movementAccount,setMovementAccount]=useState("all"); const [movementCategory,setMovementCategory]=useState("all"); const [activeTransactionFilters,setActiveTransactionFilters]=useState(""); const [transactionTotal,setTransactionTotal]=useState(0); const [hasMore,setHasMore]=useState(false); const [loadingMore,setLoadingMore]=useState(false);
   const [passwordOpen,setPasswordOpen]=useState(false); const [currentPassword,setCurrentPassword]=useState(""); const [newPassword,setNewPassword]=useState(""); const [passwordError,setPasswordError]=useState(""); const [passwordSaving,setPasswordSaving]=useState(false); const [authMessage,setAuthMessage]=useState("");
   const [categoryOpen,setCategoryOpen]=useState(false); const [categoryName,setCategoryName]=useState(""); const [categoryType,setCategoryType]=useState<"income"|"expense">("expense"); const [categoryError,setCategoryError]=useState(""); const [categorySaving,setCategorySaving]=useState(false);
   const [transferOpen,setTransferOpen]=useState(false); const [transferSource,setTransferSource]=useState(""); const [transferDestination,setTransferDestination]=useState(""); const [transferAmount,setTransferAmount]=useState(""); const [transferDescription,setTransferDescription]=useState(""); const [transferError,setTransferError]=useState(""); const [transferSaving,setTransferSaving]=useState(false);
@@ -93,7 +94,7 @@ function App(){
       const forecastEnd=new Date(now);forecastEnd.setDate(forecastEnd.getDate()+30);
       const [s,t,a,c,b,r,f,tr,sl]=await Promise.all([
         request<Summary>("/finance/summary?start_date="+date(start)+"&end_date="+date(now)),
-        request<Transaction[]>("/finance/transactions?limit=200&offset=0"),
+        request<TransactionPage>("/finance/transactions/page?limit=200&offset=0"),
         request<Account[]>("/finance/accounts"),request<Category[]>("/finance/categories"),
         request<Budget[]>("/finance/budgets?period="+period),
         request<Recurrence[]>("/finance/recurrences?active_only=false"),
@@ -101,7 +102,7 @@ function App(){
         request<TransferHistory[]>("/finance/transfers?limit=100&offset=0"),
         request<ShoppingList[]>("/planning/shopping-lists")
       ]);
-      setSummary(s);setTransactions(t);setHasMore(t.length===200);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingLists(sl);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
+      setSummary(s);setTransactions(t.items);setTransactionTotal(t.total);setActiveTransactionFilters("");setHasMore(t.offset+t.items.length<t.total);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingLists(sl);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
     }catch(error){setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.")}
     finally{setDataBusy(false)}
   },[]);
@@ -132,8 +133,10 @@ function App(){
     if(loadingMore||!hasMore)return;
     setLoadingMore(true);
     try{
-      const next=await request<Transaction[]>("/finance/transactions?limit=200&offset="+transactions.length);
-      setTransactions(current=>[...current,...next]);setHasMore(next.length===200);
+      const params=new URLSearchParams(activeTransactionFilters);
+      params.set("limit","200");params.set("offset",String(transactions.length));
+      const next=await request<TransactionPage>("/finance/transactions/page?"+params.toString());
+      setTransactions(current=>[...current,...next.items]);setTransactionTotal(next.total);setHasMore(next.offset+next.items.length<next.total);
     }catch(error){setDataError(error instanceof Error?error.message:"Não foi possível carregar mais movimentações.")}
     finally{setLoadingMore(false)}
   }
@@ -196,6 +199,31 @@ function App(){
       await loadData();
     }catch(error){setShoppingError(error instanceof Error?error.message:"Não foi possível excluir a lista.")}
     finally{setShoppingBusy(false)}
+  }
+
+  async function applyMovementFilters(){
+    setLoadingMore(true);setDataError("");
+    const params=new URLSearchParams();
+    if(movementSearch.trim())params.set("search",movementSearch.trim());
+    if(movementType!=="all")params.set("transaction_type",movementType);
+    if(movementAccount!=="all")params.set("account_id",movementAccount);
+    if(movementCategory!=="all")params.set("category_id",movementCategory);
+    const filters=params.toString();setActiveTransactionFilters(filters);
+    params.set("limit","200");params.set("offset","0");
+    try{
+      const page=await request<TransactionPage>("/finance/transactions/page?"+params.toString());
+      setTransactions(page.items);setTransactionTotal(page.total);setHasMore(page.offset+page.items.length<page.total);
+    }catch(error){setDataError(error instanceof Error?error.message:"Não foi possível aplicar os filtros.")}
+    finally{setLoadingMore(false)}
+  }
+  async function clearMovementFilters(){
+    setMovementSearch("");setMovementType("all");setMovementAccount("all");setMovementCategory("all");
+    setActiveTransactionFilters("");setLoadingMore(true);setDataError("");
+    try{
+      const page=await request<TransactionPage>("/finance/transactions/page?limit=200&offset=0");
+      setTransactions(page.items);setTransactionTotal(page.total);setHasMore(page.offset+page.items.length<page.total);
+    }catch(error){setDataError(error instanceof Error?error.message:"Não foi possível limpar os filtros.")}
+    finally{setLoadingMore(false)}
   }
 
   async function submitTransfer(event:FormEvent){
@@ -344,7 +372,7 @@ function App(){
           <div className="quick-actions"><button className="primary-button" onClick={()=>{setFormType("expense");setFormOpen(true)}}>＋ Adicionar movimentação</button><button className="secondary-button" onClick={()=>setSection("planejar")}>Planejar meu mês</button></div>
           </>}
         </>}
-        {section==="movimentacoes"&&<><div className="section-heading"><div><span className="eyebrow">SEU HISTÓRICO</span><h2>Todas as movimentações</h2><p>{transactions.length} registros carregados</p></div><div className="quick-actions"><button className="secondary-button" onClick={()=>setTransferOpen(true)}>Transferir entre contas</button><button className="primary-button" onClick={()=>setFormOpen(true)}>＋ Adicionar</button></div></div><div className="movement-filters"><label className="search-field"><span>Buscar</span><input aria-label="Buscar movimentações" value={movementSearch} onChange={e=>setMovementSearch(e.target.value)} placeholder="Descrição da movimentação"/></label><label className="filter-field"><span>Tipo</span><select value={movementType} onChange={e=>setMovementType(e.target.value)}><option value="all">Todos</option><option value="income">Receitas</option><option value="expense">Despesas</option></select></label><label className="filter-field"><span>Conta</span><select value={movementAccount} onChange={e=>setMovementAccount(e.target.value)}><option value="all">Todas</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label><label className="filter-field"><span>Categoria</span><select value={movementCategory} onChange={e=>setMovementCategory(e.target.value)}><option value="all">Todas</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label></div><TransactionList items={visibleTransactions} allItems={transactions} accounts={accounts} categories={categories} busy={dataBusy} onReverse={reverseTransaction}/>{!dataBusy&&visibleTransactions.length===0&&transactions.length>0&&<p className="muted">Nenhuma movimentação corresponde aos filtros.</p>}{hasMore&&<div className="load-more-row"><button className="secondary-button" onClick={()=>void loadMoreTransactions()} disabled={loadingMore}>{loadingMore?"Carregando…":"Carregar mais movimentações"}</button></div>}<div className="section-heading planning-subheading"><div><span className="eyebrow">ENTRE SUAS CONTAS</span><h2>Transferências</h2></div></div>{transfers.length===0?<section className="empty-panel compact-empty"><p>Nenhuma transferência registrada.</p></section>:<section className="list-panel">{transfers.map(item=><article className="transaction-row" key={item.id}><span className="transaction-icon">↔</span><div className="transaction-description"><strong>{item.description}</strong><small>{accounts.find(a=>a.id===item.source_account_id)?.name||"Origem"} → {accounts.find(a=>a.id===item.destination_account_id)?.name||"Destino"} · {dateLabel(item.occurred_at)}</small></div><strong className="amount">{money(item.amount,item.currency)}</strong><button className="text-action recurrence-toggle" disabled={item.is_reversed} onClick={()=>void reverseTransfer(item)}>{item.is_reversed?"Desfeita":"Desfazer"}</button></article>)}</section>}</>}
+        {section==="movimentacoes"&&<><div className="section-heading"><div><span className="eyebrow">SEU HISTÓRICO</span><h2>Todas as movimentações</h2><p>{transactionTotal} registros encontrados</p></div><div className="quick-actions"><button className="secondary-button" onClick={()=>setTransferOpen(true)}>Transferir entre contas</button><button className="primary-button" onClick={()=>setFormOpen(true)}>＋ Adicionar</button></div></div><div className="movement-filters"><label className="search-field"><span>Buscar</span><input aria-label="Buscar movimentações" value={movementSearch} onChange={e=>setMovementSearch(e.target.value)} placeholder="Descrição da movimentação"/></label><label className="filter-field"><span>Tipo</span><select value={movementType} onChange={e=>setMovementType(e.target.value)}><option value="all">Todos</option><option value="income">Receitas</option><option value="expense">Despesas</option></select></label><label className="filter-field"><span>Conta</span><select value={movementAccount} onChange={e=>setMovementAccount(e.target.value)}><option value="all">Todas</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label><label className="filter-field"><span>Categoria</span><select value={movementCategory} onChange={e=>setMovementCategory(e.target.value)}><option value="all">Todas</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label></div><div className="quick-actions filter-actions"><button className="primary-button" onClick={()=>void applyMovementFilters()} disabled={loadingMore}>Aplicar filtros</button><button className="secondary-button" onClick={()=>void clearMovementFilters()} disabled={loadingMore}>Limpar filtros</button></div><TransactionList items={visibleTransactions} allItems={transactions} accounts={accounts} categories={categories} busy={dataBusy} onReverse={reverseTransaction}/>{!dataBusy&&visibleTransactions.length===0&&transactions.length>0&&<p className="muted">Nenhuma movimentação corresponde aos filtros.</p>}{hasMore&&<div className="load-more-row"><button className="secondary-button" onClick={()=>void loadMoreTransactions()} disabled={loadingMore}>{loadingMore?"Carregando…":"Carregar mais movimentações"}</button></div>}<div className="section-heading planning-subheading"><div><span className="eyebrow">ENTRE SUAS CONTAS</span><h2>Transferências</h2></div></div>{transfers.length===0?<section className="empty-panel compact-empty"><p>Nenhuma transferência registrada.</p></section>:<section className="list-panel">{transfers.map(item=><article className="transaction-row" key={item.id}><span className="transaction-icon">↔</span><div className="transaction-description"><strong>{item.description}</strong><small>{accounts.find(a=>a.id===item.source_account_id)?.name||"Origem"} → {accounts.find(a=>a.id===item.destination_account_id)?.name||"Destino"} · {dateLabel(item.occurred_at)}</small></div><strong className="amount">{money(item.amount,item.currency)}</strong><button className="text-action recurrence-toggle" disabled={item.is_reversed} onClick={()=>void reverseTransfer(item)}>{item.is_reversed?"Desfeita":"Desfazer"}</button></article>)}</section>}</>}
         {section==="planejar"&&<><div className="section-heading"><div><span className="eyebrow">ORGANIZAÇÃO DO MÊS</span><h2>Orçamentos por categoria</h2><p>Acompanhe quanto planejou gastar e quanto já foi utilizado.</p></div><button className="primary-button" onClick={()=>setBudgetOpen(true)}>＋ Criar orçamento</button></div>{budgets.length===0?<section className="empty-panel"><span className="empty-symbol">▤</span><h2>Seu planejamento começa aqui.</h2><p>Crie um limite para uma categoria de despesa e acompanhe o valor restante ao longo do mês.</p></section>:<section className="budget-grid">{budgets.map(b=><article className="budget-card" key={b.id}><div className="budget-card-heading"><strong>{b.category_name}</strong><span className={b.status==="over_limit"?"budget-status over":b.status==="reached_limit"?"budget-status reached":"budget-status"}>{b.status==="over_limit"?"Acima do limite":b.status==="reached_limit"?"Limite atingido":"Dentro do limite"}</span></div><strong className="budget-remaining">{money(b.remaining_amount,b.currency)}</strong><span className="muted">restantes de {money(b.limit_amount,b.currency)}</span><div className="budget-track" role="progressbar" aria-label={"Uso do orçamento de "+b.category_name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,Number(b.usage_percent))}><span style={{width:Math.min(100,Math.max(0,Number(b.usage_percent)))+"%"}}/></div><div className="budget-card-footer"><span>Usado: {money(b.spent_amount,b.currency)}</span><strong>{Number(b.usage_percent).toLocaleString("pt-BR",{maximumFractionDigits:0})}%</strong></div></article>)}</section>}<div className="section-heading planning-subheading"><div><span className="eyebrow">PLANEJAMENTO DE COMPRAS</span><h2>Listas de compras</h2><p>Compare o que planejou com o valor realmente pago.</p></div></div>
           <form className="shopping-create-form" onSubmit={createShoppingList}><label>Nova lista<input value={shoppingListName} onChange={e=>setShoppingListName(e.target.value)} maxLength={100} placeholder="Ex.: Mercado da semana"/></label><button className="primary-button" type="submit" disabled={shoppingBusy}>＋ Criar lista</button></form>
           {shoppingError&&<p className="form-error" role="alert">{shoppingError}</p>}

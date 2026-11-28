@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const appSource = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
 
 test("every modal declares an accessible name and modal semantics", () => {
-  const dialogs = [...appSource.matchAll(/<section\\b[^>]*role="dialog"[^>]*>/g)].map(([tag]) => tag);
+  const dialogs = [...appSource.matchAll(/<section\b[^>]*role="dialog"[^>]*>/g)].map(([tag]) => tag);
 
   assert.ok(dialogs.length > 0, "expected at least one dialog in the application");
 
@@ -13,14 +13,14 @@ test("every modal declares an accessible name and modal semantics", () => {
     assert.match(dialog, /aria-modal="true"/, "dialog must expose modal semantics");
     const labelledBy = dialog.match(/aria-labelledby="([^"]+)"/)?.[1];
     assert.ok(labelledBy, "dialog must reference a visible title");
-    assert.match(appSource, new RegExp(`id="${labelledBy}"`), `missing dialog title: ${labelledBy}`);
+    assert.match(appSource, new RegExp(\`id="\${labelledBy}"\`), \`missing dialog title: \${labelledBy}\`);
   }
 });
 
 test("modal keyboard behavior keeps focus contained and restores it", () => {
-  assert.match(appSource, /event\\.key==="Escape"/);
-  assert.match(appSource, /event\\.key!=="Tab"/);
-  assert.match(appSource, /previousFocus\\?\\.isConnected/);
-  assert.match(appSource, /document\\.addEventListener\\("keydown",onKeyDown\\)/);
-  assert.match(appSource, /document\\.removeEventListener\\("keydown",onKeyDown\\)/);
+  assert.match(appSource, /event\.key==="Escape"/);
+  assert.match(appSource, /event\.key!=="Tab"/);
+  assert.match(appSource, /previousFocus\?\.isConnected/);
+  assert.match(appSource, /document\.addEventListener\("keydown",onKeyDown\)/);
+  assert.match(appSource, /document\.removeEventListener\("keydown",onKeyDown\)/);
 });

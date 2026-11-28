@@ -52,8 +52,8 @@ async def _list_response(
         id=shopping_list.id,
         name=shopping_list.name,
         created_at=shopping_list.created_at,
-        estimated_total=estimated,
-        actual_total=actual,
+        estimated_total=estimated.quantize(Decimal("0.01")),
+        actual_total=actual.quantize(Decimal("0.01")),
         completed_items=sum(1 for item in items if item.is_completed),
         items=[ShoppingItemResponse.model_validate(item) for item in items],
     )

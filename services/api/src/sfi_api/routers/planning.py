@@ -133,16 +133,17 @@ async def delete_shopping_list(
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> None:
     shopping_list = await _owned_list(session, list_id, user.id)
-    items = await session.scalars(
+    items_result = await session.scalars(
         select(ShoppingListItem).where(ShoppingListItem.shopping_list_id == shopping_list.id)
     )
-    for item in items.all():
+    items = list(items_result.all())
+    for item in items:
         if item.expense_transaction_id is not None:
             raise HTTPException(
                 status_code=409,
                 detail="Esta lista contém compras registradas no financeiro e não pode ser excluída.",
             )
-    for item in items.all():
+    for item in items:
         await session.delete(item)
     await session.delete(shopping_list)
     await session.commit()

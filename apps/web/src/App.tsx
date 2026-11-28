@@ -23,7 +23,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "planejar", label: "Planejar", icon: "▤" }, { id: "perfil", label: "Perfil", icon: "◎" },
 ];
 const money = (value: string|number, currency="BRL") => new Intl.NumberFormat("pt-BR",{style:"currency",currency}).format(Number(value||0));
-const parseMoney=(value:string)=>{const raw=value.trim().replace(/\\s/g,"");return Number(raw.includes(",")?raw.replace(/\\./g,"").replace(",","."):raw)};
+const parseMoney=(value:string)=>{const raw=value.trim().replace(/\s/g,"");return Number(raw.includes(",")?raw.replace(/\./g,"").replace(",","."):raw)};
 const dateLabel = (value:string) => new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(value));
 function readTheme(): Theme { try { const saved=sessionStorage.getItem("sfi-theme"); if(saved==="light"||saved==="dark")return saved; return matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"; } catch { return "light"; } }
 function token(key:string){try{return sessionStorage.getItem("sfi-"+key)}catch{return null}}

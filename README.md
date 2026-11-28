@@ -108,6 +108,66 @@ O script confirma o host de destino e pede que você digite `APLICAR`; depois ex
 - [Fase 2.6 — estorno pareado de transferências](docs/PHASE_2_6_PAIRED_TRANSFER_REVERSALS.md)
 - [Fase 2.7 — filtros do histórico de movimentações](docs/PHASE_2_7_TRANSACTION_FILTERS.md)
 
+## Executar localmente (ambiente de desenvolvimento)
+
+O SFI ainda não possui uma instância pública de homologação. Para utilizar a versão atual localmente, execute a API e o frontend em dois terminais. O banco PostgreSQL/Neon é acessado exclusivamente pela API.
+
+### 1. Preparar a API
+
+No PowerShell:
+
+```powershell
+cd services/api
+py -3.12 -m venv .venv
+.\\.venv\\Scripts\\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+Copy-Item .env.example .env
+```
+
+Edite `services/api/.env` e preencha `SFI_DATABASE_URL` com a connection string PostgreSQL do Neon e `SFI_JWT_SECRET_KEY` com um segredo aleatório de pelo menos 32 caracteres. Mantenha esses valores somente no backend. Depois, aplique as migrations conscientemente:
+
+```powershell
+.\\scripts\\init-db.ps1
+uvicorn sfi_api.main:app --reload
+```
+
+O script de migration mostra o host e exige digitar `APLICAR`. Confira se o host exibido é o banco de desenvolvimento correto antes de confirmar. Não use o banco de produção para testes.
+
+### 2. Preparar o frontend
+
+Em outro terminal, na raiz do repositório:
+
+```powershell
+Copy-Item apps/web/.env.example apps/web/.env.local
+pnpm install
+pnpm dev:web
+```
+
+Abra [http://localhost:5173](http://localhost:5173). O frontend usa `VITE_API_URL` para localizar a API; o valor padrão do exemplo é `http://localhost:8000`. Não coloque segredos, tokens ou a URL do banco no arquivo do frontend.
+
+### 3. Verificar a API
+
+- API: [http://localhost:8000/](http://localhost:8000/)
+- Documentação interativa (somente desenvolvimento): [http://localhost:8000/docs](http://localhost:8000/docs)
+- Prontidão e conexão com o banco: [http://localhost:8000/api/v1/health/ready](http://localhost:8000/api/v1/health/ready)
+
+Se o health check retornar `503` ou `ready: false`, revise a connection string e a disponibilidade do banco antes de tentar cadastrar usuário. Para validar apenas a qualidade do código sem banco pessoal, execute os testes da CI descritos abaixo.
+
+### 4. Testes locais
+
+```powershell
+# Na raiz: testes e build do frontend
+pnpm --filter @sfi/web test
+pnpm --filter @sfi/web build
+
+# Em services/api, com o ambiente virtual ativo:
+ruff check src tests
+pytest -q
+```
+
+As migrations PostgreSQL são verificadas na CI com um banco efêmero; não execute migrations contra produção para reproduzir esse teste.
+
 ## Status
 
 **Fase 2 — núcleo financeiro em evolução.** A fundação Web/API, autenticação com rotação e revogação de sessões, contas, categorias, movimentações, saldos, resumo financeiro, orçamentos mensais, transferências, histórico paginado, estornos auditáveis, recorrências, projeções de fluxo de caixa e filtros avançados no histórico foram integrados após CI aprovado. As migrations ainda não foram aplicadas ao banco Neon. Permanecem pendentes, entre outros, conciliação, importação de extratos, regras completas de cartão, dashboard visual e clientes Desktop/Mobile. O produto ainda não está pronto para produção.

@@ -2,7 +2,6 @@ from functools import lru_cache
 from urllib.parse import urlsplit
 
 from pydantic import model_validator
-
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,8 +31,16 @@ class Settings(BaseSettings):
             raise ValueError("SFI_CORS_ORIGINS deve listar origens HTTPS explícitas em produção.")
         for origin in origins:
             parsed = urlsplit(origin)
-            if parsed.scheme != "https" or not parsed.netloc or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
-                raise ValueError("Todas as origens CORS devem ser URLs HTTPS explícitas em produção.")
+            if (
+                parsed.scheme != "https"
+                or not parsed.netloc
+                or parsed.path
+                or parsed.query
+                or parsed.fragment
+            ):
+                raise ValueError(
+                    "Todas as origens CORS devem ser URLs HTTPS explícitas em produção."
+                )
         return self
 
     model_config = SettingsConfigDict(

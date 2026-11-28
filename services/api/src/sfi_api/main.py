@@ -13,6 +13,7 @@ from sfi_api.routers.recurrence import router as recurrence_router
 from sfi_api.routers.transfer_history import router as transfer_history_router
 
 settings = get_settings()
+docs_enabled = settings.environment.strip().lower() != "production"
 
 
 @asynccontextmanager
@@ -25,9 +26,9 @@ app = FastAPI(
     title=settings.app_name,
     version="0.2.0",
     description="API central do SFI.",
-    docs_url="/docs" if settings.environment.strip().lower() != "production" else None,
-    redoc_url="/redoc" if settings.environment.strip().lower() != "production" else None,
-    openapi_url=f"{settings.api_prefix}/openapi.json" if settings.environment.strip().lower() != "production" else None,
+    docs_url="/docs" if docs_enabled else None,
+    redoc_url="/redoc" if docs_enabled else None,
+    openapi_url=f"{settings.api_prefix}/openapi.json" if docs_enabled else None,
     lifespan=lifespan,
 )
 
@@ -58,7 +59,7 @@ async def root() -> dict[str, str]:
         "name": settings.app_name,
         "status": "running",
     }
-    if settings.environment.strip().lower() != "production":
+    if docs_enabled:
         response["docs"] = "/docs"
     return response
 

@@ -223,3 +223,6 @@ Este arquivo é a referência única para design e roadmap. Atualizar o conteúd
 - Swagger, ReDoc e OpenAPI ficam desabilitados em produção; permanecem disponíveis nos ambientes de desenvolvimento e teste.
 - Adicionados testes de configuração para caminhos válidos, ausência de segredos/banco, CORS inseguro, algoritmo JWT diferente e defaults locais.
 - Esta proteção é um gate de configuração, não uma auditoria completa: rate limiting, cookies HttpOnly/SameSite, gestão de segredos, observabilidade e revisão de infraestrutura continuam pendentes.
+
+
+- A primeira execução de CI deste hardening encontrou somente problemas de lint (ordenação de imports e linhas longas); os testes de frontend passaram. Os pontos de lint foram corrigidos e a validação foi reenviada.

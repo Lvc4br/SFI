@@ -37,6 +37,10 @@ def test_production_settings_accept_explicit_https_origins():
             "Todas as origens CORS devem ser URLs HTTPS explícitas",
         ),
         (
+            {"cors_origins": "https://sfi.example.com/"},
+            "Todas as origens CORS devem ser URLs HTTPS explícitas",
+        ),
+        (
             {"jwt_algorithm": "HS512"},
             "SFI_JWT_ALGORITHM deve ser HS256",
         ),

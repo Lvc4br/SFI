@@ -24,7 +24,9 @@ from sfi_api.schemas.planning import (
 router = APIRouter(prefix="/planning", tags=["planning"])
 
 
-async def _list_response(session: AsyncSession, shopping_list: ShoppingList) -> ShoppingListResponse:
+async def _list_response(
+    session: AsyncSession, shopping_list: ShoppingList
+) -> ShoppingListResponse:
     result = await session.scalars(
         select(ShoppingListItem)
         .where(
@@ -141,7 +143,10 @@ async def delete_shopping_list(
         if item.expense_transaction_id is not None:
             raise HTTPException(
                 status_code=409,
-                detail="Esta lista contém compras registradas no financeiro e não pode ser excluída.",
+                detail=(
+                    "Esta lista contém compras registradas no financeiro "
+                    "e não pode ser excluída."
+                ),
             )
     for item in items:
         await session.delete(item)
@@ -170,7 +175,10 @@ async def add_shopping_item(
             )
         )
         if category is None:
-            raise HTTPException(status_code=422, detail="Selecione uma categoria de despesa válida.")
+            raise HTTPException(
+                status_code=422,
+                detail="Selecione uma categoria de despesa válida.",
+            )
     item = ShoppingListItem(user_id=user.id, shopping_list_id=list_id, **payload.model_dump())
     session.add(item)
     await session.commit()

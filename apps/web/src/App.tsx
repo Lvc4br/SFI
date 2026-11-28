@@ -81,7 +81,7 @@ function App(){
   async function logout(){try{await request<void>("/auth/logout",{method:"POST",body:JSON.stringify({refresh_token:token("refresh")})})}catch{}clearTokens();setUser(null);setSummary(null);setTransactions([])}
   async function submitAccount(event:FormEvent){
     event.preventDefault();setAccountError("");setAccountSaving(true);
-    const opening=Number(openingBalance.replace(/\\./g,"").replace(",","."));
+    const opening=Number(openingBalance.replace(/\./g,"").replace(",","."));
     if(!accountName.trim()){setAccountError("Informe um nome para a conta.");setAccountSaving(false);return}
     if(!Number.isFinite(opening)||opening<0){setAccountError("Informe um saldo inicial válido.");setAccountSaving(false);return}
     try{await request<Account>("/finance/accounts",{method:"POST",body:JSON.stringify({name:accountName.trim(),account_type:accountType,currency:"BRL",opening_balance:opening.toFixed(2)})});setAccountOpen(false);setAccountName("");setOpeningBalance("0");await loadData()}
@@ -90,7 +90,7 @@ function App(){
   }
   async function submitBudget(event:FormEvent){
     event.preventDefault();setBudgetError("");
-    const value=Number(budgetLimit.replace(/\\./g,"").replace(",","."));
+    const value=Number(budgetLimit.replace(/\./g,"").replace(",","."));
     if(!budgetCategory){setBudgetError("Selecione uma categoria de despesa.");return}
     if(!Number.isFinite(value)||value<=0){setBudgetError("Informe um limite maior que zero.");return}
     setBudgetSaving(true);

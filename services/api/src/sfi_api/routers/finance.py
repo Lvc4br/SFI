@@ -106,7 +106,12 @@ async def delete_account(
             Recurrence.user_id == user.id, Recurrence.account_id == account_id
         )
     )
-    if account.opening_balance != Decimal('0.00') or transaction_count or transfer_count or recurrence_count:
+    if (
+        account.opening_balance != Decimal('0.00')
+        or transaction_count
+        or transfer_count
+        or recurrence_count
+    ):
         raise HTTPException(
             status_code=409,
             detail="Esta conta já possui histórico financeiro e não pode ser excluída.",

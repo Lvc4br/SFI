@@ -220,6 +220,7 @@ function App(){
         account_id:shoppingAccount,actual_total:actual.toFixed(2),occurred_at:new Date().toISOString(),idempotency_key:crypto.randomUUID()
       })});
       setShoppingActualValues(current=>{const next={...current};delete next[item.id];return next});
+      if(shoppingEditingItem?.id===item.id){setShoppingEditingItem(null);setShoppingItemName("");setShoppingQuantity("1");setShoppingEstimate("");setShoppingCategory("")}
       await loadData();
     }catch(error){setShoppingError(error instanceof Error?error.message:"Não foi possível registrar a compra.")}
     finally{setShoppingBusy(false)}
@@ -236,6 +237,7 @@ function App(){
     setShoppingBusy(true);setShoppingError("");
     try{
       await request<void>("/planning/shopping-lists/"+list.id,{method:"DELETE"});
+      if(shoppingEditingItem?.shopping_list_id===list.id){setShoppingEditingItem(null);setShoppingItemName("");setShoppingQuantity("1");setShoppingEstimate("");setShoppingCategory("")}
       await loadData();
     }catch(error){setShoppingError(error instanceof Error?error.message:"Não foi possível excluir a lista.")}
     finally{setShoppingBusy(false)}

@@ -70,7 +70,7 @@ function App(){
   const [movementSearch,setMovementSearch]=useState(""); const [movementType,setMovementType]=useState("all"); const [hasMore,setHasMore]=useState(false); const [loadingMore,setLoadingMore]=useState(false);
   const [passwordOpen,setPasswordOpen]=useState(false); const [currentPassword,setCurrentPassword]=useState(""); const [newPassword,setNewPassword]=useState(""); const [passwordError,setPasswordError]=useState(""); const [passwordSaving,setPasswordSaving]=useState(false); const [authMessage,setAuthMessage]=useState("");
   const [categoryOpen,setCategoryOpen]=useState(false); const [categoryName,setCategoryName]=useState(""); const [categoryType,setCategoryType]=useState<"income"|"expense">("expense"); const [categoryError,setCategoryError]=useState(""); const [categorySaving,setCategorySaving]=useState(false);
-  const [recurrenceOpen,setRecurrenceOpen]=useState(false); const [recurrenceType,setRecurrenceType]=useState<"income"|"expense">("expense"); const [recurrenceAmount,setRecurrenceAmount]=useState(""); const [recurrenceDescription,setRecurrenceDescription]=useState(""); const [recurrenceAccount,setRecurrenceAccount]=useState(""); const [recurrenceCategory,setRecurrenceCategory]=useState(""); const [recurrenceFrequency,setRecurrenceFrequency]=useState<"weekly"|"monthly"|"yearly">("monthly"); const [recurrenceStart,setRecurrenceStart]=useState(new Date().toISOString().slice(0,10)); const [recurrenceError,setRecurrenceError]=useState(""); const [recurrenceSaving,setRecurrenceSaving]=useState(false);
+  const [recurrenceOpen,setRecurrenceOpen]=useState(false); const [recurrenceType,setRecurrenceType]=useState<"income"|"expense">("expense"); const [recurrenceAmount,setRecurrenceAmount]=useState(""); const [recurrenceDescription,setRecurrenceDescription]=useState(""); const [recurrenceAccount,setRecurrenceAccount]=useState(""); const [recurrenceCategory,setRecurrenceCategory]=useState(""); const [recurrenceFrequency,setRecurrenceFrequency]=useState<"weekly"|"monthly"|"yearly">("monthly"); const [recurrenceStart,setRecurrenceStart]=useState(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}); const [recurrenceError,setRecurrenceError]=useState(""); const [recurrenceSaving,setRecurrenceSaving]=useState(false);
   const [budgetOpen,setBudgetOpen]=useState(false); const [budgetCategory,setBudgetCategory]=useState(""); const [budgetLimit,setBudgetLimit]=useState(""); const [budgetError,setBudgetError]=useState(""); const [budgetSaving,setBudgetSaving]=useState(false);
 
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{sessionStorage.setItem("sfi-theme",theme)}catch{}},[theme]);
@@ -128,7 +128,7 @@ function App(){
 
   async function submitRecurrence(event:FormEvent){
     event.preventDefault();setRecurrenceError("");
-    const value=Number(recurrenceAmount.replace(/\\./g,"").replace(",","."));
+    const value=Number(recurrenceAmount.replace(/\./g,"").replace(",","."));
     if(!Number.isFinite(value)||value<=0){setRecurrenceError("Informe um valor maior que zero.");return}
     if(!recurrenceAccount){setRecurrenceError("Selecione uma conta.");return}
     if(!recurrenceDescription.trim()){setRecurrenceError("Informe uma descrição.");return}

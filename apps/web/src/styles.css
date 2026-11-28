@@ -25,3 +25,5 @@
 .budget-card-footer{font-size:12px;color:var(--muted)}
 .planning-note{margin-top:18px;font-size:12px}
 @media(max-width:640px){.movement-filters{grid-template-columns:1fr}.budget-grid{grid-template-columns:1fr}}
+
+.load-more-row{display:flex;justify-content:center;margin:18px 0 8px}.load-more-row .secondary-button{min-height:44px;padding:0 18px}

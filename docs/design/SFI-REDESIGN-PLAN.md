@@ -189,3 +189,16 @@ Este arquivo é a referência única para design e roadmap. Atualizar o conteúd
 - Pipeline executa `alembic upgrade head` e `alembic current` após Ruff e testes SQLite.
 - Objetivo: validar migrations no dialeto PostgreSQL além dos testes rápidos SQLite.
 - Status: workflow alterado, aguardando resultado de CI antes de considerar gate aprovado.
+
+## Registro de execução — 28/11/2026 (fundação do produto)
+
+- Frontend agora autentica com cadastro/login, valida sessão e renova access token usando refresh token com coordenação de chamadas concorrentes.
+- Primeiro acesso sem conta mostra orientação para cadastrar a primeira conta; o saldo disponível não soma valores de cartões de crédito como dinheiro disponível.
+- Perfil permite cadastrar contas e categorias e alterar a senha. A alteração invalida a sessão e exige novo login, conforme contrato da API.
+- Início consome resumo, saldos e movimentações reais da API; sem valores financeiros fictícios.
+- Movimentações permite registrar receitas/despesas, pesquisar por descrição, filtrar por tipo e carregar páginas adicionais (200 por chamada).
+- Planejar lista orçamentos do mês atual com gasto, limite, restante, percentual e estado; permite criar orçamento por categoria usando os endpoints existentes.
+- Tema, navegação adaptável e estados de sincronização foram mantidos; a busca local considera os registros já carregados, não substitui filtro de servidor.
+- Lacunas restantes: edição/detalhe e reversão de movimentações na UI; transferências; edição/remoção de contas, categorias e orçamentos; recorrências e previsão na UI; listas de compras (API e UI); testes automatizados de componentes/fluxos e QA assistivo/manual.
+- A interface usa armazenamento de sessão do navegador para tokens; avaliar migração para cookies HttpOnly/SameSite antes de produção, conforme arquitetura de autenticação disponível.
+

@@ -80,7 +80,7 @@ function App(){
   const [recurrenceOpen,setRecurrenceOpen]=useState(false); const [recurrenceType,setRecurrenceType]=useState<"income"|"expense">("expense"); const [recurrenceAmount,setRecurrenceAmount]=useState(""); const [recurrenceDescription,setRecurrenceDescription]=useState(""); const [recurrenceAccount,setRecurrenceAccount]=useState(""); const [recurrenceCategory,setRecurrenceCategory]=useState(""); const [recurrenceFrequency,setRecurrenceFrequency]=useState<"weekly"|"monthly"|"yearly">("monthly"); const [recurrenceStart,setRecurrenceStart]=useState(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}); const [recurrenceError,setRecurrenceError]=useState(""); const [recurrenceSaving,setRecurrenceSaving]=useState(false);
   const [budgetOpen,setBudgetOpen]=useState(false); const [budgetCategory,setBudgetCategory]=useState(""); const [budgetLimit,setBudgetLimit]=useState(""); const [budgetError,setBudgetError]=useState(""); const [budgetSaving,setBudgetSaving]=useState(false);
   const [shoppingLists,setShoppingLists]=useState<ShoppingList[]>([]); const [shoppingListName,setShoppingListName]=useState("");
-  const [shoppingItemName,setShoppingItemName]=useState(""); const [shoppingQuantity,setShoppingQuantity]=useState("1");
+  const [shoppingItemName,setShoppingItemName]=useState(""); const [shoppingQuantity,setShoppingQuantity]=useState("1"); const [shoppingEditingItem,setShoppingEditingItem]=useState<ShoppingItem|null>(null);
   const [shoppingEstimate,setShoppingEstimate]=useState(""); const [shoppingCategory,setShoppingCategory]=useState("");
   const [shoppingAccount,setShoppingAccount]=useState(""); const [shoppingActualValues,setShoppingActualValues]=useState<Record<string,string>>({});
   const [shoppingError,setShoppingError]=useState(""); const [shoppingBusy,setShoppingBusy]=useState(false);
@@ -199,10 +199,12 @@ function App(){
     }
     setShoppingBusy(true);
     try{
-      await request<ShoppingItem>("/planning/shopping-lists/"+listId+"/items",{method:"POST",body:JSON.stringify({
+      const editing=shoppingEditingItem?.shopping_list_id===listId;
+      const endpoint="/planning/shopping-lists/"+listId+"/items"+(editing?"/"+shoppingEditingItem.id:"");
+      await request<ShoppingItem>(endpoint,{method:editing?"PATCH":"POST",body:JSON.stringify({
         name:shoppingItemName.trim(),quantity:quantity.toFixed(3),estimated_unit_price:estimate===null?null:estimate.toFixed(2),category_id:shoppingCategory||null
       })});
-      setShoppingItemName("");setShoppingQuantity("1");setShoppingEstimate("");setShoppingCategory("");
+      setShoppingItemName("");setShoppingQuantity("1");setShoppingEstimate("");setShoppingCategory("");setShoppingEditingItem(null);
       await loadData();
     }catch(error){setShoppingError(error instanceof Error?error.message:"Não foi possível adicionar o item.")}
     finally{setShoppingBusy(false)}
@@ -428,7 +430,7 @@ function App(){
                 <label>Quantidade<input value={shoppingQuantity} onChange={e=>setShoppingQuantity(e.target.value)} inputMode="decimal" placeholder="1" required/></label>
                 <label>Preço unitário<input value={shoppingEstimate} onChange={e=>setShoppingEstimate(e.target.value)} inputMode="decimal" placeholder="Estimativa"/></label>
                 <label>Categoria<select value={shoppingCategory} onChange={e=>setShoppingCategory(e.target.value)}><option value="">Sem categoria</option>{categories.filter(c=>c.category_type==="expense").map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-                <button className="secondary-button" type="submit" disabled={shoppingBusy}>Adicionar item</button>
+                <button className="secondary-button" type="submit" disabled={shoppingBusy}>{shoppingEditingItem?.shopping_list_id===list.id?"Salvar alterações":"Adicionar item"}</button>{shoppingEditingItem?.shopping_list_id===list.id&&<button className="text-action" type="button" onClick={()=>{setShoppingEditingItem(null);setShoppingItemName("");setShoppingQuantity("1");setShoppingEstimate("");setShoppingCategory("")}}>Cancelar edição</button>}
               </form>
             </article>)}</section>
           </>}

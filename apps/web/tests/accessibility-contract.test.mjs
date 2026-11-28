@@ -13,7 +13,7 @@ test("every modal declares an accessible name and modal semantics", () => {
     assert.match(dialog, /aria-modal="true"/, "dialog must expose modal semantics");
     const labelledBy = dialog.match(/aria-labelledby="([^"]+)"/)?.[1];
     assert.ok(labelledBy, "dialog must reference a visible title");
-    assert.match(appSource, new RegExp(\`id="\${labelledBy}"\`), \`missing dialog title: \${labelledBy}\`);
+    assert.match(appSource, new RegExp('id="' + labelledBy + '"'), "missing dialog title: " + labelledBy);
   }
 });
 

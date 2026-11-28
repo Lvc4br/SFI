@@ -441,8 +441,8 @@ async def _budget_response(
             Transaction.id.not_in(reversed_transaction_ids),
         )
     )
-    spent_amount = Decimal(spent or 0)
-    remaining = budget.limit_amount - spent_amount
+    spent_amount = Decimal(spent or 0).quantize(Decimal("0.01"))
+    remaining = (budget.limit_amount - spent_amount).quantize(Decimal("0.01"))
     usage = (spent_amount / budget.limit_amount * Decimal("100")).quantize(Decimal("0.01"))
     if spent_amount > budget.limit_amount:
         budget_status = "over_limit"

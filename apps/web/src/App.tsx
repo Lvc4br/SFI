@@ -11,6 +11,7 @@ type Summary = { start_date: string; end_date: string; totals_by_currency: Curre
 type Transaction = { id: string; account_id: string; category_id: string|null; transaction_type: "income"|"expense"; amount: string; currency: string; description: string; occurred_at: string; created_at: string };
 type Account = { id:string; name:string; account_type:string; currency:string; opening_balance:string; created_at:string };
 type Category = { id:string; name:string; category_type:string; created_at:string };
+type Budget = {id:string;category_id:string;category_name:string;period:string;currency:string;limit_amount:string;spent_amount:string;remaining_amount:string;usage_percent:string;status:"within_limit"|"reached_limit"|"over_limit";created_at:string};
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const API = API_URL + "/api/v1";
@@ -37,13 +38,15 @@ function App(){
   const [user,setUser]=useState<User|null>(null); const [authReady,setAuthReady]=useState(false);
   const [authMode,setAuthMode]=useState<"login"|"register">("login"); const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
   const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState("");
-  const [summary,setSummary]=useState<Summary|null>(null); const [transactions,setTransactions]=useState<Transaction[]>([]);
+  const [summary,setSummary]=useState<Summary|null>(null); const [transactions,setTransactions]=useState<Transaction[]>([]); const [budgets,setBudgets]=useState<Budget[]>([]);
   const [accounts,setAccounts]=useState<Account[]>([]); const [categories,setCategories]=useState<Category[]>([]);
   const [dataBusy,setDataBusy]=useState(false); const [dataError,setDataError]=useState("");
   const [showBalance,setShowBalance]=useState(true);
   const [accountOpen,setAccountOpen]=useState(false); const [accountName,setAccountName]=useState(""); const [accountType,setAccountType]=useState("checking"); const [openingBalance,setOpeningBalance]=useState("0"); const [accountError,setAccountError]=useState(""); const [accountSaving,setAccountSaving]=useState(false);
   const [formOpen,setFormOpen]=useState(false); const [formType,setFormType]=useState<"income"|"expense">("expense");
   const [amount,setAmount]=useState(""); const [description,setDescription]=useState(""); const [accountId,setAccountId]=useState(""); const [categoryId,setCategoryId]=useState(""); const [formError,setFormError]=useState(""); const [saving,setSaving]=useState(false);
+  const [movementSearch,setMovementSearch]=useState(""); const [movementType,setMovementType]=useState("all");
+  const [budgetOpen,setBudgetOpen]=useState(false); const [budgetCategory,setBudgetCategory]=useState(""); const [budgetLimit,setBudgetLimit]=useState(""); const [budgetError,setBudgetError]=useState(""); const [budgetSaving,setBudgetSaving]=useState(false);
 
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{sessionStorage.setItem("sfi-theme",theme)}catch{}},[theme]);
   const loadData=useCallback(async()=>{
@@ -51,12 +54,14 @@ function App(){
     try{
       const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),1);
       const date=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
-      const [s,t,a,c]=await Promise.all([
+      const period=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+      const [s,t,a,c,b]=await Promise.all([
         request<Summary>("/finance/summary?start_date="+date(start)+"&end_date="+date(now)),
-        request<Transaction[]>("/finance/transactions?limit=30&offset=0"),
-        request<Account[]>("/finance/accounts"),request<Category[]>("/finance/categories")
+        request<Transaction[]>("/finance/transactions?limit=200&offset=0"),
+        request<Account[]>("/finance/accounts"),request<Category[]>("/finance/categories"),
+        request<Budget[]>("/finance/budgets?period="+period)
       ]);
-      setSummary(s);setTransactions(t);setAccounts(a);setCategories(c);setAccountId(current=>current||a[0]?.id||"");
+      setSummary(s);setTransactions(t);setAccounts(a);setCategories(c);setBudgets(b);setAccountId(current=>current||a[0]?.id||"");
     }catch(error){setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.")}
     finally{setDataBusy(false)}
   },[]);
@@ -83,6 +88,20 @@ function App(){
     catch(error){setAccountError(error instanceof Error?error.message:"Não foi possível cadastrar a conta.")}
     finally{setAccountSaving(false)}
   }
+  async function submitBudget(event:FormEvent){
+    event.preventDefault();setBudgetError("");
+    const value=Number(budgetLimit.replace(/\\./g,"").replace(",","."));
+    if(!budgetCategory){setBudgetError("Selecione uma categoria de despesa.");return}
+    if(!Number.isFinite(value)||value<=0){setBudgetError("Informe um limite maior que zero.");return}
+    setBudgetSaving(true);
+    const now=new Date(),period=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+    try{
+      await request<Budget>("/finance/budgets",{method:"POST",body:JSON.stringify({category_id:budgetCategory,period,currency:"BRL",limit_amount:value.toFixed(2)})});
+      setBudgetOpen(false);setBudgetCategory("");setBudgetLimit("");await loadData();
+    }catch(error){setBudgetError(error instanceof Error?error.message:"Não foi possível salvar o orçamento.")}
+    finally{setBudgetSaving(false)}
+  }
+
   async function submitTransaction(event:FormEvent){
     event.preventDefault();setFormError("");
     const parsed=Number(amount.replace(",","."));
@@ -99,6 +118,7 @@ function App(){
     finally{setSaving(false)}
   }
   const totals=summary?.totals_by_currency.find(x=>x.currency==="BRL");
+  const visibleTransactions=useMemo(()=>transactions.filter(item=>(movementType==="all"||item.transaction_type===movementType)&&(`${item.description} ${item.currency}`).toLocaleLowerCase("pt-BR").includes(movementSearch.toLocaleLowerCase("pt-BR"))),[transactions,movementType,movementSearch]);
   const totalBalance=useMemo(()=>summary?.account_balances.filter(x=>x.currency==="BRL").reduce((sum,x)=>sum+Number(x.balance),0)??0,[summary]);
   const title=navigation.find(x=>x.id===section)?.label??"Início";
 
@@ -144,14 +164,15 @@ function App(){
           <TransactionList items={transactions.slice(0,6)} accounts={accounts} busy={dataBusy}/>
           <div className="quick-actions"><button className="primary-button" onClick={()=>{setFormType("expense");setFormOpen(true)}}>＋ Adicionar movimentação</button><button className="secondary-button" onClick={()=>setSection("planejar")}>Planejar meu mês</button></div>
         </>}
-        {section==="movimentacoes"&&<><div className="section-heading"><div><span className="eyebrow">SEU HISTÓRICO</span><h2>Todas as movimentações</h2></div><button className="primary-button" onClick={()=>setFormOpen(true)}>＋ Adicionar</button></div><TransactionList items={transactions} accounts={accounts} busy={dataBusy}/></>}
-        {section==="planejar"&&<section className="empty-panel"><span className="empty-symbol">▤</span><h2>Vamos organizar seu mês.</h2><p>Orçamentos e previsões serão conectados aqui. As listas de compras dependem de uma ampliação da API e ainda não estão disponíveis.</p></section>}
+        {section==="movimentacoes"&&<><div className="section-heading"><div><span className="eyebrow">SEU HISTÓRICO</span><h2>Todas as movimentações</h2><p>{transactions.length} registros carregados</p></div><button className="primary-button" onClick={()=>setFormOpen(true)}>＋ Adicionar</button></div><div className="movement-filters"><label className="search-field"><span>Buscar</span><input aria-label="Buscar movimentações" value={movementSearch} onChange={e=>setMovementSearch(e.target.value)} placeholder="Descrição da movimentação"/></label><label className="filter-field"><span>Tipo</span><select value={movementType} onChange={e=>setMovementType(e.target.value)}><option value="all">Todos</option><option value="income">Receitas</option><option value="expense">Despesas</option></select></label></div><TransactionList items={visibleTransactions} accounts={accounts} busy={dataBusy}/>{!dataBusy&&visibleTransactions.length===0&&transactions.length>0&&<p className="muted">Nenhuma movimentação corresponde aos filtros.</p>}</>}
+        {section==="planejar"&&<><div className="section-heading"><div><span className="eyebrow">ORGANIZAÇÃO DO MÊS</span><h2>Orçamentos por categoria</h2><p>Acompanhe quanto planejou gastar e quanto já foi utilizado.</p></div><button className="primary-button" onClick={()=>setBudgetOpen(true)}>＋ Criar orçamento</button></div>{budgets.length===0?<section className="empty-panel"><span className="empty-symbol">▤</span><h2>Seu planejamento começa aqui.</h2><p>Crie um limite para uma categoria de despesa e acompanhe o valor restante ao longo do mês.</p></section>:<section className="budget-grid">{budgets.map(b=><article className="budget-card" key={b.id}><div className="budget-card-heading"><strong>{b.category_name}</strong><span className={b.status==="over_limit"?"budget-status over":b.status==="reached_limit"?"budget-status reached":"budget-status"}>{b.status==="over_limit"?"Acima do limite":b.status==="reached_limit"?"Limite atingido":"Dentro do limite"}</span></div><strong className="budget-remaining">{money(b.remaining_amount,b.currency)}</strong><span className="muted">restantes de {money(b.limit_amount,b.currency)}</span><div className="budget-track" role="progressbar" aria-label={"Uso do orçamento de "+b.category_name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,Number(b.usage_percent))}><span style={{width:Math.min(100,Math.max(0,Number(b.usage_percent)))+"%"}}/></div><div className="budget-card-footer"><span>Usado: {money(b.spent_amount,b.currency)}</span><strong>{Number(b.usage_percent).toLocaleString("pt-BR",{maximumFractionDigits:0})}%</strong></div></article>)}</section>}<p className="muted planning-note">Os valores refletem as despesas registradas no mês atual. Listas de compras e previsões ainda não estão disponíveis.</p></>}
         {section==="perfil"&&<section className="profile-grid"><article className="feature-card"><span className="eyebrow">SUA CONTA</span><h3>{user.email}</h3><p>Conta criada em {dateLabel(user.created_at)}.</p><button onClick={logout}>Sair da conta →</button></article><article className="feature-card"><span className="eyebrow">CONTAS FINANCEIRAS</span><h3>{accounts.length} {accounts.length===1?"conta cadastrada":"contas cadastradas"}</h3><p>{accounts.map(a=>a.name).join(", ")||"Nenhuma conta cadastrada ainda."}</p><button onClick={()=>setAccountOpen(true)}>＋ Cadastrar conta</button></article></section>}
         <footer className="page-footer"><span>SFI · Sistema Financeiro Inteligente</span><span>{dataBusy?"Atualizando dados…":"Dados sincronizados com a API"}</span></footer>
       </div>
     </main>
     <nav className="mobile-nav" aria-label="Navegação principal">{navigation.map(item=><button key={item.id} className={section===item.id?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>setSection(item.id)} aria-current={section===item.id?"page":undefined}><span aria-hidden="true">{item.icon}</span><small>{item.label}</small></button>)}</nav>
     {accountOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setAccountOpen(false)}}><section className="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="account-title"><div className="modal-heading"><div><span className="eyebrow">PERFIL FINANCEIRO</span><h2 id="account-title">Cadastrar conta</h2></div><button className="icon-button" aria-label="Fechar" onClick={()=>setAccountOpen(false)}>×</button></div><form className="transaction-form" onSubmit={submitAccount}><label htmlFor="account-name">Nome da conta</label><input id="account-name" required maxLength={80} value={accountName} onChange={e=>setAccountName(e.target.value)} placeholder="Ex.: Conta principal"/><label htmlFor="account-type">Tipo de conta</label><select id="account-type" value={accountType} onChange={e=>setAccountType(e.target.value)}><option value="checking">Conta corrente</option><option value="savings">Poupança</option><option value="cash">Dinheiro</option><option value="credit">Cartão de crédito</option></select><label htmlFor="opening-balance">Saldo inicial (R$)</label><input id="opening-balance" inputMode="decimal" value={openingBalance} onChange={e=>setOpeningBalance(e.target.value)}/>{accountError&&<p className="form-error" role="alert">{accountError}</p>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setAccountOpen(false)}>Cancelar</button><button className="primary-button" disabled={accountSaving}>{accountSaving?"Salvando…":"Salvar conta"}</button></div></form></section></div>}
+    {budgetOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setBudgetOpen(false)}}><section className="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="budget-title"><div className="modal-heading"><div><span className="eyebrow">PLANEJAMENTO MENSAL</span><h2 id="budget-title">Criar orçamento</h2></div><button className="icon-button" aria-label="Fechar" onClick={()=>setBudgetOpen(false)}>×</button></div><form className="transaction-form" onSubmit={submitBudget}><label htmlFor="budget-category">Categoria de despesa</label><select id="budget-category" required value={budgetCategory} onChange={e=>setBudgetCategory(e.target.value)}><option value="">Selecione uma categoria</option>{categories.filter(c=>c.category_type==="expense").map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><label htmlFor="budget-limit">Limite mensal (R$)</label><input id="budget-limit" inputMode="decimal" required value={budgetLimit} onChange={e=>setBudgetLimit(e.target.value)} placeholder="0,00"/>{budgetError&&<p className="form-error" role="alert">{budgetError}</p>}{categories.every(c=>c.category_type!=="expense")&&<p className="field-hint">Cadastre uma categoria de despesa no seu perfil antes de criar um orçamento.</p>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setBudgetOpen(false)}>Cancelar</button><button className="primary-button" disabled={budgetSaving||categories.every(c=>c.category_type!=="expense")}>{budgetSaving?"Salvando…":"Salvar orçamento"}</button></div></form></section></div>}
     {formOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setFormOpen(false)}}><section className="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-title">
       <div className="modal-heading"><div><span className="eyebrow">NOVA MOVIMENTAÇÃO</span><h2 id="transaction-title">Adicionar lançamento</h2></div><button className="icon-button" aria-label="Fechar" onClick={()=>setFormOpen(false)}>×</button></div>
       <form className="transaction-form" onSubmit={submitTransaction}>

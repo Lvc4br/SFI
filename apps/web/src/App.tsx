@@ -227,7 +227,7 @@ function App(){
   async function deleteShoppingItem(item:ShoppingItem){
     if(!window.confirm("Remover este item da lista?"))return;
     setShoppingBusy(true);setShoppingError("");
-    try{await request<void>("/planning/shopping-lists/"+item.shopping_list_id+"/items/"+item.id,{method:"DELETE"});await loadData()}
+    try{await request<void>("/planning/shopping-lists/"+item.shopping_list_id+"/items/"+item.id,{method:"DELETE"});if(shoppingEditingItem?.id===item.id)setShoppingEditingItem(null);await loadData()}
     catch(error){setShoppingError(error instanceof Error?error.message:"Não foi possível remover o item.")}
     finally{setShoppingBusy(false)}
   }
@@ -430,7 +430,7 @@ function App(){
                 <label>Quantidade<input value={shoppingQuantity} onChange={e=>setShoppingQuantity(e.target.value)} inputMode="decimal" placeholder="1" required/></label>
                 <label>Preço unitário<input value={shoppingEstimate} onChange={e=>setShoppingEstimate(e.target.value)} inputMode="decimal" placeholder="Estimativa"/></label>
                 <label>Categoria<select value={shoppingCategory} onChange={e=>setShoppingCategory(e.target.value)}><option value="">Sem categoria</option>{categories.filter(c=>c.category_type==="expense").map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-                <button className="secondary-button" type="submit" disabled={shoppingBusy}>{shoppingEditingItem?.shopping_list_id===list.id?"Salvar alterações":"Adicionar item"}</button>{shoppingEditingItem?.shopping_list_id===list.id&&<button className="text-action" type="button" onClick={()=>{setShoppingEditingItem(null);setShoppingItemName("");setShoppingQuantity("1");setShoppingEstimate("");setShoppingCategory("")}}>Cancelar edição</button>}
+                <button className="secondary-button" type="submit" disabled={shoppingBusy||Boolean(shoppingEditingItem&&shoppingEditingItem.shopping_list_id!==list.id)}>{shoppingEditingItem?.shopping_list_id===list.id?"Salvar alterações":"Adicionar item"}</button>{shoppingEditingItem?.shopping_list_id===list.id&&<button className="text-action" type="button" onClick={()=>{setShoppingEditingItem(null);setShoppingItemName("");setShoppingQuantity("1");setShoppingEstimate("");setShoppingCategory("")}}>Cancelar edição</button>}
               </form>
             </article>)}</section>
           </>}

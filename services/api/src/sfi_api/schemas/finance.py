@@ -74,6 +74,8 @@ class TransactionResponse(BaseModel):
     id: uuid.UUID
     account_id: uuid.UUID
     category_id: uuid.UUID | None
+    transfer_id: uuid.UUID | None
+    reversal_of_transaction_id: uuid.UUID | None
     transaction_type: str
     amount: Decimal
     currency: str

@@ -283,7 +283,7 @@ async def create_transaction(
     return TransactionResponse.model_validate(transaction)
 
 
-@router.get("/transactions/{transaction_id}", response_model=TransactionResponse)
+@router.get("/transactions/detail/{transaction_id}", response_model=TransactionResponse)
 async def get_transaction(
     transaction_id: uuid.UUID,
     session: AsyncSession = Depends(get_session),  # noqa: B008

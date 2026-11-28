@@ -61,7 +61,7 @@ def test_account_and_category_can_be_renamed_but_not_deleted_with_history(client
     assert transaction.status_code == 201
 
     detail = client.get(
-        f"/api/v1/finance/transactions/{transaction.json()['id']}",
+        f"/api/v1/finance/transactions/detail/{transaction.json()['id']}",
         headers=headers,
     )
     assert detail.status_code == 200

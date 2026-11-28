@@ -77,11 +77,13 @@ async def _owned_item(
     session: AsyncSession, list_id: uuid.UUID, item_id: uuid.UUID, user_id: uuid.UUID
 ) -> ShoppingListItem:
     item = await session.scalar(
-        select(ShoppingListItem).where(
+        select(ShoppingListItem)
+        .where(
             ShoppingListItem.id == item_id,
             ShoppingListItem.shopping_list_id == list_id,
             ShoppingListItem.user_id == user_id,
         )
+        .with_for_update()
     )
     if item is None:
         raise HTTPException(status_code=404, detail="Item não encontrado nesta lista.")

@@ -469,3 +469,77 @@ def test_compensating_transaction_cannot_be_reversed_again(client):
         params={"idempotency_key": "double-reverse-second-001"},
     )
     assert second_reversal.status_code == 422
+
+
+def test_summary_excludes_internal_transfers_and_reversed_transactions(client):
+    token = register(client, "summary-ledger@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    source = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta principal", "account_type": "checking"},
+    )
+    destination = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Poupança", "account_type": "savings"},
+    )
+    income = client.post(
+        "/api/v1/finance/transactions",
+        headers=headers,
+        json={
+            "account_id": source.json()["id"],
+            "transaction_type": "income",
+            "amount": "100.00",
+            "description": "Receita real",
+            "occurred_at": "2026-11-15T12:00:00+00:00",
+            "idempotency_key": "summary-ledger-income-001",
+        },
+    )
+    expense = client.post(
+        "/api/v1/finance/transactions",
+        headers=headers,
+        json={
+            "account_id": source.json()["id"],
+            "transaction_type": "expense",
+            "amount": "25.00",
+            "description": "Despesa corrigida",
+            "occurred_at": "2026-11-15T12:00:00+00:00",
+            "idempotency_key": "summary-ledger-expense-001",
+        },
+    )
+    assert income.status_code == 201
+    assert expense.status_code == 201
+    transfer = client.post(
+        "/api/v1/finance/transfers",
+        headers=headers,
+        json={
+            "source_account_id": source.json()["id"],
+            "destination_account_id": destination.json()["id"],
+            "amount": "40.00",
+            "description": "Reserva",
+            "occurred_at": "2026-11-15T12:00:00+00:00",
+            "idempotency_key": "summary-ledger-transfer-001",
+        },
+    )
+    assert transfer.status_code == 201
+    reversal = client.post(
+        f"/api/v1/finance/transactions/{expense.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "summary-ledger-reversal-001"},
+    )
+    assert reversal.status_code == 201
+
+    summary = client.get(
+        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30",
+        headers=headers,
+    )
+    assert summary.status_code == 200
+    assert summary.json()["totals_by_currency"] == [
+        {
+            "currency": "BRL",
+            "income_total": "100.00",
+            "expense_total": "0.00",
+            "net_flow": "100.00",
+        }
+    ]

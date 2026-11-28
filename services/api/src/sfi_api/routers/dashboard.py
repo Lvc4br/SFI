@@ -123,12 +123,20 @@ async def get_finance_summary(
         ),
         Decimal("0.00"),
     )
+    reversed_transaction_ids = select(Transaction.reversal_of_transaction_id).where(
+        Transaction.user_id == user.id,
+        Transaction.reversal_of_transaction_id.is_not(None),
+    )
     totals_result = await session.execute(
         select(Transaction.currency, income.label("income"), expenses.label("expenses"))
         .where(
             Transaction.user_id == user.id,
             Transaction.occurred_at >= start,
             Transaction.occurred_at < end,
+            Transaction.transfer_id.is_(None),
+            Transaction.transfer_reversal_id.is_(None),
+            Transaction.reversal_of_transaction_id.is_(None),
+            Transaction.id.not_in(reversed_transaction_ids),
         )
         .group_by(Transaction.currency)
         .order_by(Transaction.currency)
@@ -164,6 +172,10 @@ async def get_finance_summary(
             Transaction.transaction_type == "expense",
             Transaction.occurred_at >= start,
             Transaction.occurred_at < end,
+            Transaction.transfer_id.is_(None),
+            Transaction.transfer_reversal_id.is_(None),
+            Transaction.reversal_of_transaction_id.is_(None),
+            Transaction.id.not_in(reversed_transaction_ids),
         )
         .group_by(Category.id, Category.name, Transaction.currency)
         .order_by(Transaction.currency, func.sum(Transaction.amount).desc(), Category.name)

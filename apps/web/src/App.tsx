@@ -87,6 +87,36 @@ function App(){
   const [managementTarget,setManagementTarget]=useState<ManagementTarget|null>(null); const [managementBusy,setManagementBusy]=useState(false); const [managementError,setManagementError]=useState("");
 
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem("sfi-theme",theme)}catch{}},[theme]);
+  const activeModalKey=accountOpen?"account":transferOpen?"transfer":recurrenceOpen?"recurrence":passwordOpen?"password":categoryOpen?"category":budgetOpen?"budget":managementTarget?"management":detailTransaction?"detail":formOpen?"transaction":"";
+  useEffect(()=>{
+    if(!activeModalKey)return;
+    const dialog=document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
+    if(!dialog)return;
+    const previousFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    const selector='a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    const getFocusable=()=>Array.from(dialog.querySelectorAll<HTMLElement>(selector)).filter(element=>element.getAttribute("aria-hidden")!=="true"&&element.offsetParent!==null);
+    const focusables=getFocusable();
+    (focusables[0]??dialog).focus();
+    const onKeyDown=(event:KeyboardEvent)=>{
+      if(event.key==="Escape"){
+        event.preventDefault();
+        const close=dialog.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]');
+        close?.click();
+        return;
+      }
+      if(event.key!=="Tab")return;
+      const current=getFocusable();
+      if(current.length===0){event.preventDefault();dialog.focus();return;}
+      const first=current[0],last=current[current.length-1];
+      if(event.shiftKey&&(document.activeElement===first||!dialog.contains(document.activeElement))){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&(document.activeElement===last||!dialog.contains(document.activeElement))){event.preventDefault();first.focus();}
+    };
+    document.addEventListener("keydown",onKeyDown);
+    return ()=>{
+      document.removeEventListener("keydown",onKeyDown);
+      if(previousFocus?.isConnected)previousFocus.focus();
+    };
+  },[activeModalKey]);
   const loadData=useCallback(async()=>{
     setDataBusy(true);setDataError("");
     try{

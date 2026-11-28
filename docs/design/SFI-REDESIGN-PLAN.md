@@ -208,3 +208,10 @@ Este arquivo é a referência única para design e roadmap. Atualizar o conteúd
 - Testes frontend: `pnpm --filter @sfi/web test` executa quatro testes unitários Node para interpretação de valores monetários em formato brasileiro/internacional e formatação BRL. Os testes verificam entradas válidas, valores inválidos e não finitos. O build TypeScript/Vite continua separado.
 - Gate técnico validado no commit 336194f: Ruff, 49 testes da API, quatro testes unitários frontend, migrações PostgreSQL 16 até `0010_shopping_lists` e build React/TypeScript aprovados (CI #1755).
 
+
+
+## Registro de execução — 28/11/2026 (acessibilidade de diálogos)
+
+- Todas as janelas modais do frontend agora recebem foco inicial ao abrir, mantêm a navegação por Tab/Shift+Tab dentro do diálogo, fecham pelo teclado com Escape e devolvem o foco ao elemento que abriu a janela.
+- O gerenciamento é centralizado no shell da aplicação e acompanha a troca entre tipos de diálogo, sem duplicar lógica em cada formulário.
+- Esta melhoria cobre comportamento de teclado; ainda é necessário validar com leitores de tela, navegação real em navegador e auditoria WCAG/contraste antes de release.

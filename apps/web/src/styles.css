@@ -61,3 +61,13 @@
 .shopping-item-form label{min-width:110px}
 .shopping-item-form button{min-height:42px}
 @media(max-width:700px){.shopping-create-form,.shopping-item-form{align-items:stretch;flex-direction:column}.shopping-item{align-items:flex-start;flex-direction:column}.shopping-item-actions{width:100%;flex-wrap:wrap}.shopping-item-actions input{flex:1}.shopping-totals{padding:12px}.shopping-totals strong{font-size:12px}}
+
+.transaction-detail-content{display:grid;gap:12px}
+.transaction-detail-content>strong{font:800 25px Manrope}
+.transaction-detail-content h3{margin:0;font:700 17px Manrope}
+.transaction-detail-content dl{display:grid;gap:0;margin:0;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.transaction-detail-content dl div{display:flex;justify-content:space-between;gap:16px;padding:11px 13px}
+.transaction-detail-content dl div+div{border-top:1px solid var(--border)}
+.transaction-detail-content dt{color:var(--muted);font-size:11px}
+.transaction-detail-content dd{margin:0;text-align:right;font-size:11px;overflow-wrap:anywhere}
+.transaction-detail{white-space:nowrap}

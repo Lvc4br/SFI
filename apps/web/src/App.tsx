@@ -1,131 +1,165 @@
-import { useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
-type ApiHealth = { status: string; app: string; environment: string };
 type Theme = "light" | "dark";
 type Section = "inicio" | "movimentacoes" | "planejar" | "perfil";
+type User = { id: string; email: string; is_active: boolean; created_at: string };
+type TokenResponse = { access_token: string; refresh_token: string; expires_in: number; user: User };
+type AccountBalance = { account_id: string; name: string; account_type: string; currency: string; opening_balance: string; income_total: string; expense_total: string; balance: string; balance_kind: string };
+type CurrencyTotal = { currency: string; income_total: string; expense_total: string; net_flow: string };
+type Summary = { start_date: string; end_date: string; totals_by_currency: CurrencyTotal[]; account_balances: AccountBalance[]; spending_by_category: {category_id:string;category_name:string;currency:string;amount:string}[] };
+type Transaction = { id: string; account_id: string; category_id: string|null; transaction_type: "income"|"expense"; amount: string; currency: string; description: string; occurred_at: string; created_at: string };
+type Account = { id:string; name:string; account_type:string; currency:string; opening_balance:string; created_at:string };
+type Category = { id:string; name:string; category_type:string; created_at:string };
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+const API = API_URL + "/api/v1";
 const navigation: { id: Section; label: string; icon: string }[] = [
-  { id: "inicio", label: "Início", icon: "⌂" },
-  { id: "movimentacoes", label: "Movimentações", icon: "↕" },
-  { id: "planejar", label: "Planejar", icon: "▤" },
-  { id: "perfil", label: "Perfil", icon: "◎" },
+  { id: "inicio", label: "Início", icon: "⌂" }, { id: "movimentacoes", label: "Movimentações", icon: "↕" },
+  { id: "planejar", label: "Planejar", icon: "▤" }, { id: "perfil", label: "Perfil", icon: "◎" },
 ];
+const money = (value: string|number, currency="BRL") => new Intl.NumberFormat("pt-BR",{style:"currency",currency}).format(Number(value||0));
+const dateLabel = (value:string) => new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(value));
+function readTheme(): Theme { try { const saved=sessionStorage.getItem("sfi-theme"); if(saved==="light"||saved==="dark")return saved; return matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"; } catch { return "light"; } }
+function token(key:string){try{return sessionStorage.getItem("sfi-"+key)}catch{return null}}
+function saveTokens(data:TokenResponse){try{sessionStorage.setItem("sfi-access",data.access_token);sessionStorage.setItem("sfi-refresh",data.refresh_token)}catch{}}
+function clearTokens(){try{sessionStorage.removeItem("sfi-access");sessionStorage.removeItem("sfi-refresh")}catch{}}
+async function request<T>(path:string, options:RequestInit={}, authenticated=true):Promise<T>{
+  const headers=new Headers(options.headers); headers.set("Content-Type","application/json");
+  if(authenticated){const access=token("access");if(access)headers.set("Authorization","Bearer "+access)}
+  const response=await fetch(API+path,{...options,headers});
+  if(!response.ok){let message="Não foi possível concluir. Tente novamente.";try{const body=await response.json();message=typeof body.detail==="string"?body.detail:message}catch{}throw new Error(message)}
+  if(response.status===204)return undefined as T;
+  return await response.json() as T;
+}
+function App(){
+  const [theme,setTheme]=useState<Theme>(readTheme); const [section,setSection]=useState<Section>("inicio");
+  const [user,setUser]=useState<User|null>(null); const [authReady,setAuthReady]=useState(false);
+  const [authMode,setAuthMode]=useState<"login"|"register">("login"); const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
+  const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState("");
+  const [summary,setSummary]=useState<Summary|null>(null); const [transactions,setTransactions]=useState<Transaction[]>([]);
+  const [accounts,setAccounts]=useState<Account[]>([]); const [categories,setCategories]=useState<Category[]>([]);
+  const [dataBusy,setDataBusy]=useState(false); const [dataError,setDataError]=useState("");
+  const [showBalance,setShowBalance]=useState(true);
+  const [formOpen,setFormOpen]=useState(false); const [formType,setFormType]=useState<"income"|"expense">("expense");
+  const [amount,setAmount]=useState(""); const [description,setDescription]=useState(""); const [accountId,setAccountId]=useState(""); const [categoryId,setCategoryId]=useState(""); const [formError,setFormError]=useState(""); const [saving,setSaving]=useState(false);
 
-function readTheme(): Theme {
-  try {
-    const saved = localStorage.getItem("sfi-theme");
-    if (saved === "light" || saved === "dark") return saved;
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  } catch {
-    return "light";
+  useEffect(()=>{document.documentElement.dataset.theme=theme;try{sessionStorage.setItem("sfi-theme",theme)}catch{}},[theme]);
+  const loadData=useCallback(async()=>{
+    setDataBusy(true);setDataError("");
+    try{
+      const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),1);
+      const date=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+      const [s,t,a,c]=await Promise.all([
+        request<Summary>("/finance/summary?start_date="+date(start)+"&end_date="+date(now)),
+        request<Transaction[]>("/finance/transactions?limit=30&offset=0"),
+        request<Account[]>("/finance/accounts"),request<Category[]>("/finance/categories")
+      ]);
+      setSummary(s);setTransactions(t);setAccounts(a);setCategories(c);setAccountId(current=>current||a[0]?.id||"");
+    }catch(error){setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.")}
+    finally{setDataBusy(false)}
+  },[]);
+  useEffect(()=>{
+    const access=token("access");
+    if(!access){setAuthReady(true);return}
+    request<User>("/auth/me").then(setUser).catch(()=>{clearTokens();setUser(null)}).finally(()=>setAuthReady(true));
+  },[]);
+  useEffect(()=>{if(user)void loadData()},[user,loadData]);
+
+  async function submitAuth(event:FormEvent){
+    event.preventDefault();setAuthBusy(true);setAuthError("");
+    try{const data=await request<TokenResponse>("/auth/"+(authMode==="login"?"login":"register"),{method:"POST",body:JSON.stringify({email,password})},false);saveTokens(data);setUser(data.user);setPassword("")}
+    catch(error){setAuthError(error instanceof Error?error.message:"Não foi possível entrar.")}
+    finally{setAuthBusy(false)}
   }
+  async function logout(){try{await request<void>("/auth/logout",{method:"POST",body:JSON.stringify({refresh_token:token("refresh")})})}catch{}clearTokens();setUser(null);setSummary(null);setTransactions([])}
+  async function submitTransaction(event:FormEvent){
+    event.preventDefault();setFormError("");
+    const parsed=Number(amount.replace(",","."));
+    if(!Number.isFinite(parsed)||parsed<=0){setFormError("Informe um valor maior que zero.");return}
+    if(!accountId){setFormError("Crie uma conta antes de lançar uma movimentação.");return}
+    setSaving(true);
+    try{
+      await request<Transaction>("/finance/transactions",{method:"POST",body:JSON.stringify({
+        account_id:accountId,category_id:categoryId||null,transaction_type:formType,amount:parsed.toFixed(2),
+        description:description.trim(),occurred_at:new Date().toISOString(),idempotency_key:crypto.randomUUID()
+      })});
+      setFormOpen(false);setAmount("");setDescription("");setCategoryId("");await loadData();
+    }catch(error){setFormError(error instanceof Error?error.message:"Não foi possível salvar.")}
+    finally{setSaving(false)}
+  }
+  const totals=summary?.totals_by_currency.find(x=>x.currency==="BRL");
+  const totalBalance=useMemo(()=>summary?.account_balances.filter(x=>x.currency==="BRL").reduce((sum,x)=>sum+Number(x.balance),0)??0,[summary]);
+  const title=navigation.find(x=>x.id===section)?.label??"Início";
+
+  if(!authReady)return <div className="auth-loading">Preparando seu espaço financeiro…</div>;
+  if(!user)return <main className="auth-page"><div className="auth-card">
+    <a className="brand auth-brand" href="/"><span className="brand-mark">s</span><span>SFI</span></a>
+    <span className="eyebrow">SUA VIDA FINANCEIRA, COM CLAREZA</span>
+    <h1>{authMode==="login"?"Que bom ter você de volta.":"Vamos começar?"}</h1>
+    <p className="auth-intro">{authMode==="login"?"Entre para acompanhar e organizar seu dinheiro.":"Crie seu acesso para organizar suas contas e movimentações."}</p>
+    <form onSubmit={submitAuth} className="auth-form">
+      <label htmlFor="email">E-mail</label><input id="email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="voce@exemplo.com"/>
+      <label htmlFor="password">Senha</label><input id="password" type="password" autoComplete={authMode==="login"?"current-password":"new-password"} required minLength={authMode==="register"?12:1} value={password} onChange={e=>setPassword(e.target.value)} placeholder={authMode==="register"?"Pelo menos 12 caracteres":"Sua senha"}/>
+      {authMode==="register"&&<small className="field-hint">Use pelo menos 12 caracteres.</small>}
+      {authError&&<p className="form-error" role="alert">{authError}</p>}
+      <button className="primary-button auth-submit" disabled={authBusy}>{authBusy?"Aguarde…":authMode==="login"?"Entrar":"Criar minha conta"}</button>
+    </form>
+    <p className="auth-switch">{authMode==="login"?"Ainda não tem acesso?":"Já tem uma conta?"} <button onClick={()=>{setAuthMode(v=>v==="login"?"register":"login");setAuthError("")}}>{authMode==="login"?"Criar conta":"Entrar"}</button></p>
+    <small className="auth-note">Seus dados financeiros são privados e vinculados à sua conta.</small>
+  </div></main>;
+
+  return <div className="app-frame">
+    <aside className="sidebar" aria-label="Navegação principal">
+      <a className="brand" href="/"><span className="brand-mark">s</span><span>SFI</span></a><span className="nav-caption">MENU</span>
+      <nav className="nav-list">{navigation.map(item=><button key={item.id} className={section===item.id?"nav-item active":"nav-item"} onClick={()=>setSection(item.id)} aria-current={section===item.id?"page":undefined}><span className="nav-icon" aria-hidden="true">{item.icon}</span>{item.label}</button>)}</nav>
+      <div className="sidebar-bottom"><div className="connection"><span className="connection-dot online"/><span>Conta conectada</span></div>
+        <button className="theme-button" onClick={()=>setTheme(v=>v==="light"?"dark":"light")}><span aria-hidden="true">{theme==="light"?"◐":"☼"}</span>Tema {theme==="light"?"escuro":"claro"}</button>
+        <button className="theme-button" onClick={logout}><span aria-hidden="true">↪</span>Sair da conta</button>
+      </div>
+    </aside>
+    <main className="main-area">
+      <header className="topbar"><div className="mobile-brand"><span className="brand-mark">s</span><strong>SFI</strong></div><div className="breadcrumb">Seu espaço financeiro <span>/</span><strong>{title}</strong></div>
+        <div className="top-actions"><span className="user-email">{user.email}</span><button className="icon-button desktop-theme" aria-label="Alternar tema" onClick={()=>setTheme(v=>v==="light"?"dark":"light")}>{theme==="light"?"◐":"☼"}</button></div>
+      </header>
+      <div className="page-content">
+        <section className="welcome"><div><span className="eyebrow">VISÃO GERAL</span><h1>{section==="inicio"?"Seu dinheiro, com mais clareza.":title}</h1><p>{section==="inicio"?"Acompanhe o que entra, o que sai e o que fica.":"Consulte e organize suas informações financeiras."}</p></div><span className="date-chip">{new Intl.DateTimeFormat("pt-BR",{month:"long",year:"numeric"}).format(new Date())}</span></section>
+        {dataError&&<div className="notice error" role="alert">{dataError}<button onClick={()=>void loadData()}>Tentar novamente</button></div>}
+        {section==="inicio"&&<>
+          <section className="balance-panel"><div className="balance-copy"><span className="panel-label">SALDO DISPONÍVEL · CONTAS EM R$</span>
+            <div className="balance-line"><h2>{showBalance?money(totalBalance):"R$ ••••••"}</h2><button className="balance-toggle" aria-label={showBalance?"Ocultar saldo":"Mostrar saldo"} onClick={()=>setShowBalance(v=>!v)}>{showBalance?"◉":"◎"}</button></div>
+            <p>Saldo calculado a partir das suas contas e movimentações registradas.</p></div><div className="balance-art" aria-hidden="true"><span>R$</span><i>＋</i><b>−</b></div></section>
+          <section className="metric-grid"><article><span>Entradas no mês</span><strong className="positive">{totals?money(totals.income_total):money(0)}</strong></article><article><span>Saídas no mês</span><strong className="negative">{totals?money(totals.expense_total):money(0)}</strong></article><article><span>Resultado do mês</span><strong>{totals?money(totals.net_flow):money(0)}</strong></article></section>
+          <div className="section-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h2>Movimentações recentes</h2></div><button className="text-action" onClick={()=>setSection("movimentacoes")}>Ver todas →</button></div>
+          <TransactionList items={transactions.slice(0,6)} accounts={accounts} busy={dataBusy}/>
+          <div className="quick-actions"><button className="primary-button" onClick={()=>{setFormType("expense");setFormOpen(true)}}>＋ Adicionar movimentação</button><button className="secondary-button" onClick={()=>setSection("planejar")}>Planejar meu mês</button></div>
+        </>}
+        {section==="movimentacoes"&&<><div className="section-heading"><div><span className="eyebrow">SEU HISTÓRICO</span><h2>Todas as movimentações</h2></div><button className="primary-button" onClick={()=>setFormOpen(true)}>＋ Adicionar</button></div><TransactionList items={transactions} accounts={accounts} busy={dataBusy}/></>}
+        {section==="planejar"&&<section className="empty-panel"><span className="empty-symbol">▤</span><h2>Vamos organizar seu mês.</h2><p>Orçamentos e previsões serão conectados aqui. As listas de compras dependem de uma ampliação da API e ainda não estão disponíveis.</p></section>}
+        {section==="perfil"&&<section className="profile-grid"><article className="feature-card"><span className="eyebrow">SUA CONTA</span><h3>{user.email}</h3><p>Conta criada em {dateLabel(user.created_at)}.</p><button onClick={logout}>Sair da conta →</button></article><article className="feature-card"><span className="eyebrow">CONTAS FINANCEIRAS</span><h3>{accounts.length} {accounts.length===1?"conta cadastrada":"contas cadastradas"}</h3><p>{accounts.map(a=>a.name).join(", ")||"Nenhuma conta cadastrada ainda."}</p></article></section>}
+        <footer className="page-footer"><span>SFI · Sistema Financeiro Inteligente</span><span>{dataBusy?"Atualizando dados…":"Dados sincronizados com a API"}</span></footer>
+      </div>
+    </main>
+    <nav className="mobile-nav" aria-label="Navegação principal">{navigation.map(item=><button key={item.id} className={section===item.id?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>setSection(item.id)} aria-current={section===item.id?"page":undefined}><span aria-hidden="true">{item.icon}</span><small>{item.label}</small></button>)}</nav>
+    {formOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setFormOpen(false)}}><section className="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-title">
+      <div className="modal-heading"><div><span className="eyebrow">NOVA MOVIMENTAÇÃO</span><h2 id="transaction-title">Adicionar lançamento</h2></div><button className="icon-button" aria-label="Fechar" onClick={()=>setFormOpen(false)}>×</button></div>
+      <form className="transaction-form" onSubmit={submitTransaction}>
+        <label>Tipo</label><div className="type-switch"><button type="button" className={formType==="expense"?"selected":""} onClick={()=>setFormType("expense")}>Despesa</button><button type="button" className={formType==="income"?"selected":""} onClick={()=>setFormType("income")}>Receita</button></div>
+        <label htmlFor="amount">Valor (R$)</label><input id="amount" inputMode="decimal" required value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0,00"/>
+        <label htmlFor="description">Descrição</label><input id="description" required maxLength={160} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Ex.: mercado, salário…"/>
+        <label htmlFor="account">Conta</label><select id="account" required value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="">Selecione uma conta</option>{accounts.filter(a=>!(a.account_type==="credit"&&formType==="income")).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
+        <label htmlFor="category">Categoria (opcional)</label><select id="category" value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Sem categoria</option>{categories.filter(c=>c.category_type===formType).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        {accounts.length===0&&<p className="form-error">Você ainda não tem uma conta. Cadastre uma conta antes de lançar movimentações.</p>}
+        {formError&&<p className="form-error" role="alert">{formError}</p>}
+        <div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setFormOpen(false)}>Cancelar</button><button className="primary-button" disabled={saving||accounts.length===0}>{saving?"Salvando…":"Salvar movimentação"}</button></div>
+      </form>
+    </section></div>}
+  </div>;
 }
 
-export default function App() {
-  const [theme, setTheme] = useState<Theme>(readTheme);
-  const [section, setSection] = useState<Section>("inicio");
-  const [health, setHealth] = useState<ApiHealth | null>(null);
-  const [apiError, setApiError] = useState<string | null>(null);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem("sfi-theme", theme); } catch { /* armazenamento opcional */ }
-  }, [theme]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(API_URL + "/api/v1/health/live", { signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw new Error("API respondeu HTTP " + response.status);
-        return await response.json() as ApiHealth;
-      })
-      .then(setHealth)
-      .catch((error: unknown) => {
-        if (error instanceof Error && error.name !== "AbortError") setApiError(error.message);
-      });
-    return () => controller.abort();
-  }, []);
-
-  const sectionTitle = navigation.find(item => item.id === section)?.label ?? "Início";
-
-  return (
-    <div className="app-frame">
-      <aside className="sidebar" aria-label="Navegação principal">
-        <a className="brand" href="/" aria-label="SFI, página inicial">
-          <span className="brand-mark">s</span><span>SFI</span>
-        </a>
-        <span className="nav-caption">MENU</span>
-        <nav className="nav-list">
-          {navigation.map(item => (
-            <button key={item.id} className={section === item.id ? "nav-item active" : "nav-item"}
-              onClick={() => setSection(item.id)} aria-current={section === item.id ? "page" : undefined}>
-              <span className="nav-icon" aria-hidden="true">{item.icon}</span>{item.label}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="connection"><span className={health ? "connection-dot online" : "connection-dot"} />
-            <span>{health ? "Serviço conectado" : apiError ? "Serviço indisponível" : "Conectando ao serviço"}</span>
-          </div>
-          <button className="theme-button" onClick={() => setTheme(value => value === "light" ? "dark" : "light")}>
-            <span aria-hidden="true">{theme === "light" ? "◐" : "☼"}</span>
-            Tema {theme === "light" ? "escuro" : "claro"}
-          </button>
-        </div>
-      </aside>
-
-      <main className="main-area">
-        <header className="topbar">
-          <div className="mobile-brand"><span className="brand-mark">s</span><strong>SFI</strong></div>
-          <div className="breadcrumb">Seu espaço financeiro <span>/</span> <strong>{sectionTitle}</strong></div>
-          <button className="icon-button desktop-theme" aria-label={theme === "light" ? "Ativar tema escuro" : "Ativar tema claro"}
-            onClick={() => setTheme(value => value === "light" ? "dark" : "light")}>
-            {theme === "light" ? "◐" : "☼"}
-          </button>
-        </header>
-
-        <div className="page-content">
-          <section className="welcome">
-            <div><span className="eyebrow">VISÃO GERAL</span><h1>{section === "inicio" ? "Bom ter você por aqui." : sectionTitle}</h1>
-              <p>{section === "inicio" ? "Organize seu dinheiro com mais clareza, um passo de cada vez." : "Esta área está sendo preparada para reunir suas informações com clareza."}</p>
-            </div>
-            <span className="date-chip">SFI · EM CONSTRUÇÃO</span>
-          </section>
-
-          {section === "inicio" ? (
-            <>
-              <section className="balance-panel" aria-labelledby="balance-title">
-                <div className="balance-copy"><span id="balance-title" className="panel-label">SEU DINHEIRO, EM UM SÓ LUGAR</span>
-                  <h2>Uma visão clara começa aqui.</h2>
-                  <p>Quando suas contas estiverem conectadas, você verá seu saldo e poderá acompanhar o que entra e sai.</p>
-                </div>
-                <div className="balance-art" aria-hidden="true"><span>R$</span><i>＋</i><b>−</b></div>
-              </section>
-              <div className="section-heading"><div><span className="eyebrow">COMECE POR AQUI</span><h2>O que você pode organizar</h2></div></div>
-              <section className="feature-grid">
-                <article className="feature-card"><span className="feature-icon green">↕</span><h3>Movimentações</h3><p>Registre entradas e gastos para entender para onde seu dinheiro vai.</p><button onClick={() => setSection("movimentacoes")}>Ver movimentações <span>→</span></button></article>
-                <article className="feature-card"><span className="feature-icon sand">▤</span><h3>Planejamento</h3><p>Prepare seu mês com limites, recorrências e previsões.</p><button onClick={() => setSection("planejar")}>Ir para Planejar <span>→</span></button></article>
-                <article className="feature-card"><span className="feature-icon blue">◎</span><h3>Suas preferências</h3><p>Cuide das suas contas, categorias e configurações de acesso.</p><button onClick={() => setSection("perfil")}>Abrir perfil <span>→</span></button></article>
-              </section>
-            </>
-          ) : (
-            <section className="empty-panel"><span className="empty-symbol" aria-hidden="true">{navigation.find(item => item.id === section)?.icon}</span>
-              <h2>Estamos preparando esta área.</h2><p>As próximas etapas vão conectar esta tela aos recursos reais da API. Nenhum dado financeiro fictício será exibido.</p>
-              <button className="primary-button" onClick={() => setSection("inicio")}>Voltar ao início</button>
-            </section>
-          )}
-
-          <footer className="page-footer"><span>SFI · Sistema Financeiro Inteligente</span><span>{health ? health.app + " · " + health.environment : apiError ? "API não conectada" : "Verificando API…"}</span></footer>
-        </div>
-      </main>
-
-      <nav className="mobile-nav" aria-label="Navegação principal">
-        {navigation.map(item => <button key={item.id} className={section === item.id ? "mobile-nav-item active" : "mobile-nav-item"}
-          onClick={() => setSection(item.id)} aria-current={section === item.id ? "page" : undefined}>
-          <span aria-hidden="true">{item.icon}</span><small>{item.label}</small>
-        </button>)}
-      </nav>
-    </div>
-  );
+function TransactionList({items,accounts,busy}:{items:Transaction[];accounts:Account[];busy:boolean}){
+  const names=new Map(accounts.map(a=>[a.id,a.name]));
+  if(busy&&!items.length)return <div className="list-panel"><p className="muted">Carregando movimentações…</p></div>;
+  if(!items.length)return <div className="list-panel empty-list"><span className="empty-symbol">↕</span><h3>Nenhuma movimentação por enquanto</h3><p>Quando você registrar uma entrada ou despesa, ela aparecerá aqui.</p></div>;
+  return <div className="list-panel">{items.map(item=><article className="transaction-row" key={item.id}><span className={item.transaction_type==="income"?"transaction-icon income":"transaction-icon expense"}>{item.transaction_type==="income"?"＋":"−"}</span><div className="transaction-description"><strong>{item.description}</strong><small>{names.get(item.account_id)||"Conta"} · {dateLabel(item.occurred_at)}</small></div><strong className={item.transaction_type==="income"?"amount positive":"amount negative"}>{item.transaction_type==="income"?"+":"−"}{money(item.amount,item.currency)}</strong></article>)}</div>;
 }
+export default App;

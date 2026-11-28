@@ -79,3 +79,18 @@
 .management-list>div button.danger-action,.budget-card-actions button.danger-action{color:var(--danger)}
 .budget-card-actions{display:flex;justify-content:flex-end;gap:14px;margin-top:10px;padding-top:9px;border-top:1px solid var(--border)}
 .feature-card .management-list+button{margin-top:4px}
+
+/* Acessibilidade básica: foco visível, alvos de toque e movimento reduzido. */
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{
+  outline:3px solid var(--focus-ring, #3979d5);
+  outline-offset:3px;
+}
+button,a{touch-action:manipulation}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    scroll-behavior:auto!important;
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
+  }
+}

@@ -52,4 +52,6 @@ jobs:
         with:
           node-version: 22
       - run: pnpm install
+      - name: Web unit tests
+        run: pnpm --filter @sfi/web test
       - run: pnpm --filter @sfi/web build

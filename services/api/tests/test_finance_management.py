@@ -78,6 +78,15 @@ def test_account_and_category_can_be_renamed_but_not_deleted_with_history(client
     assert blocked_account_delete.status_code == 409
     assert blocked_category_delete.status_code == 409
 
+    account_with_balance = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Carteira com saldo", "account_type": "cash", "opening_balance": "25.00"},
+    ).json()
+    assert client.delete(
+        f"/api/v1/finance/accounts/{account_with_balance['id']}", headers=headers
+    ).status_code == 409
+
     unused_account = client.post(
         "/api/v1/finance/accounts",
         headers=headers,

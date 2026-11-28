@@ -235,3 +235,12 @@ Este arquivo é a referência única para design e roadmap. Atualizar o conteúd
 - Adicionado teste automatizado de contrato que verifica se todos os diálogos possuem `role="dialog"`, `aria-modal="true"` e título associado por `aria-labelledby`.
 - O teste também protege a presença do fluxo de teclado para Escape, Tab e restauração do foco.
 - Limitação: é uma verificação estática de regressão; não substitui testes de interação em navegador, leitor de tela ou auditoria WCAG.
+
+
+## Registro de execução — 28/11/2026 (caminho de execução local)
+
+- CI #46203605482 validada no commit `69de65e`: jobs `api` e `web` concluídos com sucesso, incluindo Ruff, pytest, migrations PostgreSQL 16 e build web.
+- Adicionado exemplo de configuração pública do frontend (`apps/web/.env.example`) com apenas `VITE_API_URL`; nenhum segredo ou dado de banco é exposto ao navegador.
+- README principal passa a documentar a execução local em dois terminais, configuração do backend, confirmação explícita de migrations, health check e comandos de teste.
+- Limitação operacional atual: não há ambiente público de homologação provisionado. O uso local depende de uma conexão PostgreSQL de desenvolvimento configurada pelo operador; não aplicar migrations em produção.
+- Próximo gate: validar a inicialização real ponta a ponta com banco de desenvolvimento, ampliar testes de interação do navegador e concluir revisão de segurança antes de disponibilizar a terceiros.

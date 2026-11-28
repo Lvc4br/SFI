@@ -146,3 +146,55 @@ def test_shopping_lists_are_private_and_validate_categories(client):
 
     deleted_list = client.delete(f"/api/v1/planning/shopping-lists/{list_id}", headers=owner)
     assert deleted_list.status_code == 204
+
+
+def test_shopping_item_cannot_be_read_or_changed_by_another_user(client):
+    owner = {"Authorization": f"Bearer {register(client, 'shopping-item-owner@example.com')}"}
+    other = {"Authorization": f"Bearer {register(client, 'shopping-item-other@example.com')}"}
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=owner,
+        json={"name": "Conta", "account_type": "checking"},
+    )
+    shopping_list = client.post(
+        "/api/v1/planning/shopping-lists",
+        headers=owner,
+        json={"name": "Privada"},
+    )
+    list_id = shopping_list.json()["id"]
+    item = client.post(
+        f"/api/v1/planning/shopping-lists/{list_id}/items",
+        headers=owner,
+        json={"name": "Item protegido"},
+    )
+    item_id = item.json()["id"]
+
+    foreign_update = client.patch(
+        f"/api/v1/planning/shopping-lists/{list_id}/items/{item_id}",
+        headers=other,
+        json={"name": "Alteração indevida"},
+    )
+    foreign_delete = client.delete(
+        f"/api/v1/planning/shopping-lists/{list_id}/items/{item_id}",
+        headers=other,
+    )
+    foreign_complete = client.post(
+        f"/api/v1/planning/shopping-lists/{list_id}/items/{item_id}/complete",
+        headers=other,
+        json={
+            "account_id": account.json()["id"],
+            "actual_total": "10.00",
+            "idempotency_key": "foreign-shopping-key-001",
+        },
+    )
+    assert foreign_update.status_code == 404
+    assert foreign_delete.status_code == 404
+    assert foreign_complete.status_code == 404
+
+    still_owned = client.get(
+        f"/api/v1/planning/shopping-lists/{list_id}",
+        headers=owner,
+    )
+    assert still_owned.status_code == 200
+    assert still_owned.json()["items"][0]["name"] == "Item protegido"
+    assert still_owned.json()["items"][0]["is_completed"] is False

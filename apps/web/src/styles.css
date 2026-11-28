@@ -29,3 +29,7 @@
 .load-more-row{display:flex;justify-content:center;margin:18px 0 8px}.load-more-row .secondary-button{min-height:44px;padding:0 18px}
 
 .form-success{padding:10px 12px;border:1px solid #9bd0ad;border-radius:9px;background:#eaf7ee;color:#176b45;font-size:13px}
+
+.connection-dot.syncing{background:#d79a2b;animation:pulse 1.2s ease-in-out infinite}.connection-dot.offline{background:#c43d36}.first-account-panel .quick-actions{justify-content:center;margin-top:20px}.first-account-panel .quick-actions button{min-width:180px}
+@keyframes pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.connection-dot.syncing{animation:none}}

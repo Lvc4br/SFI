@@ -67,7 +67,7 @@ function App(){
   const [showBalance,setShowBalance]=useState(true);
   const [accountOpen,setAccountOpen]=useState(false); const [accountName,setAccountName]=useState(""); const [accountType,setAccountType]=useState("checking"); const [openingBalance,setOpeningBalance]=useState("0"); const [accountError,setAccountError]=useState(""); const [accountSaving,setAccountSaving]=useState(false);
   const [formOpen,setFormOpen]=useState(false); const [formType,setFormType]=useState<"income"|"expense">("expense");
-  const [amount,setAmount]=useState(""); const [description,setDescription]=useState(""); const [accountId,setAccountId]=useState(""); const [categoryId,setCategoryId]=useState(""); const [formError,setFormError]=useState(""); const [saving,setSaving]=useState(false);
+  const [amount,setAmount]=useState(""); const [occurredAt,setOccurredAt]=useState(()=>{const now=new Date();return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16)}); const [description,setDescription]=useState(""); const [accountId,setAccountId]=useState(""); const [categoryId,setCategoryId]=useState(""); const [formError,setFormError]=useState(""); const [saving,setSaving]=useState(false);
   const [movementSearch,setMovementSearch]=useState(""); const [movementType,setMovementType]=useState("all"); const [hasMore,setHasMore]=useState(false); const [loadingMore,setLoadingMore]=useState(false);
   const [passwordOpen,setPasswordOpen]=useState(false); const [currentPassword,setCurrentPassword]=useState(""); const [newPassword,setNewPassword]=useState(""); const [passwordError,setPasswordError]=useState(""); const [passwordSaving,setPasswordSaving]=useState(false); const [authMessage,setAuthMessage]=useState("");
   const [categoryOpen,setCategoryOpen]=useState(false); const [categoryName,setCategoryName]=useState(""); const [categoryType,setCategoryType]=useState<"income"|"expense">("expense"); const [categoryError,setCategoryError]=useState(""); const [categorySaving,setCategorySaving]=useState(false);
@@ -212,9 +212,9 @@ function App(){
     try{
       await request<Transaction>("/finance/transactions",{method:"POST",body:JSON.stringify({
         account_id:accountId,category_id:categoryId||null,transaction_type:formType,amount:parsed.toFixed(2),
-        description:description.trim(),occurred_at:new Date().toISOString(),idempotency_key:crypto.randomUUID()
+        description:description.trim(),occurred_at:new Date(occurredAt).toISOString(),idempotency_key:crypto.randomUUID()
       })});
-      setFormOpen(false);setAmount("");setDescription("");setCategoryId("");await loadData();
+      setFormOpen(false);setAmount("");setDescription("");setCategoryId("");{const now=new Date();setOccurredAt(new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16))}await loadData();
     }catch(error){setFormError(error instanceof Error?error.message:"Não foi possível salvar.")}
     finally{setSaving(false)}
   }
@@ -285,7 +285,7 @@ function App(){
       <form className="transaction-form" onSubmit={submitTransaction}>
         <label>Tipo</label><div className="type-switch"><button type="button" className={formType==="expense"?"selected":""} onClick={()=>setFormType("expense")}>Despesa</button><button type="button" className={formType==="income"?"selected":""} onClick={()=>setFormType("income")}>Receita</button></div>
         <label htmlFor="amount">Valor (R$)</label><input id="amount" inputMode="decimal" required value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0,00"/>
-        <label htmlFor="description">Descrição</label><input id="description" required maxLength={160} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Ex.: mercado, salário…"/>
+        <label htmlFor="description">Descrição</label><input id="description" required maxLength={160} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Ex.: mercado, salário…"/><label htmlFor="occurred-at">Data e hora</label><input id="occurred-at" type="datetime-local" required value={occurredAt} onChange={e=>setOccurredAt(e.target.value)}/>
         <label htmlFor="account">Conta</label><select id="account" required value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="">Selecione uma conta</option>{accounts.filter(a=>!(a.account_type==="credit"&&formType==="income")).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
         <label htmlFor="category">Categoria (opcional)</label><select id="category" value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Sem categoria</option>{categories.filter(c=>c.category_type===formType).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
         {accounts.length===0&&<p className="form-error">Você ainda não tem uma conta. Cadastre uma conta antes de lançar movimentações.</p>}

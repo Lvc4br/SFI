@@ -71,3 +71,11 @@
 .transaction-detail-content dt{color:var(--muted);font-size:11px}
 .transaction-detail-content dd{margin:0;text-align:right;font-size:11px;overflow-wrap:anywhere}
 .transaction-detail{white-space:nowrap}
+
+.management-list{display:grid;gap:8px;margin:12px 0 16px}
+.management-list>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border)}
+.management-list>div span{flex:1;min-width:120px;font-size:12px}
+.management-list>div button,.budget-card-actions button{border:0;background:transparent;color:var(--primary);font-size:11px;font-weight:700}
+.management-list>div button.danger-action,.budget-card-actions button.danger-action{color:var(--danger)}
+.budget-card-actions{display:flex;justify-content:flex-end;gap:14px;margin-top:10px;padding-top:9px;border-top:1px solid var(--border)}
+.feature-card .management-list+button{margin-top:4px}

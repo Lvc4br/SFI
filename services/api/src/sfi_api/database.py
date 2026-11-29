@@ -130,15 +130,42 @@ async def check_database() -> bool:
                        COALESCE(
                            (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user),
                            false
-                       ) AS bypasses_rls
+                       ) AS bypasses_rls,
+                       (
+                           SELECT count(*)
+                           FROM pg_class AS c
+                           JOIN pg_namespace AS n ON n.oid = c.relnamespace
+                           WHERE n.nspname = 'public'
+                             AND c.relkind = 'r'
+                             AND c.relname IN (
+                                 'users', 'accounts', 'categories', 'transactions',
+                                 'transfers', 'budgets', 'recurrences',
+                                 'revoked_access_tokens', 'refresh_tokens',
+                                 'shopping_lists', 'shopping_list_items',
+                                 'transfer_reversals'
+                             )
+                             AND c.relrowsecurity
+                             AND c.relforcerowsecurity
+                             AND EXISTS (
+                                 SELECT 1
+                                 FROM pg_policies AS p
+                                 WHERE p.schemaname = n.nspname
+                                   AND p.tablename = c.relname
+                                   AND p.policyname = 'sfi_user_isolation'
+                             )
+                       ) AS rls_table_count
                 """
             )
         )
         row = result.one()
         if settings.database_runtime_role and (
-            row.runtime_user != settings.database_runtime_role or row.bypasses_rls
+            row.runtime_user != settings.database_runtime_role
+            or row.bypasses_rls
+            or row.rls_table_count != len(RLS_REQUIRED_TABLES)
         ):
-            raise RuntimeError("A conexão não está usando o papel de runtime sem BYPASSRLS.")
+            raise RuntimeError(
+                "A conexão não está usando o papel de runtime seguro ou faltam políticas RLS."
+            )
         if settings.database_runtime_role:
             table_names = ", ".join(f"'{table}'" for table in RLS_REQUIRED_TABLES)
             secured_tables = await session.scalar(

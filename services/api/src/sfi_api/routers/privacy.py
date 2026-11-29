@@ -1,0 +1,79 @@
+import uuid
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from sfi_api.database import get_session
+from sfi_api.dependencies import get_current_user
+from sfi_api.models import (
+    Budget,
+    Category,
+    Recurrence,
+    ShoppingList,
+    ShoppingListItem,
+    Transaction,
+    Transfer,
+    TransferReversal,
+    User,
+)
+
+router = APIRouter(prefix="/privacy", tags=["privacy"])
+
+
+def _serialize_rows(rows) -> list[dict]:
+    excluded_fields = {"idempotency_key"}
+    return [
+        {
+            column.name: getattr(row, column.name)
+            for column in row.__table__.columns
+            if column.name not in excluded_fields
+        }
+        for row in rows
+    ]
+
+
+async def _user_rows(session: AsyncSession, model, user_id: uuid.UUID) -> list:
+    result = await session.scalars(
+        select(model).where(model.user_id == user_id).order_by(model.id)
+    )
+    return result.all()
+
+
+@router.get("/export")
+async def export_user_data(
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> JSONResponse:
+    exported_at = datetime.now(UTC)
+    data = {
+        "schema_version": "1.0",
+        "exported_at": exported_at,
+        "user": {
+            "id": user.id,
+            "email": user.email,
+            "is_active": user.is_active,
+            "created_at": user.created_at,
+        },
+        "accounts": _serialize_rows(await _user_rows(session, Account, user.id)),
+        "categories": _serialize_rows(await _user_rows(session, Category, user.id)),
+        "transactions": _serialize_rows(await _user_rows(session, Transaction, user.id)),
+        "transfers": _serialize_rows(await _user_rows(session, Transfer, user.id)),
+        "transfer_reversals": _serialize_rows(
+            await _user_rows(session, TransferReversal, user.id)
+        ),
+        "budgets": _serialize_rows(await _user_rows(session, Budget, user.id)),
+        "recurrences": _serialize_rows(await _user_rows(session, Recurrence, user.id)),
+        "shopping_lists": _serialize_rows(await _user_rows(session, ShoppingList, user.id)),
+        "shopping_list_items": _serialize_rows(
+            await _user_rows(session, ShoppingListItem, user.id)
+        ),
+    }
+    filename = f"sfi-data-export-{exported_at:%Y%m%dT%H%M%SZ}.json"
+    return JSONResponse(
+        content=jsonable_encoder(data),
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

@@ -6,7 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sfi_api.database import get_session
+from sfi_api.database import get_session, set_tenant_context
 from sfi_api.models.revoked_access_token import RevokedAccessToken
 from sfi_api.models.user import User
 from sfi_api.security import decode_access_token, jwt_is_configured
@@ -37,7 +37,7 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         ) from None
 
-    session.info["user_id"] = str(user_id)
+    await set_tenant_context(session, user_id)
 
     revoked = await session.scalar(
         select(RevokedAccessToken.id).where(RevokedAccessToken.jti == payload["jti"])

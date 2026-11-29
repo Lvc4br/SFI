@@ -105,6 +105,9 @@ async def check_database() -> bool:
     if _session_factory is None:
         return False
     async with _session_factory() as session:
+        if session.get_bind().dialect.name != "postgresql":
+            await session.execute(text("SELECT 1"))
+            return True
         result = await session.execute(
             text(
                 """

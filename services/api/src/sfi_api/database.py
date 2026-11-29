@@ -166,38 +166,7 @@ async def check_database() -> bool:
             raise RuntimeError(
                 "A conexão não está usando o papel de runtime seguro ou faltam políticas RLS."
             )
-        if settings.database_runtime_role:
-            table_names = ", ".join(f"'{table}'" for table in RLS_REQUIRED_TABLES)
-            secured_tables = await session.scalar(
-                text(
-                    f"""
-                    SELECT COUNT(*)
-                    FROM pg_class AS relation
-                    JOIN pg_namespace AS nsp ON nsp.oid = relation.relnamespace
-                    WHERE nsp.nspname = 'public'
-                      AND relation.relname IN ({table_names})
-                      AND relation.relrowsecurity
-                      AND relation.relforcerowsecurity
-                    """
-                )
-            )
-            policy_tables = await session.scalar(
-                text(
-                    f"""
-                    SELECT COUNT(DISTINCT tablename)
-                    FROM pg_policies
-                    WHERE schemaname = 'public'
-                      AND tablename IN ({table_names})
-                      AND policyname = 'sfi_user_isolation'
-                    """
-                )
-            )
-            if secured_tables != len(RLS_REQUIRED_TABLES) or policy_tables != len(
-                RLS_REQUIRED_TABLES
-            ):
-                raise RuntimeError(
-                    "As políticas RLS obrigatórias não estão ativas em todas as tabelas."
-                )
+
     return True
 
 

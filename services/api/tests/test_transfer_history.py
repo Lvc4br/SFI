@@ -4,14 +4,14 @@ def test_transfer_history_is_paginated_and_user_scoped(test_client):
         "/api/v1/auth/register",
         json={
             "email": "transfer-history-owner@example.com",
-            "password": "senha-forte-teste-123",
+            "password": "SenhaTeste123",
         },
     )
     second = client.post(
         "/api/v1/auth/register",
         json={
             "email": "transfer-history-other@example.com",
-            "password": "senha-forte-teste-123",
+            "password": "SenhaTeste123",
         },
     )
     owner_headers = {"Authorization": f"Bearer {first.json()['access_token']}"}

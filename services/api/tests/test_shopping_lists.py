@@ -99,7 +99,10 @@ def test_shopping_list_completion_creates_financial_expense(client):
         },
     )
     assert retry.status_code == 200
-    assert retry.json()["expense_transaction_id"] == completed.json()["expense_transaction_id"]
+    assert (
+        retry.json()["expense_transaction_id"]
+        == completed.json()["expense_transaction_id"]
+    )
 
     repeated = client.post(
         f"/api/v1/planning/shopping-lists/{list_id}/items/{item_id}/complete",

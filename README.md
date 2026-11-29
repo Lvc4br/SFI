@@ -147,7 +147,7 @@ pnpm install
 pnpm dev:web
 ```
 
-Abra [http://localhost:5173](http://localhost:5173). Com `VITE_API_URL` vazio, o Vite encaminha `/api` para a API local em `127.0.0.1:8000`; isso também permite abrir a interface pelo IP da rede local sem apontar o navegador para o próprio `localhost`. Em hospedagem separada, configure `VITE_API_URL` com a origem HTTPS da API. Não coloque segredos, tokens ou a URL do banco no arquivo do frontend.
+Abra [http://localhost:5173](http://localhost:5173). Com `VITE_API_URL` vazio, o Vite encaminha `/api` para a API local em `127.0.0.1:8000`; isso também permite abrir a interface pelo IP da rede local sem apontar o navegador para o próprio `localhost`. Se já existir `apps/web/.env.local` de uma configuração anterior, deixe `VITE_API_URL=` vazio e reinicie o Vite. Em hospedagem separada, configure `VITE_API_URL` com a origem HTTPS da API. Não coloque segredos, tokens ou a URL do banco no arquivo do frontend.
 
 ### 3. Verificar a API
 

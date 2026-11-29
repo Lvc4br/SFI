@@ -480,6 +480,27 @@ async def page_transactions(
     )
 
 
+async def _transfer_reversal_response(
+    session: AsyncSession, reversal: TransferReversal
+) -> TransferReversalResponse:
+    result = await session.scalars(
+        select(Transaction)
+        .where(
+            Transaction.user_id == reversal.user_id,
+            Transaction.transfer_reversal_id == reversal.id,
+        )
+        .order_by(Transaction.created_at, Transaction.id)
+    )
+    return TransferReversalResponse(
+        transfer_id=reversal.transfer_id,
+        reversal_id=reversal.id,
+        occurred_at=reversal.occurred_at,
+        reversal_transactions=[
+            TransactionResponse.model_validate(item) for item in result.all()
+        ],
+    )
+
+
 async def _budget_response(
     session: AsyncSession, user_id, budget: Budget, category: Category, timezone: ZoneInfo
 ) -> BudgetResponse:
@@ -744,6 +765,7 @@ async def create_transfer(
 )
 async def reverse_transfer(
     transfer_id: uuid.UUID,
+    response: Response,
     idempotency_key: str = Query(min_length=16, max_length=100),
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
@@ -761,6 +783,9 @@ async def reverse_transfer(
         )
     )
     if existing_reversal is not None:
+        if existing_reversal.idempotency_key == idempotency_key:
+            response.status_code = status.HTTP_200_OK
+            return await _transfer_reversal_response(session, existing_reversal)
         raise HTTPException(status_code=409, detail="Esta transferência já foi estornada.")
 
     duplicate_key = await session.scalar(
@@ -845,20 +870,24 @@ async def reverse_transfer(
         await session.refresh(destination_compensation)
     except IntegrityError:
         await session.rollback()
+        existing_reversal = await session.scalar(
+            select(TransferReversal).where(
+                TransferReversal.user_id == user.id,
+                TransferReversal.transfer_id == transfer_id,
+            )
+        )
+        if (
+            existing_reversal is not None
+            and existing_reversal.idempotency_key == idempotency_key
+        ):
+            response.status_code = status.HTTP_200_OK
+            return await _transfer_reversal_response(session, existing_reversal)
         raise HTTPException(
             status_code=409,
             detail="A transferência já foi estornada ou houve conflito de idempotência.",
         ) from None
 
-    return TransferReversalResponse(
-        transfer_id=transfer.id,
-        reversal_id=reversal.id,
-        occurred_at=reversal.occurred_at,
-        reversal_transactions=[
-            TransactionResponse.model_validate(source_compensation),
-            TransactionResponse.model_validate(destination_compensation),
-        ],
-    )
+    return await _transfer_reversal_response(session, reversal)
 
 
 @router.post(

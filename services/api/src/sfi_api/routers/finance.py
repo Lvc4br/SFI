@@ -1,6 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -32,6 +33,7 @@ from sfi_api.schemas.finance import (
     TransferResponse,
 )
 from sfi_api.schemas.transfer_reversal import TransferReversalResponse
+from sfi_api.timezone import get_request_timezone
 
 router = APIRouter(prefix="/finance", tags=["finance"])
 
@@ -418,11 +420,11 @@ async def page_transactions(
 
 
 async def _budget_response(
-    session: AsyncSession, user_id, budget: Budget, category: Category
+    session: AsyncSession, user_id, budget: Budget, category: Category, timezone: ZoneInfo
 ) -> BudgetResponse:
     year, month = (int(part) for part in budget.period.split("-"))
-    start = datetime(year, month, 1, tzinfo=UTC)
-    end = datetime(year + (month == 12), month % 12 + 1, 1, tzinfo=UTC)
+    start = datetime(year, month, 1, tzinfo=timezone).astimezone(UTC)
+    end = datetime(year + (month == 12), month % 12 + 1, 1, tzinfo=timezone).astimezone(UTC)
     reversed_transaction_ids = select(Transaction.reversal_of_transaction_id).where(
         Transaction.user_id == user_id,
         Transaction.reversal_of_transaction_id.is_not(None),
@@ -470,6 +472,7 @@ async def create_budget(
     payload: BudgetCreate,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
+    timezone: ZoneInfo = Depends(get_request_timezone),  # noqa: B008
 ) -> BudgetResponse:
     category = await session.scalar(
         select(Category).where(
@@ -495,7 +498,7 @@ async def create_budget(
             status_code=status.HTTP_409_CONFLICT,
             detail="Já existe um orçamento para esta categoria neste mês.",
         ) from None
-    return await _budget_response(session, user.id, budget, category)
+    return await _budget_response(session, user.id, budget, category, timezone)
 
 
 @router.patch("/budgets/{budget_id}", response_model=BudgetResponse)
@@ -504,6 +507,7 @@ async def update_budget(
     payload: BudgetUpdate,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
+    timezone: ZoneInfo = Depends(get_request_timezone),  # noqa: B008
 ) -> BudgetResponse:
     budget = await session.scalar(
         select(Budget).where(Budget.id == budget_id, Budget.user_id == user.id)
@@ -517,7 +521,7 @@ async def update_budget(
     category = await session.scalar(
         select(Category).where(Category.id == budget.category_id, Category.user_id == user.id)
     )
-    return await _budget_response(session, user.id, budget, category)
+    return await _budget_response(session, user.id, budget, category, timezone)
 
 
 @router.delete("/budgets/{budget_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -540,6 +544,7 @@ async def list_budgets(
     period: str = Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
+    timezone: ZoneInfo = Depends(get_request_timezone),  # noqa: B008
 ) -> list[BudgetResponse]:
     result = await session.execute(
         select(Budget, Category)
@@ -548,7 +553,7 @@ async def list_budgets(
         .order_by(Category.name.asc())
     )
     return [
-        await _budget_response(session, user.id, budget, category)
+        await _budget_response(session, user.id, budget, category, timezone)
         for budget, category in result.all()
     ]
 

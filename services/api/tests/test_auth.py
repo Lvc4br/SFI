@@ -31,7 +31,7 @@ def test_register_login_and_authenticated_profile(client):
     assert profile.json()["email"] == "luca@example.com"
 
 
-@pytest.mark.parametrize("password", ["12345678", "123456789012345"])
+@pytest.mark.parametrize("password", ["12345678", "x" * 128])
 def test_registration_accepts_password_length_boundaries(client, password):
     email = f"boundary-{len(password)}@example.com"
     response = client.post(
@@ -65,7 +65,7 @@ def test_invalid_credentials_and_protected_route(client):
     assert client.get("/api/v1/auth/me").status_code == 401
 
 
-def test_registration_requires_password_between_8_and_15_characters(client):
+def test_registration_requires_password_between_8_and_128_characters(client):
     response = client.post(
         "/api/v1/auth/register",
         json={"email": "new@example.com", "password": "short"},
@@ -73,23 +73,23 @@ def test_registration_requires_password_between_8_and_15_characters(client):
     assert response.status_code == 422
 
 
-def test_login_rejects_passwords_outside_8_to_15_characters(client):
+def test_login_rejects_passwords_outside_8_to_128_characters(client):
     too_short = client.post(
         "/api/v1/auth/login",
         json={"email": "missing@example.com", "password": "short"},
     )
     too_long = client.post(
         "/api/v1/auth/login",
-        json={"email": "missing@example.com", "password": "1234567890123456"},
+        json={"email": "missing@example.com", "password": "x" * 129},
     )
     assert too_short.status_code == 422
     assert too_long.status_code == 422
 
 
-def test_registration_rejects_password_longer_than_15_characters(client):
+def test_registration_rejects_password_longer_than_128_characters(client):
     response = client.post(
         "/api/v1/auth/register",
-        json={"email": "long@example.com", "password": "1234567890123456"},
+        json={"email": "long@example.com", "password": "x" * 129},
     )
     assert response.status_code == 422
 

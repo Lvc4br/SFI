@@ -16,8 +16,8 @@ Este documento separa controles encontrados no código de controles apenas plane
 | Revogação de sessões | Implementado | Logout, logout global e mudança de senha |
 | Autorização por proprietário | Implementada no núcleo revisado | Consultas de contas, categorias, movimentações, transferências, orçamentos, recorrências e listas filtram pelo usuário |
 | Integridade financeira concorrente | Testada em PostgreSQL | Criação e estornos concorrentes cobertos pela CI |
-| Proteção RLS | Não implantada | A consulta de `pg_policies` no banco de desenvolvimento retornou zero políticas |
-| Papel de runtime com menor privilégio | Pendente | No Neon de desenvolvimento, `current_user=sfi_owner` e `rolbypassrls=true`; esse papel ignora RLS |
+| Proteção RLS | Implementada na branch; ambiente ainda pendente | Migration `0011_tenant_rls` ativa políticas em tabelas multiusuário; testes PostgreSQL executam com papel runtime e verificam leitura/escrita cruzada. A migration ainda não foi aplicada ao Neon de desenvolvimento |
+| Papel de runtime com menor privilégio | Implementado na branch; provisionamento pendente | Script `services/api/scripts/provision-runtime-role.sql`, troca de papel na conexão e configuração obrigatória em produção. No Neon de desenvolvimento, a conexão atual ainda usa `sfi_owner` com `rolbypassrls=true` |
 | Rate limiting da API | Não comprovado | Não foi identificado limitador explícito nos endpoints de autenticação; proteção externa de hospedagem ainda não foi verificada |
 | Recuperação de senha | Pendente | Fluxo de recuperação por e-mail não encontrado na API revisada |
 | Exportação e exclusão de dados | Pendente | Direitos previstos na documentação, mas não comprovados como fluxos funcionais |
@@ -29,14 +29,12 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 ### 1. Isolamento no banco
 
-- Provisionar um papel de runtime sem `BYPASSRLS`, sem privilégios de criação de papéis ou bancos.
-- Separar credenciais de runtime e migrations.
-- Aplicar políticas RLS a todas as tabelas multiusuário.
-- Definir o contexto de usuário por transação de forma segura, sem vazamento em conexões reutilizadas.
-- Testar acesso cruzado entre usuários em PostgreSQL.
-- Validar em uma branch isolada antes de habilitar no ambiente compartilhado.
+- Migration `0011_tenant_rls`, contexto de usuário por transação e troca para `sfi_runtime` já estão implementados e cobertos pela suíte PostgreSQL da CI.
+- Provisionar `sfi_runtime` no Neon de desenvolvimento com `services/api/scripts/provision-runtime-role.sql` e configurar `SFI_DATABASE_RUNTIME_ROLE=sfi_runtime` no ambiente da API.
+- Confirmar que a aplicação passa a operar como `current_user=sfi_runtime` e que `rolbypassrls=false`.
+- Aplicar e validar a migration em uma branch isolada antes de habilitar no ambiente compartilhado; produção permanece intocada.
 
-**Critério de aceite:** uma consulta executada com o papel de runtime não pode ler ou alterar dados de outro usuário, mesmo quando uma condição de proprietário for esquecida em uma consulta da aplicação.
+**Critério de aceite:** uma consulta executada com o papel de runtime não pode ler ou alterar dados de outro usuário, mesmo quando uma condição de proprietário for esquecida em uma consulta da aplicação. A suíte PostgreSQL já verifica esse comportamento em CI; falta provisionar e validar o ambiente Neon de desenvolvimento.
 
 ### 2. Limitação de abuso
 

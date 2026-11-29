@@ -23,6 +23,7 @@ RLS_REQUIRED_TABLES = (
     "recurrences",
     "revoked_access_tokens",
     "refresh_tokens",
+    "password_reset_tokens",
     "shopping_lists",
     "shopping_list_items",
     "transfer_reversals",
@@ -105,6 +106,16 @@ async def set_refresh_token_context(session: AsyncSession, token_hash: str) -> N
     if session.get_bind().dialect.name == "postgresql":
         await session.execute(
             text("SELECT set_config('app.refresh_token_hash', :token_hash, true)"),
+            {"token_hash": token_hash},
+        )
+
+
+async def set_password_reset_context(session: AsyncSession, token_hash: str) -> None:
+    if session.get_bind().dialect.name == "postgresql":
+        await session.execute(
+            text(
+                "SELECT set_config('app.password_reset_token_hash', :token_hash, true)"
+            ),
             {"token_hash": token_hash},
         )
 

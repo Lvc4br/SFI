@@ -4,7 +4,7 @@ import os
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event, text
+from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -34,6 +34,10 @@ def test_client(tmp_path, monkeypatch):
     monkeypatch.setattr(
         "sfi_api.security.get_settings",
         lambda: Settings(jwt_secret_key="test-only-secret-key-with-at-least-32-bytes"),
+    )
+    monkeypatch.setattr(
+        "sfi_api.database.settings.database_runtime_role",
+        "sfi_runtime",
     )
 
     with TestClient(app) as client:
@@ -144,12 +148,6 @@ def postgres_test_runner(monkeypatch):
 
             await reset_database()
             runtime_engine = create_async_engine(database_url, pool_size=5, max_overflow=5)
-
-            @event.listens_for(runtime_engine.sync_engine, "connect")
-            def set_runtime_role(dbapi_connection, connection_record):
-                dbapi_connection.run_async(
-                    lambda connection: connection.execute('SET ROLE "sfi_runtime"')
-                )
 
             factory = async_sessionmaker(runtime_engine, expire_on_commit=False)
 

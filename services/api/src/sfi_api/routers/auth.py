@@ -12,7 +12,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.config import get_settings
-from sfi_api.email import send_password_reset_email
 from sfi_api.database import (
     get_session,
     set_auth_email_context,
@@ -21,6 +20,7 @@ from sfi_api.database import (
     set_tenant_context,
 )
 from sfi_api.dependencies import get_current_user
+from sfi_api.email import send_password_reset_email
 from sfi_api.models.password_reset_token import PasswordResetToken
 from sfi_api.models.refresh_token import RefreshToken
 from sfi_api.models.revoked_access_token import RevokedAccessToken
@@ -28,9 +28,9 @@ from sfi_api.models.user import User
 from sfi_api.schemas.auth import (
     ChangePasswordRequest,
     LoginRequest,
+    LogoutRequest,
     PasswordForgotRequest,
     PasswordResetRequest,
-    LogoutRequest,
     RefreshRequest,
     RegisterRequest,
     TokenResponse,

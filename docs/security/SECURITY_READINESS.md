@@ -1,0 +1,72 @@
+# SFI — prontidão de segurança
+
+**Última verificação:** 29/11/2026  
+**Escopo:** branch `feat/phase-1-test-infrastructure` e banco Neon de desenvolvimento. Produção não foi alterada.
+
+Este documento separa controles encontrados no código de controles apenas planejados. A existência de uma diretriz arquitetural não significa que ela esteja implantada.
+
+## Controles verificados
+
+| Controle | Situação | Evidência / observação |
+|---|---|---|
+| Hash de senha | Implementado | `pwdlib` com algoritmo recomendado (Argon2) |
+| Comprimento de senha | Implementado | 8 a 128 caracteres; testes e frontend atualizados |
+| JWT | Implementado | Validação de issuer, audience, expiração e versão do token |
+| Rotação de refresh token | Implementado | Tokens persistidos por hash, família e detecção de reutilização |
+| Revogação de sessões | Implementado | Logout, logout global e mudança de senha |
+| Autorização por proprietário | Implementada no núcleo revisado | Consultas de contas, categorias, movimentações, transferências, orçamentos, recorrências e listas filtram pelo usuário |
+| Integridade financeira concorrente | Testada em PostgreSQL | Criação e estornos concorrentes cobertos pela CI |
+| Proteção RLS | Não implantada | A consulta de `pg_policies` no banco de desenvolvimento retornou zero políticas |
+| Papel de runtime com menor privilégio | Pendente | No Neon de desenvolvimento, `current_user=sfi_owner` e `rolbypassrls=true`; esse papel ignora RLS |
+| Rate limiting da API | Não comprovado | Não foi identificado limitador explícito nos endpoints de autenticação; proteção externa de hospedagem ainda não foi verificada |
+| Recuperação de senha | Pendente | Fluxo de recuperação por e-mail não encontrado na API revisada |
+| Exportação e exclusão de dados | Pendente | Direitos previstos na documentação, mas não comprovados como fluxos funcionais |
+| Armazenamento de tokens no navegador | Risco conhecido | Access e refresh tokens ficam em `sessionStorage`; coordenação de renovação entre abas ainda precisa de solução e teste |
+| Cabeçalhos de segurança | Pendente de verificação | CSP, HSTS, frame protections e política de referrer precisam ser confirmados na hospedagem |
+| Backup e restauração | Pendente de evidência | Não foi realizada simulação documentada de restauração |
+
+## Bloqueios para beta público
+
+### 1. Isolamento no banco
+
+- Provisionar um papel de runtime sem `BYPASSRLS`, sem privilégios de criação de papéis ou bancos.
+- Separar credenciais de runtime e migrations.
+- Aplicar políticas RLS a todas as tabelas multiusuário.
+- Definir o contexto de usuário por transação de forma segura, sem vazamento em conexões reutilizadas.
+- Testar acesso cruzado entre usuários em PostgreSQL.
+- Validar em uma branch isolada antes de habilitar no ambiente compartilhado.
+
+**Critério de aceite:** uma consulta executada com o papel de runtime não pode ler ou alterar dados de outro usuário, mesmo quando uma condição de proprietário for esquecida em uma consulta da aplicação.
+
+### 2. Limitação de abuso
+
+- Implementar e testar limites para cadastro, login, refresh e recuperação de senha.
+- Definir limites por IP e identificador de conta, com armazenamento compatível com múltiplas instâncias.
+- Confirmar a configuração de rate limiting no proxy/edge de produção.
+
+**Critério de aceite:** rajadas de tentativas são limitadas e retornam respostas controladas sem bloquear indevidamente usuários legítimos.
+
+### 3. Sessões e tokens
+
+- Substituir armazenamento acessível por JavaScript por cookies `HttpOnly`, `Secure` e `SameSite`, ou justificar e testar formalmente uma alternativa equivalente.
+- Resolver renovação simultânea entre abas sem revogar sessões legítimas.
+- Preservar rotação, detecção de reutilização, logout e revogação de família.
+
+**Critério de aceite:** testes multiaba e concorrentes não causam logout falso nem permitem reutilização de refresh token revogado.
+
+### 4. Recuperação e direitos do titular
+
+- Criar recuperação de senha com token de uso único, armazenado como hash, validade curta e proteção contra enumeração.
+- Definir o provedor de envio de e-mail e segredos fora do repositório.
+- Implementar exportação legível dos dados e exclusão com regras de retenção, auditoria e tratamento de registros financeiros que precisem ser preservados.
+
+### 5. Hospedagem e operação
+
+- Configurar CSP, HSTS, `X-Content-Type-Options`, política de frame e `Referrer-Policy`.
+- Ativar varredura de dependências e segredos na CI.
+- Definir backups, retenção, RPO/RTO e executar restauração em ambiente isolado.
+- Definir logs redigidos, monitoramento, resposta a incidentes e alertas.
+
+## Regra de liberação
+
+O SFI não deve ser declarado pronto para beta público enquanto os bloqueios acima não tiverem evidências de implementação, testes e configuração de ambiente. A CI verde atual comprova os testes automatizados existentes; não substitui uma auditoria de segurança nem um ensaio operacional.

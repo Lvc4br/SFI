@@ -45,6 +45,24 @@ def _same_instant(left: datetime, right: datetime) -> bool:
     return left.astimezone(UTC) == right.astimezone(UTC)
 
 
+
+
+
+def _transfer_matches_payload(transfer: Transfer, payload: TransferCreate) -> bool:
+    same_fields = (
+        transfer.source_account_id == payload.source_account_id
+        and transfer.destination_account_id == payload.destination_account_id
+        and transfer.amount == payload.amount
+        and transfer.description == payload.description
+    )
+    if not same_fields:
+        return False
+    return (
+        "occurred_at" not in payload.model_fields_set
+        or _same_instant(transfer.occurred_at, payload.occurred_at)
+    )
+
+
 def _transaction_matches_payload(
     transaction: Transaction, payload: TransactionCreate, currency: str
 ) -> bool:
@@ -610,6 +628,7 @@ async def list_budgets(
 @router.post("/transfers", response_model=TransferResponse, status_code=status.HTTP_201_CREATED)
 async def create_transfer(
     payload: TransferCreate,
+    response: Response,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> TransferResponse:
@@ -620,9 +639,12 @@ async def create_transfer(
         )
     )
     if existing:
+        if _transfer_matches_payload(existing, payload):
+            response.status_code = status.HTTP_200_OK
+            return TransferResponse.model_validate(existing)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Esta chave de idempotência já foi utilizada.",
+            detail="Esta chave de idempotência já foi utilizada com outros dados.",
         )
 
     if payload.source_account_id == payload.destination_account_id:
@@ -696,6 +718,15 @@ async def create_transfer(
         await session.refresh(transfer)
     except IntegrityError:
         await session.rollback()
+        existing = await session.scalar(
+            select(Transfer).where(
+                Transfer.user_id == user.id,
+                Transfer.idempotency_key == payload.idempotency_key,
+            )
+        )
+        if existing is not None and _transfer_matches_payload(existing, payload):
+            response.status_code = status.HTTP_200_OK
+            return TransferResponse.model_validate(existing)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Conflito ao registrar transferência; confira a chave de idempotência.",

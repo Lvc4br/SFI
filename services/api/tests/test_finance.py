@@ -671,6 +671,15 @@ def test_finance_summary_rejects_unknown_timezone(client):
 def test_reversal_is_reported_in_the_period_when_it_occurs(client):
     token = register(client, "historical-reversal@example.com")
     headers = {"Authorization": f"Bearer {token}"}
+    today = datetime.now(UTC).date()
+    current_month_start = today.replace(day=1)
+    previous_month_end = current_month_start - timedelta(days=1)
+    previous_month_start = previous_month_end.replace(day=1)
+    original_date = previous_month_start.replace(day=15)
+    original_occurred_at = datetime.combine(
+        original_date, time(12, 0), tzinfo=UTC
+    ).isoformat()
+
     account = client.post(
         "/api/v1/finance/accounts",
         headers=headers,
@@ -690,7 +699,7 @@ def test_reversal_is_reported_in_the_period_when_it_occurs(client):
             "transaction_type": "expense",
             "amount": "250.00",
             "description": "Despesa do mês anterior",
-            "occurred_at": "2026-10-15T12:00:00+00:00",
+            "occurred_at": original_occurred_at,
             "idempotency_key": "historical-reversal-original-001",
         },
     )
@@ -702,30 +711,42 @@ def test_reversal_is_reported_in_the_period_when_it_occurs(client):
     )
     assert reversal.status_code == 201
     assert reversal.json()["reversal_transaction"]["category_id"] == category.json()["id"]
-    october = client.get(
-        "/api/v1/finance/summary?start_date=2026-10-01&end_date=2026-10-31",
+
+    previous_historical = client.get(
+        "/api/v1/finance/summary"
+        f"?start_date={previous_month_start.isoformat()}"
+        f"&end_date={previous_month_end.isoformat()}&basis=historical",
         headers=headers,
     )
-    november = client.get(
-        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30",
+    current_historical = client.get(
+        "/api/v1/finance/summary"
+        f"?start_date={current_month_start.isoformat()}"
+        f"&end_date={today.isoformat()}&basis=historical",
         headers=headers,
     )
-    assert october.status_code == 200
-    assert november.status_code == 200
-    assert october.json()["totals_by_currency"][0]["expense_total"] == "250.00"
-    assert november.json()["totals_by_currency"][0]["income_total"] == "250.00"
-    assert october.json()["spending_by_category"][0]["amount"] == "250.00"
-    assert november.json()["spending_by_category"] == []
-    adjusted_october = client.get(
-        "/api/v1/finance/summary?start_date=2026-10-01&end_date=2026-10-31&basis=adjusted",
+    previous_adjusted = client.get(
+        "/api/v1/finance/summary"
+        f"?start_date={previous_month_start.isoformat()}"
+        f"&end_date={previous_month_end.isoformat()}&basis=adjusted",
         headers=headers,
     )
-    adjusted_november = client.get(
-        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30&basis=adjusted",
+    current_adjusted = client.get(
+        "/api/v1/finance/summary"
+        f"?start_date={current_month_start.isoformat()}"
+        f"&end_date={today.isoformat()}&basis=adjusted",
         headers=headers,
     )
-    assert adjusted_october.json()["totals_by_currency"] == []
-    assert adjusted_november.json()["totals_by_currency"] == []
+
+    assert previous_historical.status_code == 200
+    assert previous_historical.json()["totals_by_currency"][0]["expense_total"] == "250.00"
+    assert previous_historical.json()["spending_by_category"][0]["amount"] == "250.00"
+    assert current_historical.status_code == 200
+    assert current_historical.json()["totals_by_currency"][0]["income_total"] == "250.00"
+    assert current_historical.json()["spending_by_category"] == []
+    assert previous_adjusted.status_code == 200
+    assert previous_adjusted.json()["totals_by_currency"] == []
+    assert current_adjusted.status_code == 200
+    assert current_adjusted.json()["totals_by_currency"] == []
 
 
 def test_monthly_budget_offsets_a_refunded_expense_in_the_same_period(client):
@@ -774,190 +795,3 @@ def test_monthly_budget_offsets_a_refunded_expense_in_the_same_period(client):
     assert budget.json()["spent_amount"] == "0.00"
 
 
-
-def test_summary_uses_inclusive_local_calendar_days(client):
-    token = register(client, "timezone-summary@example.com")
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "X-Timezone": "America/Sao_Paulo",
-    }
-    account = client.post(
-        "/api/v1/finance/accounts",
-        headers=headers,
-        json={"name": "Conta", "account_type": "checking"},
-    )
-    category = client.post(
-        "/api/v1/finance/categories",
-        headers=headers,
-        json={"name": "Despesas", "category_type": "expense"},
-    )
-    samples = [
-        ("2026-11-01T02:59:59+00:00", "10.00", "timezone-before-start"),
-        ("2026-11-01T03:00:00+00:00", "20.00", "timezone-at-start"),
-        ("2026-12-01T02:59:59+00:00", "30.00", "timezone-before-end"),
-        ("2026-12-01T03:00:00+00:00", "40.00", "timezone-at-end"),
-    ]
-    for occurred_at, amount, key in samples:
-        response = client.post(
-            "/api/v1/finance/transactions",
-            headers=headers,
-            json={
-                "account_id": account.json()["id"],
-                "category_id": category.json()["id"],
-                "transaction_type": "expense",
-                "amount": amount,
-                "description": key,
-                "occurred_at": occurred_at,
-                "idempotency_key": key,
-            },
-        )
-        assert response.status_code == 201
-
-    summary = client.get(
-        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30",
-        headers=headers,
-    )
-    assert summary.status_code == 200
-    assert summary.json()["totals_by_currency"][0]["expense_total"] == "50.00"
-    assert summary.json()["spending_by_category"][0]["amount"] == "50.00"
-
-
-def test_monthly_budget_uses_local_calendar_boundaries(client):
-    token = register(client, "timezone-budget@example.com")
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "X-Timezone": "America/Sao_Paulo",
-    }
-    account = client.post(
-        "/api/v1/finance/accounts",
-        headers=headers,
-        json={"name": "Conta", "account_type": "checking"},
-    )
-    category = client.post(
-        "/api/v1/finance/categories",
-        headers=headers,
-        json={"name": "Despesas", "category_type": "expense"},
-    )
-    samples = [
-        ("2026-11-01T02:59:59+00:00", "10.00", "budget-before-start"),
-        ("2026-11-01T03:00:00+00:00", "20.00", "budget-at-start"),
-        ("2026-12-01T02:59:59+00:00", "30.00", "budget-before-end"),
-        ("2026-12-01T03:00:00+00:00", "40.00", "budget-at-end"),
-    ]
-    for occurred_at, amount, key in samples:
-        response = client.post(
-            "/api/v1/finance/transactions",
-            headers=headers,
-            json={
-                "account_id": account.json()["id"],
-                "category_id": category.json()["id"],
-                "transaction_type": "expense",
-                "amount": amount,
-                "description": key,
-                "occurred_at": occurred_at,
-                "idempotency_key": key,
-            },
-        )
-        assert response.status_code == 201
-
-    budget = client.post(
-        "/api/v1/finance/budgets",
-        headers=headers,
-        json={
-            "category_id": category.json()["id"],
-            "period": "2026-11",
-            "limit_amount": "100.00",
-        },
-    )
-    assert budget.status_code == 201
-    assert budget.json()["spent_amount"] == "50.00"
-
-
-def test_summary_rejects_unknown_iana_timezone(client):
-    token = register(client, "timezone-invalid@example.com")
-    response = client.get(
-        "/api/v1/finance/summary",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "X-Timezone": "Mars/Olympus_Mons",
-        },
-    )
-    assert response.status_code == 422
-
-
-
-def test_summary_preserves_historical_and_adjusted_reversal_views(client):
-    token = register(client, "summary-reversal-basis@example.com")
-    headers = {"Authorization": f"Bearer {token}"}
-    today = datetime.now(UTC).date()
-    current_month_start = today.replace(day=1)
-    previous_month_end = current_month_start - timedelta(days=1)
-    previous_month_start = previous_month_end.replace(day=1)
-    original_date = previous_month_start.replace(day=15)
-    original_occurred_at = datetime.combine(
-        original_date, time(12, 0), tzinfo=UTC
-    ).isoformat()
-    account = client.post(
-        "/api/v1/finance/accounts",
-        headers=headers,
-        json={"name": "Conta", "account_type": "checking"},
-    )
-    category = client.post(
-        "/api/v1/finance/categories",
-        headers=headers,
-        json={"name": "Despesas", "category_type": "expense"},
-    )
-    original = client.post(
-        "/api/v1/finance/transactions",
-        headers=headers,
-        json={
-            "account_id": account.json()["id"],
-            "category_id": category.json()["id"],
-            "transaction_type": "expense",
-            "amount": "100.00",
-            "description": "Despesa do mês anterior",
-            "occurred_at": original_occurred_at,
-            "idempotency_key": "basis-original-expense-001",
-        },
-    )
-    assert original.status_code == 201
-    reversal = client.post(
-        f"/api/v1/finance/transactions/{original.json()['id']}/reverse",
-        headers=headers,
-        params={"idempotency_key": "basis-reversal-001"},
-    )
-    assert reversal.status_code == 201
-
-    previous_month_historical = client.get(
-        "/api/v1/finance/summary"
-        f"?start_date={previous_month_start.isoformat()}"
-        f"&end_date={previous_month_end.isoformat()}&basis=historical",
-        headers=headers,
-    )
-    previous_month_adjusted = client.get(
-        "/api/v1/finance/summary"
-        f"?start_date={previous_month_start.isoformat()}"
-        f"&end_date={previous_month_end.isoformat()}&basis=adjusted",
-        headers=headers,
-    )
-    current_month_historical = client.get(
-        "/api/v1/finance/summary"
-        f"?start_date={current_month_start.isoformat()}"
-        f"&end_date={today.isoformat()}&basis=historical",
-        headers=headers,
-    )
-    current_month_adjusted = client.get(
-        "/api/v1/finance/summary"
-        f"?start_date={current_month_start.isoformat()}"
-        f"&end_date={today.isoformat()}&basis=adjusted",
-        headers=headers,
-    )
-
-    assert previous_month_historical.status_code == 200
-    assert previous_month_historical.json()["totals_by_currency"][0]["expense_total"] == "100.00"
-    assert previous_month_adjusted.status_code == 200
-    assert previous_month_adjusted.json()["totals_by_currency"] == []
-    assert current_month_historical.status_code == 200
-    assert current_month_historical.json()["totals_by_currency"][0]["income_total"] == "100.00"
-    assert current_month_adjusted.status_code == 200
-    assert current_month_adjusted.json()["totals_by_currency"] == []

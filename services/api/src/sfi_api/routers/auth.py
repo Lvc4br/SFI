@@ -79,8 +79,6 @@ async def _token_response(
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-
-
 async def register(
     payload: RegisterRequest,
     session: AsyncSession = Depends(get_session),  # noqa: B008
@@ -108,8 +106,6 @@ async def register(
 
 
 @router.post("/login", response_model=TokenResponse)
-
-
 async def login(
     payload: LoginRequest,
     session: AsyncSession = Depends(get_session),  # noqa: B008
@@ -132,8 +128,6 @@ async def login(
 
 
 @router.post("/refresh", response_model=TokenResponse)
-
-
 async def refresh(
     payload: RefreshRequest,
     session: AsyncSession = Depends(get_session),  # noqa: B008
@@ -197,15 +191,11 @@ async def refresh(
 
 
 @router.get("/me", response_model=UserResponse)
-
-
 async def me(user: User = Depends(get_current_user)) -> UserResponse:  # noqa: B008
     return UserResponse.model_validate(user)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-
-
 async def logout(
     payload: LogoutRequest | None = None,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),  # noqa: B008
@@ -257,8 +247,6 @@ async def logout(
 
 
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
-
-
 async def change_password(
     payload: ChangePasswordRequest,
     user: User = Depends(get_current_user),  # noqa: B008
@@ -290,8 +278,6 @@ async def change_password(
 
 
 @router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
-
-
 async def logout_all(
     user: User = Depends(get_current_user),  # noqa: B008
     session: AsyncSession = Depends(get_session),  # noqa: B008

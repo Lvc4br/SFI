@@ -14,8 +14,12 @@ from sfi_api.config import get_settings
 
 @event.listens_for(Session, "after_begin")
 def _apply_row_level_security_context(session, transaction, connection):
+    if connection.dialect.name != "postgresql":
+        return
+    if settings.database_runtime_role:
+        connection.execute(text(f'SET LOCAL ROLE "{settings.database_runtime_role}"'))
     user_id = session.info.get("user_id")
-    if user_id is not None and connection.dialect.name == "postgresql":
+    if user_id is not None:
         connection.execute(
             text("SELECT set_config('app.user_id', :user_id, true)"),
             {"user_id": str(user_id)},
@@ -57,14 +61,6 @@ if settings.database_url:
         pool_recycle=300,
         connect_args=connect_args,
     )
-    if settings.database_runtime_role:
-        runtime_role = settings.database_runtime_role
-
-        @event.listens_for(_engine.sync_engine, "connect")
-        def _set_runtime_role(dbapi_connection, connection_record):
-            dbapi_connection.run_async(
-                lambda connection: connection.execute(f'SET ROLE "{runtime_role}"')
-            )
 
     _session_factory = async_sessionmaker(
         _engine,

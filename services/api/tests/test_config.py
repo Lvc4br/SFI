@@ -78,6 +78,10 @@ def test_production_settings_accept_explicit_https_origins():
             {"smtp_use_ssl": True},
             "Escolha SMTP SSL ou STARTTLS, não ambos",
         ),
+        (
+            {"smtp_starttls": False},
+            "SMTP deve usar SSL ou STARTTLS em produção",
+        ),
     ],
 )
 def test_production_settings_reject_unsafe_configuration(overrides, message):

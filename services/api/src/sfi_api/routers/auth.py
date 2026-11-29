@@ -439,10 +439,25 @@ async def logout(
 
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
 async def change_password(
+    request: Request,
     payload: ChangePasswordRequest,
     user: User = Depends(get_current_user),  # noqa: B008
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> None:
+    await enforce_rate_limit(
+        session,
+        scope="password_change_user",
+        identifier=str(user.id),
+        limit=5,
+        window_seconds=900,
+    )
+    await enforce_rate_limit(
+        session,
+        scope="password_change_ip",
+        identifier=request_client_identifier(request),
+        limit=10,
+        window_seconds=900,
+    )
     if not verify_password(payload.current_password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

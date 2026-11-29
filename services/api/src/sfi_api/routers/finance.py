@@ -4,7 +4,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -425,12 +425,17 @@ async def _budget_response(
     year, month = (int(part) for part in budget.period.split("-"))
     start = datetime(year, month, 1, tzinfo=timezone).astimezone(UTC)
     end = datetime(year + (month == 12), month % 12 + 1, 1, tzinfo=timezone).astimezone(UTC)
-    reversed_transaction_ids = select(Transaction.reversal_of_transaction_id).where(
-        Transaction.user_id == user_id,
-        Transaction.reversal_of_transaction_id.is_not(None),
+    net_spent = case(
+        (Transaction.transaction_type == "expense", Transaction.amount),
+        (
+            (Transaction.transaction_type == "income")
+            & Transaction.reversal_of_transaction_id.is_not(None),
+            -Transaction.amount,
+        ),
+        else_=Decimal("0.00"),
     )
     spent = await session.scalar(
-        select(func.coalesce(func.sum(Transaction.amount), 0)).where(
+        select(func.coalesce(func.sum(net_spent), 0)).where(
             Transaction.user_id == user_id,
             Transaction.category_id == budget.category_id,
             Transaction.transaction_type == "expense",
@@ -439,11 +444,9 @@ async def _budget_response(
             Transaction.occurred_at < end,
             Transaction.transfer_id.is_(None),
             Transaction.transfer_reversal_id.is_(None),
-            Transaction.reversal_of_transaction_id.is_(None),
-            Transaction.id.not_in(reversed_transaction_ids),
         )
     )
-    spent_amount = Decimal(spent or 0).quantize(Decimal("0.01"))
+    spent_amount = max(Decimal(spent or 0), Decimal("0.00")).quantize(Decimal("0.01"))
     remaining = (budget.limit_amount - spent_amount).quantize(Decimal("0.01"))
     usage = (spent_amount / budget.limit_amount * Decimal("100")).quantize(Decimal("0.01"))
     if spent_amount > budget.limit_amount:
@@ -829,7 +832,7 @@ async def reverse_transaction(
     reversal = Transaction(
         user_id=user.id,
         account_id=original.account_id,
-        category_id=None,
+        category_id=original.category_id,
         transaction_type="expense" if original.transaction_type == "income" else "income",
         amount=original.amount,
         currency=original.currency,

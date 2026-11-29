@@ -27,6 +27,17 @@ class Settings(BaseSettings):
     smtp_starttls: bool = True
     frontend_base_url: str | None = None
     trusted_proxy_ips: str = ""
+    session_cookie_secure: bool = False
+    session_cookie_samesite: str = "lax"
+    session_cookie_domain: str | None = None
+
+    @field_validator("session_cookie_samesite")
+    @classmethod
+    def validate_session_cookie_samesite(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized not in {"lax", "strict", "none"}:
+            raise ValueError("SFI_SESSION_COOKIE_SAMESITE deve ser lax, strict ou none.")
+        return normalized
 
     @field_validator("trusted_proxy_ips")
     @classmethod
@@ -79,6 +90,10 @@ class Settings(BaseSettings):
             "require",
         }:
             raise ValueError("SFI_DATABASE_URL deve exigir TLS para PostgreSQL em produção.")
+        if not self.session_cookie_secure:
+            raise ValueError("SFI_SESSION_COOKIE_SECURE deve ser true em produção.")
+        if self.session_cookie_samesite == "none" and not self.session_cookie_secure:
+            raise ValueError("SameSite=None exige cookies Secure.")
         if self.database_runtime_role != "sfi_runtime":
             raise ValueError("SFI_DATABASE_RUNTIME_ROLE deve ser sfi_runtime em produção.")
         if not self.jwt_secret_key or len(self.jwt_secret_key.encode("utf-8")) < 32:

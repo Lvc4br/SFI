@@ -79,6 +79,8 @@ class Settings(BaseSettings):
             raise ValueError("SFI_SMTP_PORT deve estar entre 1 e 65535.")
         if self.smtp_use_ssl and self.smtp_starttls:
             raise ValueError("Escolha SMTP SSL ou STARTTLS, não ambos.")
+        if not self.smtp_use_ssl and not self.smtp_starttls:
+            raise ValueError("SMTP deve usar SSL ou STARTTLS em produção.")
         origins = self.parsed_cors_origins
         if not origins or "*" in origins:
             raise ValueError("SFI_CORS_ORIGINS deve listar origens HTTPS explícitas em produção.")

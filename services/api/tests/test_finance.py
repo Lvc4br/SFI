@@ -724,7 +724,9 @@ def test_reversal_is_reported_in_the_period_when_it_occurs(client):
         headers=headers,
     )
     adjusted_november = client.get(
-        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30&basis=adjusted",
+        "/api/v1/finance/summary"
+        f"?start_date={current_month_start.isoformat()}"
+        f"&end_date={today.isoformat()}&basis=adjusted",
         headers=headers,
     )
     assert adjusted_october.json()["totals_by_currency"] == []
@@ -919,7 +921,7 @@ def test_summary_preserves_historical_and_adjusted_reversal_views(client):
             "transaction_type": "expense",
             "amount": "100.00",
             "description": "Despesa de outubro",
-            "occurred_at": "2026-10-15T12:00:00+00:00",
+            "occurred_at": original_occurred_at,
             "idempotency_key": "basis-original-expense-001",
         },
     )
@@ -931,23 +933,25 @@ def test_summary_preserves_historical_and_adjusted_reversal_views(client):
     )
     assert reversal.status_code == 201
 
-    october_historical = client.get(
+    previous_month_historical = client.get(
         "/api/v1/finance/summary"
         f"?start_date={previous_month_start.isoformat()}"
         f"&end_date={previous_month_end.isoformat()}&basis=historical",
         headers=headers,
     )
-    october_adjusted = client.get(
-        "/api/v1/finance/summary?start_date=2026-10-01&end_date=2026-10-31&basis=adjusted",
+    previous_month_adjusted = client.get(
+        "/api/v1/finance/summary"
+        f"?start_date={previous_month_start.isoformat()}"
+        f"&end_date={previous_month_end.isoformat()}&basis=adjusted",
         headers=headers,
     )
-    november_historical = client.get(
+    current_month_historical = client.get(
         "/api/v1/finance/summary"
         f"?start_date={current_month_start.isoformat()}"
         f"&end_date={today.isoformat()}&basis=historical",
         headers=headers,
     )
-    november_adjusted = client.get(
+    current_month_adjusted = client.get(
         "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30&basis=adjusted",
         headers=headers,
     )

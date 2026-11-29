@@ -10,7 +10,7 @@ Rotas específicas, sem alterar o contrato legado:
 - `GET /api/v1/auth/session/csrf`: emite token CSRF assinado, grava cookie CSRF legível pelo JavaScript e devolve o valor no corpo.
 - `POST /api/v1/auth/session/register` e `POST /api/v1/auth/session/login`: validam CSRF e origem, criam a sessão e gravam cookies de acesso e refresh; devolvem somente os dados do usuário e expiração, nunca os tokens.
 - `POST /api/v1/auth/session/refresh`: lê o refresh token do cookie, aplica a rotação já existente e substitui os cookies.
-- `POST /api/v1/auth/session/logout`: revoga a sessão atual e limpa os cookies.
+- `POST /api/v1/auth/session/logout`: revoga a família de refresh e o access token atual; remove os cookies de autenticação. O cookie CSRF permanece, pois não autentica a sessão e permite novo login sem novo bootstrap.
 - `GET /api/v1/auth/me` continua sendo o endpoint de perfil, aceitando cookie ou Bearer.
 
 ## Cookies
@@ -18,7 +18,7 @@ Rotas específicas, sem alterar o contrato legado:
 - Access: `sfi_access`, `HttpOnly`, `Path=/api/v1`, validade igual à expiração do access token.
 - Refresh: `sfi_refresh`, `HttpOnly`, `Path=/api/v1/auth/session`, validade igual à expiração persistida no banco.
 - CSRF: `sfi_csrf`, não-HttpOnly, `Path=/api/v1`; seu valor é um nonce com assinatura HMAC derivada de `SFI_JWT_SECRET_KEY`.
-- `Secure` obrigatório em produção; `SameSite` configurável (`lax` por padrão, `none` apenas com HTTPS e quando frontend/API forem cross-site). Domínio de cookie fica sem configuração por padrão (host-only).
+- `Secure` obrigatório em produção (`SFI_SESSION_COOKIE_SECURE=true`); `SameSite` configurável por `SFI_SESSION_COOKIE_SAMESITE` (`lax` por padrão, `none` exige Secure e só deve ser usado com HTTPS quando frontend/API forem cross-site). `SFI_SESSION_COOKIE_DOMAIN` é opcional; sem valor, o cookie é host-only.
 
 ## Proteção CSRF e CORS
 
@@ -26,7 +26,7 @@ Rotas específicas, sem alterar o contrato legado:
 - Requisições mutáveis também validam `Origin` contra as origens explícitas de `SFI_CORS_ORIGINS`.
 - Bearer tokens não dependem de CSRF, pois não são enviados automaticamente pelo navegador.
 - Adicionar `X-CSRF-Token` à allowlist de headers CORS.
-- A rota de bootstrap CSRF deve validar `Origin` quando presente e nunca emitir tokens para origens não permitidas.
+- A rota de bootstrap CSRF valida `Origin` quando presente e nunca emite tokens para origens não permitidas. Se já existir um token válido, devolve o mesmo valor para evitar invalidar outras abas.
 
 ## Compatibilidade e migração do frontend
 

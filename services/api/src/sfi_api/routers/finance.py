@@ -438,7 +438,13 @@ async def _budget_response(
         select(func.coalesce(func.sum(net_spent), 0)).where(
             Transaction.user_id == user_id,
             Transaction.category_id == budget.category_id,
-            Transaction.transaction_type == "expense",
+            (
+                (Transaction.transaction_type == "expense")
+                | (
+                    (Transaction.transaction_type == "income")
+                    & Transaction.reversal_of_transaction_id.is_not(None)
+                )
+            ),
             Transaction.currency == budget.currency,
             Transaction.occurred_at >= start,
             Transaction.occurred_at < end,

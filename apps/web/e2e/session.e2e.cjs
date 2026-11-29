@@ -71,29 +71,39 @@ async function waitForAuthenticated(page) {
     ]);
     assert.doesNotMatch(serializedStorage, /access_token|refresh_token|sfi-access|sfi-refresh/i);
 
+    const accessBeforeConcurrent = (await context.cookies()).find(
+      (cookie) => cookie.name === "sfi_access",
+    );
+    assert.ok(accessBeforeConcurrent, "access cookie must remain after direct refresh");
+
+    let refreshSucceeded = false;
     const refreshCalls = [];
+    await context.route("**/api/v1/auth/me", async (route) => {
+      if (!refreshSucceeded && route.request().method() === "GET") {
+        await route.fulfill({
+          status: 401,
+          contentType: "application/json",
+          body: JSON.stringify({ detail: "Simulated expired access token" }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+    context.on("response", (response) => {
+      if (
+        response.url().includes("/api/v1/auth/session/refresh") &&
+        response.request().method() === "POST" &&
+        response.status() === 200
+      ) {
+        refreshSucceeded = true;
+      }
+    });
     await context.route("**/api/v1/auth/session/refresh", async (route) => {
       if (route.request().method() === "POST") {
         refreshCalls.push(route.request().url());
       }
       await route.continue();
     });
-
-    await context.clearCookies({ name: "sfi_access" });
-    await context.addCookies([{
-      name: "sfi_access",
-      value: "expired.invalid.token",
-      domain: "127.0.0.1",
-      path: "/api/v1",
-      httpOnly: true,
-      secure: false,
-      sameSite: "Lax",
-    }]);
-    const forcedAccessCookies = (await context.cookies()).filter(
-      (cookie) => cookie.name === "sfi_access",
-    );
-    assert.equal(forcedAccessCookies.length, 1, "only one access cookie should exist");
-    assert.equal(forcedAccessCookies[0].value, "expired.invalid.token");
 
     const secondPage = await context.newPage();
     const lockSupport = await page.evaluate(() => ({
@@ -112,7 +122,7 @@ async function waitForAuthenticated(page) {
     const refreshedAccess = refreshedCookies.find((cookie) => cookie.name === "sfi_access");
     const refreshedRefresh = refreshedCookies.find((cookie) => cookie.name === "sfi_refresh");
     assert.ok(refreshedAccess && refreshedRefresh, "session cookies must survive concurrent tab refresh");
-    assert.notEqual(refreshedAccess.value, "expired.invalid.token");
+    assert.notEqual(refreshedAccess.value, accessBeforeConcurrent.value, "access token must rotate");
     assert.notEqual(refreshedRefresh.value, refreshBeforeConcurrent.value, "refresh token must rotate");
     assert.equal(refreshCalls.length, 1, "Web Locks should serialize concurrent refreshes across tabs");
 

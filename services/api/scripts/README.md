@@ -4,7 +4,7 @@ A API usa um papel de banco sem login próprio. A conexão autentica com a crede
 
 ## Ordem de implantação
 
-1. Em uma branch Neon isolada, aplique as migrations até `0012_tenant_rls` usando o papel de migrations/owner.
+1. Em uma branch Neon isolada, aplique as migrations até `0012_password_reset_tokens` usando o papel de migrations/owner.
 2. Execute `provision-runtime-role.sql` como `sfi_owner` ou administrador equivalente. O script cria/ajusta `sfi_runtime`, concede apenas DML e associa o papel de login ao papel de runtime.
 3. Configure `SFI_DATABASE_RUNTIME_ROLE=sfi_runtime` no ambiente da API.
 4. Reinicie a API e valide a conexão:

@@ -20,7 +20,7 @@ Defina `SFI_TRUSTED_PROXY_IPS` com os IPs/CIDRs exatos dos proxies que se conect
 SFI_TRUSTED_PROXY_IPS=10.20.0.0/16,2001:db8:1234::/48
 ```
 
-Não copie os CIDRs ilustrativos. Use os intervalos publicados pelo provedor/infraestrutura real. Prefira IPs ou CIDRs estreitos; não use `0.0.0.0/0` ou `::/0`.
+Não copie os CIDRs ilustrativos. Use os intervalos publicados pelo provedor/infraestrutura real. Prefira IPs ou CIDRs estreitos. A aplicação rejeita explicitamente `0.0.0.0/0` e `::/0`, pois confiar em toda a internet anula a proteção.
 
 O proxy de borda deve sobrescrever ou acrescentar corretamente `X-Forwarded-For` e impedir acesso público direto à origem da API. Se houver mais de um proxy, documente a cadeia real e inclua somente os saltos controlados. A lista de confiança deve refletir os peers que realmente chegam à aplicação.
 

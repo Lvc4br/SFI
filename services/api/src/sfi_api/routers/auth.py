@@ -10,7 +10,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.config import get_settings
-from sfi_api.database import get_session
+from sfi_api.database import (
+    get_session,
+    set_refresh_token_context,
+    set_tenant_context,
+)
 from sfi_api.dependencies import get_current_user
 from sfi_api.models.refresh_token import RefreshToken
 from sfi_api.models.revoked_access_token import RevokedAccessToken
@@ -55,6 +59,7 @@ async def _token_response(
 ) -> TokenResponse:
     access_token, expires_in = create_access_token(str(user.id), user.token_version)
     refresh_token = _new_refresh_token()
+    await set_refresh_token_context(session, _hash_refresh_token(refresh_token))
     session.add(
         RefreshToken(
             user_id=user.id,
@@ -121,6 +126,7 @@ async def refresh(
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> TokenResponse:
     token_hash = _hash_refresh_token(payload.refresh_token)
+    await set_refresh_token_context(session, token_hash)
     result = await session.execute(
         select(RefreshToken)
         .where(RefreshToken.token_hash == token_hash)
@@ -129,6 +135,8 @@ async def refresh(
     stored = result.scalar_one_or_none()
     if stored is None:
         raise HTTPException(status_code=401, detail="Refresh token inválido ou expirado.")
+
+    await set_tenant_context(session, stored.user_id)
 
     now = datetime.now(UTC)
     if stored.revoked_at is not None:

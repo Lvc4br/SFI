@@ -543,3 +543,82 @@ def test_summary_excludes_internal_transfers_and_reversed_transactions(client):
             "net_flow": "100.00",
         }
     ]
+
+
+
+def test_summary_and_budget_use_local_timezone_day_boundaries(client):
+    token = register(client, "timezone-finance@example.com")
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "X-Timezone": "America/Sao_Paulo",
+    }
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta", "account_type": "checking"},
+    )
+    category = client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Mercado", "category_type": "expense"},
+    )
+    assert account.status_code == 201
+    assert category.status_code == 201
+
+    entries = [
+        ("2026-11-01T02:30:00+00:00", "10.00", "timezone-before-start-001"),
+        ("2026-11-01T03:00:00+00:00", "30.00", "timezone-start-boundary-001"),
+        ("2026-12-01T02:59:59+00:00", "50.00", "timezone-end-boundary-001"),
+        ("2026-12-01T03:00:00+00:00", "20.00", "timezone-after-end-001"),
+    ]
+    for occurred_at, amount, key in entries:
+        response = client.post(
+            "/api/v1/finance/transactions",
+            headers=headers,
+            json={
+                "account_id": account.json()["id"],
+                "category_id": category.json()["id"],
+                "transaction_type": "expense",
+                "amount": amount,
+                "description": "Despesa de teste de fuso",
+                "occurred_at": occurred_at,
+                "idempotency_key": key,
+            },
+        )
+        assert response.status_code == 201
+
+    summary = client.get(
+        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30",
+        headers=headers,
+    )
+    assert summary.status_code == 200
+    assert summary.json()["totals_by_currency"][0]["expense_total"] == "80.00"
+    assert summary.json()["spending_by_category"][0]["amount"] == "80.00"
+
+    budget = client.post(
+        "/api/v1/finance/budgets",
+        headers=headers,
+        json={
+            "category_id": category.json()["id"],
+            "period": "2026-11",
+            "limit_amount": "100.00",
+        },
+    )
+    assert budget.status_code == 201
+    assert budget.json()["spent_amount"] == "80.00"
+
+    listed = client.get("/api/v1/finance/budgets?period=2026-11", headers=headers)
+    assert listed.status_code == 200
+    assert listed.json()[0]["spent_amount"] == "80.00"
+
+
+def test_finance_summary_rejects_unknown_timezone(client):
+    token = register(client, "timezone-invalid@example.com")
+    response = client.get(
+        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "X-Timezone": "Mars/Olympus",
+        },
+    )
+    assert response.status_code == 422

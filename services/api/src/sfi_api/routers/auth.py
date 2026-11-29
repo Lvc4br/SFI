@@ -319,7 +319,12 @@ async def session_csrf(request: Request, response: Response) -> dict[str, str]:
     origin = request.headers.get("origin")
     if origin and origin not in get_settings().parsed_cors_origins:
         raise HTTPException(status_code=403, detail="Origem não autorizada.")
-    token = create_csrf_token()
+    existing_token = request.cookies.get(_SESSION_CSRF_COOKIE)
+    token = (
+        existing_token
+        if verify_csrf_token(existing_token, existing_token)
+        else create_csrf_token()
+    )
     settings = get_settings()
     response.set_cookie(
         _SESSION_CSRF_COOKIE,

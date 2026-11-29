@@ -37,13 +37,20 @@ async def main() -> None:
         names = ", ".join(f"'{name}'" for name in TENANT_TABLES)
         async with engine.begin() as connection:
             await connection.execute(text('SET LOCAL ROLE "sfi_runtime"'))
+            role_result = await connection.execute(
+                text(
+                    """
+                    SELECT current_user AS runtime_user,
+                           (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user)
+                               AS bypasses_rls
+                    """
+                )
+            )
+            role_state = role_result.one()
             result = await connection.execute(
                 text(
                     f"""
-                    SELECT current_user AS runtime_user,
-                           (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user)
-                               AS bypasses_rls,
-                           table_name,
+                    SELECT table_name,
                            bool_or(rowsecurity) AS rls_enabled,
                            bool_or(force_rls) AS force_rls,
                            bool_or(policy_name = 'sfi_user_isolation') AS policy_present
@@ -76,7 +83,7 @@ async def main() -> None:
             or not by_name[name]["force_rls"]
             or not by_name[name]["policy_present"]
         ]
-        if not rows or rows[0]["runtime_user"] != "sfi_runtime" or rows[0]["bypasses_rls"]:
+        if role_state.runtime_user != "sfi_runtime" or role_state.bypasses_rls:
             raise RuntimeError("O papel sfi_runtime não está ativo ou possui BYPASSRLS.")
         if failures:
             raise RuntimeError(

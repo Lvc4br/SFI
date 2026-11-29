@@ -9,7 +9,7 @@ def client(test_client):
 def test_register_login_and_authenticated_profile(client):
     registered = client.post(
         "/api/v1/auth/register",
-        json={"email": "  Luca@Example.com ", "password": "uma-senha-forte-123"},
+        json={"email": "  Luca@Example.com ", "password": "SenhaForte123"},
     )
     assert registered.status_code == 201
     body = registered.json()
@@ -20,7 +20,7 @@ def test_register_login_and_authenticated_profile(client):
 
     logged_in = client.post(
         "/api/v1/auth/login",
-        json={"email": "LUCA@example.com", "password": "uma-senha-forte-123"},
+        json={"email": "LUCA@example.com", "password": "SenhaForte123"},
     )
     assert logged_in.status_code == 200
     token = logged_in.json()["access_token"]
@@ -32,11 +32,11 @@ def test_register_login_and_authenticated_profile(client):
 
 
 def test_duplicate_email_is_rejected(client):
-    payload = {"email": "luca@example.com", "password": "uma-senha-forte-123"}
+    payload = {"email": "luca@example.com", "password": "SenhaForte123"}
     assert client.post("/api/v1/auth/register", json=payload).status_code == 201
     duplicate = client.post(
         "/api/v1/auth/register",
-        json={"email": "LUCA@example.com", "password": "outra-senha-forte-456"},
+        json={"email": "LUCA@example.com", "password": "OutraForte456"},
     )
     assert duplicate.status_code == 409
 
@@ -44,13 +44,13 @@ def test_duplicate_email_is_rejected(client):
 def test_invalid_credentials_and_protected_route(client):
     response = client.post(
         "/api/v1/auth/login",
-        json={"email": "missing@example.com", "password": "senha-incorreta"},
+        json={"email": "missing@example.com", "password": "SenhaErrada"},
     )
     assert response.status_code == 401
     assert client.get("/api/v1/auth/me").status_code == 401
 
 
-def test_registration_requires_strong_password(client):
+def test_registration_requires_password_between_8_and_15_characters(client):
     response = client.post(
         "/api/v1/auth/register",
         json={"email": "new@example.com", "password": "short"},
@@ -58,10 +58,31 @@ def test_registration_requires_strong_password(client):
     assert response.status_code == 422
 
 
+def test_login_rejects_passwords_outside_8_to_15_characters(client):
+    too_short = client.post(
+        "/api/v1/auth/login",
+        json={"email": "missing@example.com", "password": "short"},
+    )
+    too_long = client.post(
+        "/api/v1/auth/login",
+        json={"email": "missing@example.com", "password": "1234567890123456"},
+    )
+    assert too_short.status_code == 422
+    assert too_long.status_code == 422
+
+
+def test_registration_rejects_password_longer_than_15_characters(client):
+    response = client.post(
+        "/api/v1/auth/register",
+        json={"email": "long@example.com", "password": "1234567890123456"},
+    )
+    assert response.status_code == 422
+
+
 def test_logout_revokes_only_the_current_access_token(client):
     registered = client.post(
         "/api/v1/auth/register",
-        json={"email": "logout@example.com", "password": "uma-senha-forte-123"},
+        json={"email": "logout@example.com", "password": "SenhaForte123"},
     )
     assert registered.status_code == 201
     original_token = registered.json()["access_token"]
@@ -75,7 +96,7 @@ def test_logout_revokes_only_the_current_access_token(client):
 
     new_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "logout@example.com", "password": "uma-senha-forte-123"},
+        json={"email": "logout@example.com", "password": "SenhaForte123"},
     )
     assert new_login.status_code == 200
     new_headers = {"Authorization": f"Bearer {new_login.json()['access_token']}"}
@@ -85,7 +106,7 @@ def test_logout_revokes_only_the_current_access_token(client):
 def test_refresh_token_rotates_and_reuse_revokes_family(client):
     registered = client.post(
         "/api/v1/auth/register",
-        json={"email": "refresh@example.com", "password": "uma-senha-forte-123"},
+        json={"email": "refresh@example.com", "password": "SenhaForte123"},
     )
     assert registered.status_code == 201
     original = registered.json()["refresh_token"]
@@ -116,7 +137,7 @@ def test_unknown_refresh_token_is_rejected(client):
 def test_logout_revokes_refresh_token_family(client):
     registered = client.post(
         "/api/v1/auth/register",
-        json={"email": "logout-refresh@example.com", "password": "uma-senha-forte-123"},
+        json={"email": "logout-refresh@example.com", "password": "SenhaForte123"},
     )
     assert registered.status_code == 201
     body = registered.json()
@@ -139,11 +160,11 @@ def test_logout_revokes_refresh_token_family(client):
 def test_logout_does_not_revoke_another_users_refresh_family(client):
     first = client.post(
         "/api/v1/auth/register",
-        json={"email": "logout-owner@example.com", "password": "uma-senha-forte-123"},
+        json={"email": "logout-owner@example.com", "password": "SenhaForte123"},
     ).json()
     second = client.post(
         "/api/v1/auth/register",
-        json={"email": "logout-other@example.com", "password": "uma-senha-forte-123"},
+        json={"email": "logout-other@example.com", "password": "SenhaForte123"},
     ).json()
 
     response = client.post(
@@ -165,19 +186,19 @@ def test_logout_does_not_revoke_another_users_refresh_family(client):
 def test_change_password_invalidates_all_access_and_refresh_tokens(client):
     registered = client.post(
         "/api/v1/auth/register",
-        json={"email": "change-password@example.com", "password": "senha-original-123"},
+        json={"email": "change-password@example.com", "password": "Original123"},
     ).json()
     second_session = client.post(
         "/api/v1/auth/login",
-        json={"email": "change-password@example.com", "password": "senha-original-123"},
+        json={"email": "change-password@example.com", "password": "Original123"},
     ).json()
 
     changed = client.post(
         "/api/v1/auth/change-password",
         headers={"Authorization": f"Bearer {registered['access_token']}"},
         json={
-            "current_password": "senha-original-123",
-            "new_password": "senha-nova-e-segura-456",
+            "current_password": "Original123",
+            "new_password": "NovaForte456",
         },
     )
     assert changed.status_code == 204
@@ -193,25 +214,25 @@ def test_change_password_invalidates_all_access_and_refresh_tokens(client):
 
     assert client.post(
         "/api/v1/auth/login",
-        json={"email": "change-password@example.com", "password": "senha-original-123"},
+        json={"email": "change-password@example.com", "password": "Original123"},
     ).status_code == 401
     assert client.post(
         "/api/v1/auth/login",
-        json={"email": "change-password@example.com", "password": "senha-nova-e-segura-456"},
+        json={"email": "change-password@example.com", "password": "NovaForte456"},
     ).status_code == 200
 
 
 def test_change_password_rejects_wrong_current_password(client):
     registered = client.post(
         "/api/v1/auth/register",
-        json={"email": "wrong-current@example.com", "password": "senha-original-123"},
+        json={"email": "wrong-current@example.com", "password": "Original123"},
     ).json()
     response = client.post(
         "/api/v1/auth/change-password",
         headers={"Authorization": f"Bearer {registered['access_token']}"},
         json={
-            "current_password": "senha-incorreta",
-            "new_password": "senha-nova-e-segura-456",
+            "current_password": "SenhaErrada",
+            "new_password": "NovaForte456",
         },
     )
     assert response.status_code == 401
@@ -220,11 +241,11 @@ def test_change_password_rejects_wrong_current_password(client):
 def test_logout_all_revokes_every_session_for_the_user(client):
     first = client.post(
         "/api/v1/auth/register",
-        json={"email": "logout-all@example.com", "password": "senha-original-123"},
+        json={"email": "logout-all@example.com", "password": "Original123"},
     ).json()
     second = client.post(
         "/api/v1/auth/login",
-        json={"email": "logout-all@example.com", "password": "senha-original-123"},
+        json={"email": "logout-all@example.com", "password": "Original123"},
     ).json()
 
     response = client.post(
@@ -244,5 +265,5 @@ def test_logout_all_revokes_every_session_for_the_user(client):
 
     assert client.post(
         "/api/v1/auth/login",
-        json={"email": "logout-all@example.com", "password": "senha-original-123"},
+        json={"email": "logout-all@example.com", "password": "Original123"},
     ).status_code == 200

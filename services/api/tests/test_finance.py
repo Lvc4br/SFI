@@ -771,3 +771,114 @@ def test_monthly_budget_offsets_a_refunded_expense_in_the_same_period(client):
     )
     assert budget.status_code == 201
     assert budget.json()["spent_amount"] == "0.00"
+
+
+
+def test_summary_uses_inclusive_local_calendar_days(client):
+    token = register(client, "timezone-summary@example.com")
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "X-Timezone": "America/Sao_Paulo",
+    }
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta", "account_type": "checking"},
+    )
+    category = client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Despesas", "category_type": "expense"},
+    )
+    samples = [
+        ("2026-11-01T02:59:59+00:00", "10.00", "timezone-before-start"),
+        ("2026-11-01T03:00:00+00:00", "20.00", "timezone-at-start"),
+        ("2026-12-01T02:59:59+00:00", "30.00", "timezone-before-end"),
+        ("2026-12-01T03:00:00+00:00", "40.00", "timezone-at-end"),
+    ]
+    for occurred_at, amount, key in samples:
+        response = client.post(
+            "/api/v1/finance/transactions",
+            headers=headers,
+            json={
+                "account_id": account.json()["id"],
+                "category_id": category.json()["id"],
+                "transaction_type": "expense",
+                "amount": amount,
+                "description": key,
+                "occurred_at": occurred_at,
+                "idempotency_key": key,
+            },
+        )
+        assert response.status_code == 201
+
+    summary = client.get(
+        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30",
+        headers=headers,
+    )
+    assert summary.status_code == 200
+    assert summary.json()["totals_by_currency"][0]["expense_total"] == "50.00"
+    assert summary.json()["spending_by_category"][0]["amount"] == "50.00"
+
+
+def test_monthly_budget_uses_local_calendar_boundaries(client):
+    token = register(client, "timezone-budget@example.com")
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "X-Timezone": "America/Sao_Paulo",
+    }
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta", "account_type": "checking"},
+    )
+    category = client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Despesas", "category_type": "expense"},
+    )
+    samples = [
+        ("2026-11-01T02:59:59+00:00", "10.00", "budget-before-start"),
+        ("2026-11-01T03:00:00+00:00", "20.00", "budget-at-start"),
+        ("2026-12-01T02:59:59+00:00", "30.00", "budget-before-end"),
+        ("2026-12-01T03:00:00+00:00", "40.00", "budget-at-end"),
+    ]
+    for occurred_at, amount, key in samples:
+        response = client.post(
+            "/api/v1/finance/transactions",
+            headers=headers,
+            json={
+                "account_id": account.json()["id"],
+                "category_id": category.json()["id"],
+                "transaction_type": "expense",
+                "amount": amount,
+                "description": key,
+                "occurred_at": occurred_at,
+                "idempotency_key": key,
+            },
+        )
+        assert response.status_code == 201
+
+    budget = client.post(
+        "/api/v1/finance/budgets",
+        headers=headers,
+        json={
+            "category_id": category.json()["id"],
+            "period": "2026-11",
+            "limit_amount": "100.00",
+        },
+    )
+    assert budget.status_code == 201
+    assert budget.json()["spent_amount"] == "50.00"
+
+
+def test_summary_rejects_unknown_iana_timezone(client):
+    token = register(client, "timezone-invalid@example.com")
+    response = client.get(
+        "/api/v1/finance/summary",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "X-Timezone": "Mars/Olympus_Mons",
+        },
+    )
+    assert response.status_code == 422

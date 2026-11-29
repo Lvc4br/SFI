@@ -2,11 +2,11 @@ from fastapi.routing import APIRoute
 
 from sfi_api.dependencies import get_current_user
 from sfi_api.routers.auth import router as auth_router
+from sfi_api.routers.dashboard import router as dashboard_router
 from sfi_api.routers.finance import router as finance_router
 from sfi_api.routers.planning import router as planning_router
 from sfi_api.routers.recurrence import router as recurrence_router
 from sfi_api.routers.transfer_history import router as transfer_history_router
-from sfi_api.routers.dashboard import router as dashboard_router
 
 
 def test_all_personal_finance_routes_require_authentication():

@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -198,9 +198,17 @@ async def refresh(
     )
 
 
+async def _send_password_reset_email_safely(to_email: str, reset_url: str) -> None:
+    try:
+        await send_password_reset_email(to_email, reset_url)
+    except Exception:
+        logger.exception("Falha ao enviar e-mail de recuperação de senha.")
+
+
 @router.post("/password/forgot", status_code=status.HTTP_202_ACCEPTED)
 async def forgot_password(
     payload: PasswordForgotRequest,
+    background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> dict[str, str]:
     await set_auth_email_context(session, payload.email)
@@ -243,12 +251,11 @@ async def forgot_password(
             f"{settings.frontend_base_url.rstrip('/')}/redefinir-senha"
             f"?token={quote(raw_token, safe='')}"
         )
-        try:
-            await send_password_reset_email(user.email, reset_url)
-        except Exception:
-            reset_token.used_at = datetime.now(UTC)
-            await session.commit()
-            logger.exception("Falha ao enviar e-mail de recuperação de senha.")
+        background_tasks.add_task(
+            _send_password_reset_email_safely,
+            user.email,
+            reset_url,
+        )
     elif user is not None:
         logger.warning("Recuperação de senha solicitada sem provedor SMTP configurado.")
 

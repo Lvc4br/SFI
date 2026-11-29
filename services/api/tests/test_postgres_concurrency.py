@@ -228,9 +228,9 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(postgres_test_run
                 await session.execute(
                     text(
                         """
-                        SELECT current_user AS runtime_user, role.rolbypassrls
-                        FROM pg_roles AS role
-                        WHERE role.rolname = current_user
+                        SELECT current_user AS runtime_user, r.rolbypassrls
+                        FROM pg_roles AS r
+                        WHERE r.rolname = current_user
                         """
                     )
                 )

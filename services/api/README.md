@@ -61,6 +61,10 @@ A migration `0011_tenant_rls` aplica políticas RLS às tabelas multiusuário, i
 
 Em uma branch Neon isolada, aplique as migrations como owner, execute `scripts/provision-runtime-role.sql` e configure `SFI_DATABASE_RUNTIME_ROLE=sfi_runtime`. Consulte `scripts/README.md` para a sequência e os testes. Não habilite em produção sem ensaio de isolamento e plano de rollback.
 
+## Portabilidade de dados
+
+O endpoint autenticado `GET /api/v1/privacy/export` gera um JSON com os dados financeiros do usuário, sem incluir hashes de senha, refresh tokens ou chaves internas de idempotência. A exportação usa `Content-Disposition: attachment` e `Cache-Control: no-store`. A exclusão de conta continua pendente de política de retenção e validação jurídica/operacional.
+
 ## Executar
 
 ```powershell

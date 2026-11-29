@@ -333,6 +333,16 @@ def test_postgres_refresh_token_rotation_works_under_rls(postgres_test_runner):
         session = await register(client, "pg-refresh-rls@example.com")
         first_refresh = session["refresh_token"]
 
+        login = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "pg-refresh-rls@example.com",
+                "password": "SenhaTeste123",
+            },
+        )
+        assert login.status_code == 200
+        assert login.json()["user"]["id"] == session["user"]["id"]
+
         rotated = await client.post(
             "/api/v1/auth/refresh",
             json={"refresh_token": first_refresh},

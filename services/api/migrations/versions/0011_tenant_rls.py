@@ -12,6 +12,7 @@ branch_labels = None
 depends_on = None
 
 TENANT_TABLES = (
+    "users",
     "accounts",
     "categories",
     "transactions",
@@ -30,7 +31,12 @@ def upgrade() -> None:
     for table in TENANT_TABLES:
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
         op.execute(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
-        if table == "refresh_tokens":
+        if table == "users":
+            policy = """
+                id = NULLIF(current_setting('app.user_id', true), '')::uuid
+                OR email = NULLIF(current_setting('app.auth_email', true), '')
+            """
+        elif table == "refresh_tokens":
             policy = """
                 user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
                 OR token_hash = NULLIF(current_setting('app.refresh_token_hash', true), '')

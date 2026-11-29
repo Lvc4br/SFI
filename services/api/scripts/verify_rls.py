@@ -48,6 +48,20 @@ async def main() -> None:
                 )
             )
             role_state = role_result.one()
+            rate_limit_ready = await connection.scalar(
+                text(
+                    """
+                    SELECT to_regclass('public.rate_limit_buckets') IS NOT NULL
+                       AND has_table_privilege(
+                           current_user,
+                           'public.rate_limit_buckets',
+                           'INSERT'
+                       )
+                    """
+                )
+            )
+            if not rate_limit_ready:
+                raise RuntimeError("A tabela compartilhada de rate limiting não está acessível.")
             result = await connection.execute(
                 text(
                     f"""

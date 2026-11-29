@@ -40,6 +40,8 @@ jobs:
       - run: pytest -q
       - name: Smoke test PostgreSQL migrations
         run: alembic upgrade head
+      - name: Verify row-level security policies
+        run: python scripts/verify_rls.py
       - name: Verify migration revision
         run: alembic current
   web:

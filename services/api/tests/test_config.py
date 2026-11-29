@@ -28,6 +28,10 @@ def test_production_settings_accept_explicit_https_origins():
     ("overrides", "message"),
     [
         (
+            {"session_cookie_secure": False},
+            "SFI_SESSION_COOKIE_SECURE deve ser true em produção",
+        ),
+        (
             {"database_url": None},
             "SFI_DATABASE_URL é obrigatória",
         ),
@@ -108,3 +112,14 @@ def test_development_settings_keep_local_defaults():
     settings = Settings()
     assert settings.environment == "development"
     assert settings.parsed_cors_origins == ["http://localhost:5173"]
+
+
+
+def test_samesite_none_requires_secure_cookie():
+    with pytest.raises(ValueError, match="SameSite=None exige cookies Secure"):
+        Settings(session_cookie_samesite="none")
+
+
+def test_samesite_none_accepts_secure_cookie():
+    settings = Settings(session_cookie_samesite="NONE", session_cookie_secure=True)
+    assert settings.session_cookie_samesite == "none"

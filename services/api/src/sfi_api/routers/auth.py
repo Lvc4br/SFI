@@ -6,7 +6,6 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
 import jwt
-
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select, update

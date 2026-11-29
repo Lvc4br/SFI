@@ -656,7 +656,7 @@ async def create_transfer(
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> TransferResponse:
-    user_id = user.id
+    user_id = user_id
     existing = await session.scalar(
         select(Transfer).where(
             Transfer.user_id == user_id,
@@ -716,7 +716,7 @@ async def create_transfer(
         session.add_all(
             [
                 Transaction(
-                    user_id=user.id,
+                    user_id=user_id,
                     account_id=source.id,
                     category_id=None,
                     transfer_id=transfer.id,
@@ -728,7 +728,7 @@ async def create_transfer(
                     occurred_at=payload.occurred_at,
                 ),
                 Transaction(
-                    user_id=user.id,
+                    user_id=user_id,
                     account_id=destination.id,
                     category_id=None,
                     transfer_id=transfer.id,
@@ -747,7 +747,7 @@ async def create_transfer(
         await session.rollback()
         existing = await session.scalar(
             select(Transfer).where(
-                Transfer.user_id == user.id,
+                Transfer.user_id == user_id,
                 Transfer.idempotency_key == payload.idempotency_key,
             )
         )

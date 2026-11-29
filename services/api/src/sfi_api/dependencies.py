@@ -10,6 +10,8 @@ from sfi_api.database import get_session, set_tenant_context
 from sfi_api.models.revoked_access_token import RevokedAccessToken
 from sfi_api.models.user import User
 from sfi_api.security import decode_access_token, jwt_is_configured
+from sfi_api.config import get_settings
+from sfi_api.session_security import verify_csrf_token
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -20,6 +22,16 @@ async def get_current_user(
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> User:
     token = credentials.credentials if credentials is not None else request.cookies.get("sfi_access")
+    if credentials is None and request.method.upper() not in {"GET", "HEAD", "OPTIONS"}:
+        settings = get_settings()
+        origin = request.headers.get("origin")
+        if not origin or origin not in settings.parsed_cors_origins:
+            raise HTTPException(status_code=403, detail="Origem não autorizada.")
+        if not verify_csrf_token(
+            request.cookies.get("sfi_csrf"),
+            request.headers.get("X-CSRF-Token"),
+        ):
+            raise HTTPException(status_code=403, detail="Validação CSRF inválida.")
     if token is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

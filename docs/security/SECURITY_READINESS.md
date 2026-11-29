@@ -16,7 +16,7 @@ Este documento separa controles encontrados no código de controles apenas plane
 | Revogação de sessões | Implementado | Logout, logout global e mudança de senha |
 | Autorização por proprietário | Implementada no núcleo revisado | Consultas de contas, categorias, movimentações, transferências, orçamentos, recorrências e listas filtram pelo usuário |
 | Integridade financeira concorrente | Testada em PostgreSQL | Criação e estornos concorrentes cobertos pela CI |
-| Proteção RLS | Implementada na branch; ambiente ainda pendente | Migration `0011_tenant_rls` ativa políticas em tabelas multiusuário, incluindo `users` (acesso por ID autenticado ou e-mail de login) e `refresh_tokens` (hash apresentado ou usuário autenticado); contexto de tenant, e-mail e hash é limitado à transação. A suíte PostgreSQL verifica leitura/escrita cruzada e fluxo de rotação. A migration ainda não foi aplicada ao Neon de desenvolvimento; a CI verifica a presença de RLS habilitado, forçado e com política em todas as 12 tabelas multiusuário |
+| Proteção RLS | Implementada na branch; ambiente ainda pendente | Migration `0011_tenant_rls` ativa políticas em tabelas multiusuário, incluindo `users` (acesso por ID autenticado ou e-mail de login) e `refresh_tokens` (hash apresentado ou usuário autenticado); contexto de tenant, e-mail e hash é limitado à transação. foram adicionados testes PostgreSQL de leitura/escrita cruzada e rotação, além de verificação automatizada da migration. O head atual ainda aguarda CI; a migration não foi aplicada ao Neon de desenvolvimento |
 | Papel de runtime com menor privilégio | Implementado na branch; provisionamento pendente | Script `services/api/scripts/provision-runtime-role.sql`, troca local de papel por transação, configuração obrigatória em produção e readiness que verifica o papel efetivo e as políticas RLS. No Neon de desenvolvimento, a conexão atual ainda usa `sfi_owner` com `rolbypassrls=true` |
 | Rate limiting da API | Não comprovado | Não foi identificado limitador explícito nos endpoints de autenticação; proteção externa de hospedagem ainda não foi verificada |
 | Recuperação de senha | Pendente | Fluxo de recuperação por e-mail não encontrado na API revisada |
@@ -29,12 +29,12 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 ### 1. Isolamento no banco
 
-- Migration `0011_tenant_rls`, contexto de usuário por transação e troca para `sfi_runtime` já estão implementados e cobertos pela suíte PostgreSQL da CI.
+- Migration `0011_tenant_rls`, contexto de usuário por transação e troca para `sfi_runtime` já estão implementados; os testes e a verificação de migration foram adicionados, mas aguardam a CI do head atual.
 - Provisionar `sfi_runtime` no Neon de desenvolvimento com `services/api/scripts/provision-runtime-role.sql` e configurar `SFI_DATABASE_RUNTIME_ROLE=sfi_runtime` no ambiente da API.
 - Confirmar que a aplicação passa a operar como `current_user=sfi_runtime` e que `rolbypassrls=false`.
 - Aplicar e validar a migration em uma branch isolada antes de habilitar no ambiente compartilhado; produção permanece intocada.
 
-**Critério de aceite:** uma consulta executada com o papel de runtime não pode ler ou alterar dados de outro usuário, mesmo quando uma condição de proprietário for esquecida em uma consulta da aplicação. A suíte PostgreSQL já verifica esse comportamento em CI; falta provisionar e validar o ambiente Neon de desenvolvimento.
+**Critério de aceite:** uma consulta executada com o papel de runtime não pode ler ou alterar dados de outro usuário, mesmo quando uma condição de proprietário for esquecida em uma consulta da aplicação. Os testes PostgreSQL foram adicionados para verificar esse comportamento; falta a CI do head atual e o provisionamento/validação no Neon de desenvolvimento.
 
 ### 2. Limitação de abuso
 
@@ -67,4 +67,4 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 ## Regra de liberação
 
-O SFI não deve ser declarado pronto para beta público enquanto os bloqueios acima não tiverem evidências de implementação, testes e configuração de ambiente. A CI verde atual comprova os testes automatizados existentes; não substitui uma auditoria de segurança nem um ensaio operacional.
+O SFI não deve ser declarado pronto para beta público enquanto os bloqueios acima não tiverem evidências de implementação, testes e configuração de ambiente. A CI do commit anterior passou; o head atual aguarda execução. Mesmo uma CI verde não substitui auditoria de segurança nem ensaio operacional.

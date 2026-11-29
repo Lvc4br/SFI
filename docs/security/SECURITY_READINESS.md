@@ -22,7 +22,7 @@ Este documento separa controles encontrados no código de controles apenas plane
 | Recuperação de senha | Pendente | Fluxo de recuperação por e-mail não encontrado na API revisada |
 | Exportação e exclusão de dados | Pendente | Direitos previstos na documentação, mas não comprovados como fluxos funcionais |
 | Armazenamento de tokens no navegador | Risco conhecido | Access e refresh tokens ficam em `sessionStorage`; coordenação de renovação entre abas ainda precisa de solução e teste |
-| Cabeçalhos de segurança | Pendente de verificação | CSP, HSTS, frame protections e política de referrer precisam ser confirmados na hospedagem |
+| Cabeçalhos de segurança | Parcial | API envia nosponses headers, frame protection, referrer e permissions policy; em produção também CSP restritiva e HSTS. CSP do frontend e headers do host ainda precisam ser verificados |
 | Backup e restauração | Pendente de evidência | Não foi realizada simulação documentada de restauração |
 
 ## Bloqueios para beta público
@@ -62,7 +62,7 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 ### 5. Hospedagem e operação
 
-- Configurar CSP, HSTS, `X-Content-Type-Options`, política de frame e `Referrer-Policy`.
+- Confirmar na hospedagem web CSP, HSTS e headers; os headers básicos da API já são aplicados pelo middleware.
 - Ativar varredura de dependências e segredos na CI.
 - Definir backups, retenção, RPO/RTO e executar restauração em ambiente isolado.
 - Definir logs redigidos, monitoramento, resposta a incidentes e alertas.

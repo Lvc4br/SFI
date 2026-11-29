@@ -1,3 +1,4 @@
+import ipaddress
 import re
 from functools import lru_cache
 from urllib.parse import parse_qs, urlsplit
@@ -25,9 +26,21 @@ class Settings(BaseSettings):
     smtp_use_ssl: bool = False
     smtp_starttls: bool = True
     frontend_base_url: str | None = None
+    trusted_proxy_ips: str = ""
+
+    @property
+    def parsed_trusted_proxy_networks(self) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+        networks = []
+        for item in self.trusted_proxy_ips.split(","):
+            value = item.strip()
+            if value:
+                networks.append(ipaddress.ip_network(value, strict=False))
+        return networks
 
     @model_validator(mode="after")
     def validate_production_settings(self):
+        # Parse on every environment so a typo cannot silently disable proxy trust.
+        self.parsed_trusted_proxy_networks
         if self.database_runtime_role and not re.fullmatch(
             r"[a-z_][a-z0-9_]*", self.database_runtime_role
         ):

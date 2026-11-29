@@ -13,7 +13,6 @@ from sfi_api.database import get_session
 from sfi_api.main import app
 from sfi_api.models import Base
 
-
 @pytest.fixture
 def test_client(tmp_path, monkeypatch):
     database_path = tmp_path / "sfi-test.db"
@@ -45,8 +44,6 @@ def test_client(tmp_path, monkeypatch):
 
     app.dependency_overrides.clear()
     asyncio.run(engine.dispose())
-
-
 
 @pytest.fixture
 def postgres_test_runner(monkeypatch):

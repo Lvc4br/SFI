@@ -1,10 +1,10 @@
-from concurrent.futures import ThreadPoolExecutor
+import asyncio
 
-from fastapi.testclient import TestClient
+import httpx
 
 
-def register(client: TestClient, email: str) -> dict:
-    response = client.post(
+async def register(client: httpx.AsyncClient, email: str) -> dict:
+    response = await client.post(
         "/api/v1/auth/register",
         json={"email": email, "password": "SenhaTeste123"},
     )
@@ -12,109 +12,117 @@ def register(client: TestClient, email: str) -> dict:
     return response.json()
 
 
-def parallel_posts(client: TestClient, path: str, headers: dict, payload: dict):
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        futures = [
-            executor.submit(client.post, path, headers=headers, json=payload)
-            for _ in range(2)
-        ]
-        return [future.result() for future in futures]
-
-
-def test_postgres_concurrent_transaction_retries_create_one_row(postgres_test_client):
-    client = postgres_test_client
-    session = register(client, "pg-transaction-retry@example.com")
-    headers = {"Authorization": f"Bearer {session['access_token']}"}
-    account = client.post(
-        "/api/v1/finance/accounts",
-        headers=headers,
-        json={"name": "Conta", "account_type": "checking"},
+async def parallel_posts(
+    client: httpx.AsyncClient, path: str, headers: dict, payload: dict
+):
+    return await asyncio.gather(
+        client.post(path, headers=headers, json=payload),
+        client.post(path, headers=headers, json=payload),
     )
-    payload = {
-        "account_id": account.json()["id"],
-        "transaction_type": "expense",
-        "amount": "35.00",
-        "description": "Despesa concorrente",
-        "idempotency_key": "postgres-concurrent-transaction-001",
-    }
 
-    responses = parallel_posts(client, "/api/v1/finance/transactions", headers, payload)
 
-    assert sorted(response.status_code for response in responses) == [200, 201]
-    assert len({response.json()["id"] for response in responses}) == 1
-    listing = client.get("/api/v1/finance/transactions", headers=headers)
-    assert listing.status_code == 200
-    assert len(listing.json()) == 1
+def test_postgres_concurrent_transaction_retries_create_one_row(postgres_test_runner):
+    async def scenario(client):
+        session = await register(client, "pg-transaction-retry@example.com")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Conta", "account_type": "checking"},
+        )
+        payload = {
+            "account_id": account.json()["id"],
+            "transaction_type": "expense",
+            "amount": "35.00",
+            "description": "Despesa concorrente",
+            "idempotency_key": "postgres-concurrent-transaction-001",
+        }
+
+        responses = await parallel_posts(
+            client, "/api/v1/finance/transactions", headers, payload
+        )
+
+        assert sorted(response.status_code for response in responses) == [200, 201]
+        assert len({response.json()["id"] for response in responses}) == 1
+        listing = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert listing.status_code == 200
+        assert len(listing.json()) == 1
+
+    postgres_test_runner(scenario)
 
 
 def test_postgres_concurrent_transaction_reversals_create_one_compensation(
-    postgres_test_client,
+    postgres_test_runner,
 ):
-    client = postgres_test_client
-    session = register(client, "pg-reversal-retry@example.com")
-    headers = {"Authorization": f"Bearer {session['access_token']}"}
-    account = client.post(
-        "/api/v1/finance/accounts",
-        headers=headers,
-        json={"name": "Conta", "account_type": "checking"},
-    )
-    original = client.post(
-        "/api/v1/finance/transactions",
-        headers=headers,
-        json={
-            "account_id": account.json()["id"],
-            "transaction_type": "expense",
-            "amount": "45.00",
-            "description": "Despesa para estornar",
-            "idempotency_key": "postgres-reversal-original-001",
-        },
-    )
-    path = f"/api/v1/finance/transactions/{original.json()['id']}/reverse"
-    payload = {"idempotency_key": "postgres-concurrent-reversal-001"}
+    async def scenario(client):
+        session = await register(client, "pg-reversal-retry@example.com")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Conta", "account_type": "checking"},
+        )
+        original = await client.post(
+            "/api/v1/finance/transactions",
+            headers=headers,
+            json={
+                "account_id": account.json()["id"],
+                "transaction_type": "expense",
+                "amount": "45.00",
+                "description": "Despesa para estornar",
+                "idempotency_key": "postgres-reversal-original-001",
+            },
+        )
+        path = f"/api/v1/finance/transactions/{original.json()['id']}/reverse"
+        payload = {"idempotency_key": "postgres-concurrent-reversal-001"}
 
-    responses = parallel_posts(client, path, headers, payload)
+        responses = await parallel_posts(client, path, headers, payload)
 
-    assert sorted(response.status_code for response in responses) == [200, 201]
-    assert len({response.json()["reversal_transaction"]["id"] for response in responses}) == 1
-    listing = client.get("/api/v1/finance/transactions", headers=headers)
-    assert listing.status_code == 200
-    assert len(listing.json()) == 2
+        assert sorted(response.status_code for response in responses) == [200, 201]
+        assert len({response.json()["reversal_transaction"]["id"] for response in responses}) == 1
+        listing = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert listing.status_code == 200
+        assert len(listing.json()) == 2
+
+    postgres_test_runner(scenario)
 
 
 def test_postgres_concurrent_transfer_reversals_are_atomic_and_idempotent(
-    postgres_test_client,
+    postgres_test_runner,
 ):
-    client = postgres_test_client
-    session = register(client, "pg-transfer-retry@example.com")
-    headers = {"Authorization": f"Bearer {session['access_token']}"}
-    source = client.post(
-        "/api/v1/finance/accounts",
-        headers=headers,
-        json={"name": "Origem", "account_type": "checking"},
-    )
-    destination = client.post(
-        "/api/v1/finance/accounts",
-        headers=headers,
-        json={"name": "Destino", "account_type": "savings"},
-    )
-    transfer = client.post(
-        "/api/v1/finance/transfers",
-        headers=headers,
-        json={
-            "source_account_id": source.json()["id"],
-            "destination_account_id": destination.json()["id"],
-            "amount": "60.00",
-            "description": "Transferência concorrente",
-            "idempotency_key": "postgres-transfer-create-001",
-        },
-    )
-    path = f"/api/v1/finance/transfers/{transfer.json()['id']}/reverse"
-    payload = {"idempotency_key": "postgres-concurrent-transfer-reversal-001"}
+    async def scenario(client):
+        session = await register(client, "pg-transfer-retry@example.com")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        source = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Origem", "account_type": "checking"},
+        )
+        destination = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Destino", "account_type": "savings"},
+        )
+        transfer = await client.post(
+            "/api/v1/finance/transfers",
+            headers=headers,
+            json={
+                "source_account_id": source.json()["id"],
+                "destination_account_id": destination.json()["id"],
+                "amount": "60.00",
+                "description": "Transferência concorrente",
+                "idempotency_key": "postgres-transfer-create-001",
+            },
+        )
+        path = f"/api/v1/finance/transfers/{transfer.json()['id']}/reverse"
+        payload = {"idempotency_key": "postgres-concurrent-transfer-reversal-001"}
 
-    responses = parallel_posts(client, path, headers, payload)
+        responses = await parallel_posts(client, path, headers, payload)
 
-    assert sorted(response.status_code for response in responses) == [200, 201]
-    assert len({response.json()["reversal_id"] for response in responses}) == 1
-    listing = client.get("/api/v1/finance/transactions", headers=headers)
-    assert listing.status_code == 200
-    assert len(listing.json()) == 4
+        assert sorted(response.status_code for response in responses) == [200, 201]
+        assert len({response.json()["reversal_id"] for response in responses}) == 1
+        listing = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert listing.status_code == 200
+        assert len(listing.json()) == 4
+
+    postgres_test_runner(scenario)

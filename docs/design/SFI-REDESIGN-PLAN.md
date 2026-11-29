@@ -63,7 +63,7 @@ Quatro áreas: Início, Movimentações, Planejar, Perfil. Desktop sidebar; mobi
 
 ## 6. Telas
 ### Login/cadastro
-Objetivo autenticar/criar conta. Hierarquia: marca/benefício, campos, ação, alternância. E-mail/senha; não inventar provedores. Loading “Entrando…”, erros acionáveis e foco/labels acessíveis.
+Objetivo autenticar/criar conta. Hierarquia: marca/benefício, campos, ação, alternância. E-mail/senha; não inventar provedores. Senha com mínimo de 8 e máximo de 15 caracteres no cadastro, login e troca de senha. Loading “Entrando…”, erros acionáveis e foco/labels acessíveis.
 
 ### Primeiro acesso — 3 passos
 1. Criar conta financeira: nome e saldo inicial (validar API/contrato).
@@ -253,3 +253,9 @@ Este arquivo é a referência única para design e roadmap. Atualizar o conteúd
 - O projeto `sfi` existente, cuja branch se chama `production`, não foi alterado. Nenhuma migration foi executada ainda.
 - A connection string foi obtida e conferida para o endpoint do novo projeto; credenciais não foram adicionadas ao repositório nem expostas neste documento.
 - Próximo passo operacional: configurar `SFI_DATABASE_URL` no ambiente local/CI com a connection string do projeto `sfi-development` e executar `alembic upgrade head`/script de inicialização após confirmação do host. Validar a revisão `0010_shopping_lists` e o health check com a API.
+
+
+### Atualização de autenticação — 2026-11-28
+- Padronizada a política de senha entre 8 e 15 caracteres na interface e nos schemas da API para cadastro, login e nova senha.
+- Campos da interface aplicam `minLength=8` e `maxLength=15`; a API valida os mesmos limites.
+- Testes de autenticação atualizados e adicionados para rejeitar senhas abaixo de 8 ou acima de 15 caracteres.

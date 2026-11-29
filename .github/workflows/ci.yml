@@ -40,6 +40,10 @@ jobs:
       - run: pytest -q
       - name: Smoke test PostgreSQL migrations
         run: alembic upgrade head
+      - name: Provision least-privilege PostgreSQL role
+        run: |
+          DATABASE_URL="${SFI_DATABASE_URL/postgresql+asyncpg:/postgresql:}"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/provision-runtime-role.sql
       - name: Verify row-level security policies
         run: python scripts/verify_rls.py
       - name: Verify migration revision

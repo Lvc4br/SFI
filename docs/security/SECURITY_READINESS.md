@@ -1,7 +1,7 @@
 # SFI — prontidão de segurança
 
-**Última verificação:** 29/11/2026 — PR #43, CI #2442 aprovada (115 testes API; migrations, runtime role e RLS)  
-**Escopo:** branch `feat/phase-1-test-infrastructure` e banco Neon de desenvolvimento. Produção não foi alterada.
+**Última verificação:** 29/11/2026 — PR #43, CI #2505 e Browser Session E2E #34 aprovadas (115 testes API + Chromium E2E)  
+**Escopo:** branch `feat/http-only-cookie-sessions`; PostgreSQL descartável da CI. Neon e produção não foram alterados.
 
 Este documento separa controles encontrados no código de controles apenas planejados. A existência de uma diretriz arquitetural não significa que ela esteja implantada.
 
@@ -16,12 +16,12 @@ Este documento separa controles encontrados no código de controles apenas plane
 | Revogação de sessões | Implementado | Logout, logout global e mudança de senha |
 | Autorização por proprietário | Implementada no núcleo revisado | Consultas de contas, categorias, movimentações, transferências, orçamentos, recorrências e listas filtram pelo usuário |
 | Integridade financeira concorrente | Testada em PostgreSQL | Criação e estornos concorrentes cobertos pela CI |
-| Proteção RLS | Implementada na branch; ambiente ainda pendente | Migrations `0011_tenant_rls` e `0012_password_reset_tokens` ativam políticas em tabelas multiusuário, incluindo `users` (ID autenticado ou e-mail de login), `refresh_tokens` e `password_reset_tokens` (hash apresentado ou usuário autenticado); contexto de tenant, e-mail e hashes é limitado à transação. CI #2320 aprovada com 96 testes; migrations, provisionamento do papel e verificação das 13 tabelas passaram no PostgreSQL descartável da CI. A migration ainda não foi aplicada ao Neon de desenvolvimento |
+| Proteção RLS | Implementada na branch; ambiente ainda pendente | Migrations `0011_tenant_rls` e `0012_password_reset_tokens` ativam políticas em tabelas multiusuário, incluindo `users` (ID autenticado ou e-mail de login), `refresh_tokens` e `password_reset_tokens` (hash apresentado ou usuário autenticado); contexto de tenant, e-mail e hashes é limitado à transação. CI #2505 aprovada com 115 testes; migrations, provisionamento do papel e verificação RLS passaram no PostgreSQL descartável da CI. A migration ainda não foi aplicada ao Neon de desenvolvimento |
 | Papel de runtime com menor privilégio | Implementado e validado na CI; Neon pendente | Script `services/api/scripts/provision-runtime-role.sql` executado com sucesso na CI, troca local de papel por transação, configuração obrigatória em produção e readiness que verifica o papel efetivo e as políticas RLS. No Neon de desenvolvimento, a conexão atual ainda usa `sfi_owner` com `rolbypassrls=true` |
 | Rate limiting da API | Implementado na branch; CI e proxy pendentes | Buckets compartilhados no PostgreSQL, janelas fixas, chaves HMAC e limites por e-mail/token/IP para autenticação; teste concorrente confirma limite atômico no login. Falta validar o IP real recebido atrás do proxy de produção |
 | Recuperação de senha | Parcial | Endpoints de solicitação e redefinição implementados; token aleatório armazenado como hash, uso único, validade de 30 minutos e revogação de sessões. Falta configurar e testar entrega SMTP no ambiente real |
 | Exportação e exclusão de dados | Parcial | `GET /api/v1/privacy/export` entrega JSON autenticado e limitado ao usuário; exclusão de conta e retenção ainda pendentes |
-| Armazenamento de tokens no navegador | Implementado na branch — PR #43 draft | Access/refresh migrados para cookies `HttpOnly`; frontend usa `credentials: include`, CSRF HMAC e validação de Origin. CI #2434 passou com 112 testes API, Ruff, migrations PostgreSQL, role runtime, RLS e build/testes web. Testes de navegador real, concorrência multiaba e fallback sem Web Locks ainda pendentes |
+| Armazenamento de tokens no navegador | Implementado na branch — PR #43 draft | Access/refresh migrados para cookies `HttpOnly`; frontend usa `credentials: include`, CSRF HMAC e validação de Origin. CI #2505 passou com 115 testes API, Ruff, migrations PostgreSQL, role runtime, RLS e build/testes web. Browser Session E2E #34 passou em Chromium: cookies HttpOnly, ausência de tokens em storage, refresh concorrente em duas abas e logout. Fallback sem Web Locks e configuração real de hospedagem ainda pendentes |
 | Cabeçalhos de segurança | Parcial | API envia nosniff, frame protection, referrer e permissions policy; em produção também CSP restritiva e HSTS. CSP do frontend e headers do host ainda precisam ser verificados |
 | Backup e restauração | Pendente de evidência | Não foi realizada simulação documentada de restauração |
 
@@ -46,9 +46,9 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 ### 3. Sessões e tokens
 
-- Substituir armazenamento acessível por JavaScript por cookies `HttpOnly`, `Secure` e `SameSite`, ou justificar e testar formalmente uma alternativa equivalente.
-- Resolver renovação simultânea entre abas sem revogar sessões legítimas.
-- Preservar rotação, detecção de reutilização, logout e revogação de família.
+- A migração para cookies `HttpOnly` está implementada na PR #43. Produção exige `SFI_SESSION_COOKIE_SECURE=true`; `SameSite` é configurável e `SameSite=None` exige Secure.
+- Browser Session E2E #34 confirmou renovação concorrente em duas abas com uma única chamada de refresh, sem revogação acidental da família.
+- Falta validar o fallback em navegadores sem Web Locks e confirmar a topologia real de domínios, HTTPS, CORS e cookies no provedor de hospedagem.
 
 **Critério de aceite:** testes multiaba e concorrentes não causam logout falso nem permitem reutilização de refresh token revogado.
 
@@ -68,4 +68,4 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 ## Regra de liberação
 
-O SFI não deve ser declarado pronto para beta público enquanto os bloqueios acima não tiverem evidências de implementação, testes e configuração de ambiente. A CI #2442 passou no HEAD atual da PR #43 (115 testes API, Ruff, migrations, provisionamento, RLS e frontend). Mesmo uma CI verde não substitui auditoria de segurança nem ensaio operacional.
+O SFI não deve ser declarado pronto para beta público enquanto os bloqueios acima não tiverem evidências de implementação, testes e configuração de ambiente. A CI #2505 e o Browser Session E2E #34 passaram no HEAD atual da PR #43: 115 testes API, Ruff, migrations, role runtime, RLS, build web e sessão real em Chromium. Mesmo uma CI verde não substitui auditoria de segurança nem ensaio operacional.

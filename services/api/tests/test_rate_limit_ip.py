@@ -53,7 +53,9 @@ def test_untrusted_client_cannot_spoof_ip_through_forwarded_header(monkeypatch):
         lambda: Settings(trusted_proxy_ips="10.0.0.0/8"),
     )
     request = make_request("10.0.0.10", "192.0.2.55, 198.51.100.44")
-    assert request_client_identifier(request) == "192.0.2.55"
+    # The edge proxy appends the real peer to the right of any client-supplied prefix.
+    # Walking from the right skips trusted proxies and selects the nearest untrusted hop.
+    assert request_client_identifier(request) == "198.51.100.44"
 
 
 def test_malformed_forwarded_header_falls_back_to_trusted_peer(monkeypatch):

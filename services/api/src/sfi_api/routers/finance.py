@@ -274,7 +274,7 @@ async def create_transaction(
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> TransactionResponse:
-    user_id = user_id
+    user_id = user.id
     existing = await session.scalar(
         select(Transaction).where(
             Transaction.user_id == user_id,

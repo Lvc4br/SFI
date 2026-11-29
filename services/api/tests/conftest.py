@@ -3,6 +3,8 @@ import os
 
 import httpx
 import pytest
+from sqlalchemy import event, text
+from sqlalchemy.engine import make_url
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -48,22 +50,100 @@ def postgres_test_runner(monkeypatch):
     if not database_url:
         pytest.skip("SFI_TEST_POSTGRES_URL não configurada.")
 
+    login_role = make_url(database_url).username
+    if not login_role or not login_role.replace("_", "").isalnum():
+        pytest.fail("O usuário de SFI_TEST_POSTGRES_URL precisa ser um identificador SQL simples.")
+
     monkeypatch.setattr(
         "sfi_api.security.get_settings",
         lambda: Settings(jwt_secret_key="test-only-secret-key-with-at-least-32-bytes"),
     )
 
+    tenant_tables = (
+        "accounts",
+        "categories",
+        "transactions",
+        "transfers",
+        "budgets",
+        "recurrences",
+        "revoked_access_tokens",
+        "shopping_lists",
+        "shopping_list_items",
+        "transfer_reversals",
+    )
+
     def run_scenario(scenario):
         async def execute():
-            engine = create_async_engine(database_url, pool_size=5, max_overflow=5)
-            factory = async_sessionmaker(engine, expire_on_commit=False)
+            admin_engine = create_async_engine(database_url)
 
             async def reset_database():
-                async with engine.begin() as connection:
+                async with admin_engine.begin() as connection:
                     await connection.run_sync(Base.metadata.drop_all)
                     await connection.run_sync(Base.metadata.create_all)
+                    await connection.execute(
+                        text(
+                            """
+                            DO $$
+                            BEGIN
+                                IF NOT EXISTS (
+                                    SELECT 1 FROM pg_roles WHERE rolname = 'sfi_runtime'
+                                ) THEN
+                                    CREATE ROLE sfi_runtime
+                                        NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+                                        NOINHERIT NOBYPASSRLS;
+                                END IF;
+                            END
+                            $$;
+                            """
+                        )
+                    )
+                    await connection.execute(
+                        text(
+                            "ALTER ROLE sfi_runtime NOLOGIN NOSUPERUSER NOCREATEDB "
+                            "NOCREATEROLE NOINHERIT NOBYPASSRLS"
+                        )
+                    )
+                    await connection.execute(text("GRANT USAGE ON SCHEMA public TO sfi_runtime"))
+                    await connection.execute(
+                        text(
+                            "GRANT SELECT, INSERT, UPDATE, DELETE "
+                            "ON ALL TABLES IN SCHEMA public TO sfi_runtime"
+                        )
+                    )
+                    await connection.execute(
+                        text(f'GRANT sfi_runtime TO "{login_role}"')
+                    )
+                    for table in tenant_tables:
+                        await connection.execute(
+                            text(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
+                        )
+                        await connection.execute(
+                            text(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
+                        )
+                        await connection.execute(
+                            text(
+                                f"""
+                                CREATE POLICY sfi_user_isolation ON {table}
+                                USING (
+                                    user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
+                                )
+                                WITH CHECK (
+                                    user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
+                                )
+                                """
+                            )
+                        )
 
             await reset_database()
+            runtime_engine = create_async_engine(database_url, pool_size=5, max_overflow=5)
+
+            @event.listens_for(runtime_engine.sync_engine, "connect")
+            def set_runtime_role(dbapi_connection, connection_record):
+                dbapi_connection.run_async(
+                    lambda connection: connection.execute('SET ROLE "sfi_runtime"')
+                )
+
+            factory = async_sessionmaker(runtime_engine, expire_on_commit=False)
 
             async def override_session():
                 async with factory() as session:
@@ -75,12 +155,13 @@ def postgres_test_runner(monkeypatch):
                     transport=httpx.ASGITransport(app=app),
                     base_url="http://test",
                 ) as client:
-                    await scenario(client)
+                    await scenario(client, factory)
             finally:
                 app.dependency_overrides.clear()
-                async with engine.begin() as connection:
+                await runtime_engine.dispose()
+                async with admin_engine.begin() as connection:
                     await connection.run_sync(Base.metadata.drop_all)
-                await engine.dispose()
+                await admin_engine.dispose()
 
         asyncio.run(execute())
 

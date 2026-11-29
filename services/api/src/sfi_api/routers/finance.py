@@ -274,9 +274,10 @@ async def create_transaction(
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> TransactionResponse:
+    user_id = user_id
     existing = await session.scalar(
         select(Transaction).where(
-            Transaction.user_id == user.id,
+            Transaction.user_id == user_id,
             Transaction.idempotency_key == payload.idempotency_key,
         )
     )
@@ -290,10 +291,11 @@ async def create_transaction(
         )
 
     account = await session.scalar(
-        select(Account).where(Account.id == payload.account_id, Account.user_id == user.id)
+        select(Account).where(Account.id == payload.account_id, Account.user_id == user_id)
     )
     if account is None:
         raise HTTPException(status_code=404, detail="Conta não encontrada.")
+    account_currency = account.currency
 
     if account.account_type == "credit" and payload.transaction_type == "income":
         raise HTTPException(
@@ -305,7 +307,7 @@ async def create_transaction(
         category = await session.scalar(
             select(Category).where(
                 Category.id == payload.category_id,
-                Category.user_id == user.id,
+                Category.user_id == user_id,
             )
         )
         if category is None:
@@ -317,12 +319,12 @@ async def create_transaction(
             )
 
     transaction = Transaction(
-        user_id=user.id,
+        user_id=user_id,
         account_id=account.id,
         category_id=payload.category_id,
         transaction_type=payload.transaction_type,
         amount=payload.amount,
-        currency=account.currency,
+        currency=account_currency,
         description=payload.description,
         occurred_at=payload.occurred_at,
         idempotency_key=payload.idempotency_key,
@@ -335,13 +337,13 @@ async def create_transaction(
         await session.rollback()
         existing = await session.scalar(
             select(Transaction).where(
-                Transaction.user_id == user.id,
+                Transaction.user_id == user_id,
                 Transaction.idempotency_key == payload.idempotency_key,
             )
         )
         if (
             existing is not None
-            and _transaction_matches_payload(existing, payload, account.currency)
+            and _transaction_matches_payload(existing, payload, account_currency)
         ):
             response.status_code = status.HTTP_200_OK
             return TransactionResponse.model_validate(existing)
@@ -773,15 +775,16 @@ async def reverse_transfer(
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> TransferReversalResponse:
+    user_id = user.id
     transfer = await session.scalar(
-        select(Transfer).where(Transfer.id == transfer_id, Transfer.user_id == user.id)
+        select(Transfer).where(Transfer.id == transfer_id, Transfer.user_id == user_id)
     )
     if transfer is None:
         raise HTTPException(status_code=404, detail="Transferência não encontrada.")
 
     existing_reversal = await session.scalar(
         select(TransferReversal).where(
-            TransferReversal.user_id == user.id,
+            TransferReversal.user_id == user_id,
             TransferReversal.transfer_id == transfer.id,
         )
     )
@@ -793,7 +796,7 @@ async def reverse_transfer(
 
     duplicate_key = await session.scalar(
         select(TransferReversal).where(
-            TransferReversal.user_id == user.id,
+            TransferReversal.user_id == user_id,
             TransferReversal.idempotency_key == idempotency_key,
         )
     )
@@ -802,7 +805,7 @@ async def reverse_transfer(
 
     original_entries = await session.scalars(
         select(Transaction).where(
-            Transaction.user_id == user.id,
+            Transaction.user_id == user_id,
             Transaction.transfer_id == transfer.id,
         )
     )
@@ -833,7 +836,7 @@ async def reverse_transfer(
 
     occurred_at = datetime.now(UTC)
     reversal = TransferReversal(
-        user_id=user.id,
+        user_id=user_id,
         transfer_id=transfer.id,
         idempotency_key=idempotency_key,
         occurred_at=occurred_at,
@@ -843,7 +846,7 @@ async def reverse_transfer(
         await session.flush()
 
         source_compensation = Transaction(
-            user_id=user.id,
+            user_id=user_id,
             account_id=transfer.source_account_id,
             category_id=None,
             transfer_reversal_id=reversal.id,
@@ -855,7 +858,7 @@ async def reverse_transfer(
             occurred_at=occurred_at,
         )
         destination_compensation = Transaction(
-            user_id=user.id,
+            user_id=user_id,
             account_id=transfer.destination_account_id,
             category_id=None,
             transfer_reversal_id=reversal.id,
@@ -875,7 +878,7 @@ async def reverse_transfer(
         await session.rollback()
         existing_reversal = await session.scalar(
             select(TransferReversal).where(
-                TransferReversal.user_id == user.id,
+                TransferReversal.user_id == user_id,
                 TransferReversal.transfer_id == transfer_id,
             )
         )
@@ -905,10 +908,11 @@ async def reverse_transaction(
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> TransactionReversalResponse:
+    user_id = user.id
     original = await session.scalar(
         select(Transaction).where(
             Transaction.id == transaction_id,
-            Transaction.user_id == user.id,
+            Transaction.user_id == user_id,
         )
     )
     if original is None:
@@ -927,7 +931,7 @@ async def reverse_transaction(
         )
     existing = await session.scalar(
         select(Transaction).where(
-            Transaction.user_id == user.id,
+            Transaction.user_id == user_id,
             Transaction.reversal_of_transaction_id == original.id,
         )
     )
@@ -941,7 +945,7 @@ async def reverse_transaction(
         raise HTTPException(status_code=409, detail="Esta movimentação já foi estornada.")
     duplicate_key = await session.scalar(
         select(Transaction).where(
-            Transaction.user_id == user.id,
+            Transaction.user_id == user_id,
             Transaction.idempotency_key == idempotency_key,
         )
     )
@@ -949,7 +953,7 @@ async def reverse_transaction(
         raise HTTPException(status_code=409, detail="Esta chave de idempotência já foi utilizada.")
 
     reversal = Transaction(
-        user_id=user.id,
+        user_id=user_id,
         account_id=original.account_id,
         category_id=original.category_id,
         transaction_type="expense" if original.transaction_type == "income" else "income",
@@ -968,7 +972,7 @@ async def reverse_transaction(
         await session.rollback()
         existing = await session.scalar(
             select(Transaction).where(
-                Transaction.user_id == user.id,
+                Transaction.user_id == user_id,
                 Transaction.reversal_of_transaction_id == transaction_id,
             )
         )

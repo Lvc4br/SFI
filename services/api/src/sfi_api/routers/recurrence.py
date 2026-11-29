@@ -270,7 +270,10 @@ async def get_cash_flow_forecast(
     if (active_count or 0) > MAX_ACTIVE_FORECAST_RECURRENCES:
         raise HTTPException(
             status_code=422,
-            detail="A projeção excede o limite de recorrências ativas. Refine o período ou pause recorrências.",
+            detail=(
+                "A projeção excede o limite de recorrências ativas. "
+                "Refine o período ou pause recorrências."
+            ),
         )
 
     result = await session.execute(

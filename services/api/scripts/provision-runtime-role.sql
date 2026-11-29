@@ -1,6 +1,6 @@
 -- Provision the non-login runtime role for SFI.
 -- Execute as the database owner/administrator after migrations.
--- The application authenticates with its existing database login and executes SET ROLE sfi_runtime.
+-- The application authenticates with its existing database login and executes SET LOCAL ROLE sfi_runtime.
 
 DO $$
 BEGIN

@@ -21,6 +21,7 @@ TENANT_TABLES = (
     "recurrences",
     "revoked_access_tokens",
     "refresh_tokens",
+    "password_reset_tokens",
     "shopping_lists",
     "shopping_list_items",
     "transfer_reversals",
@@ -40,6 +41,13 @@ def upgrade() -> None:
             policy = """
                 user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
                 OR token_hash = NULLIF(current_setting('app.refresh_token_hash', true), '')
+            """
+        elif table == "password_reset_tokens":
+            policy = """
+                user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
+                OR token_hash = NULLIF(
+                    current_setting('app.password_reset_token_hash', true), ''
+                )
             """
         else:
             policy = """

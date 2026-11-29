@@ -22,7 +22,7 @@ async function waitForAuthenticated(page) {
     await page.goto(FRONTEND_URL, { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "Criar conta", exact: true }).click();
     await page.getByLabel("E-mail").fill(EMAIL);
-    await page.getByLabel("Senha").fill(PASSWORD);
+    await page.getByRole("textbox", { name: "Senha" }).fill(PASSWORD);
     await page.getByRole("button", { name: "Criar minha conta" }).click();
     await waitForAuthenticated(page);
 

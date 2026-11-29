@@ -28,6 +28,9 @@ class Settings(BaseSettings):
             return self
         if not self.database_url:
             raise ValueError("SFI_DATABASE_URL é obrigatória em produção.")
+        database_scheme = urlsplit(self.database_url).scheme
+        if database_scheme not in {"postgres", "postgresql", "postgresql+asyncpg"}:
+            raise ValueError("SFI_DATABASE_URL deve usar PostgreSQL em produção.")
         if self.database_runtime_role != "sfi_runtime":
             raise ValueError("SFI_DATABASE_RUNTIME_ROLE deve ser sfi_runtime em produção.")
         if not self.jwt_secret_key or len(self.jwt_secret_key.encode("utf-8")) < 32:

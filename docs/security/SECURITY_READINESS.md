@@ -1,6 +1,6 @@
 # SFI — prontidão de segurança
 
-**Última verificação:** 29/11/2026  
+**Última verificação:** 29/11/2026 — PR #43, CI #2434 aprovada; CI #2438 valida testes adicionais de configuração  
 **Escopo:** branch `feat/phase-1-test-infrastructure` e banco Neon de desenvolvimento. Produção não foi alterada.
 
 Este documento separa controles encontrados no código de controles apenas planejados. A existência de uma diretriz arquitetural não significa que ela esteja implantada.
@@ -21,7 +21,7 @@ Este documento separa controles encontrados no código de controles apenas plane
 | Rate limiting da API | Implementado na branch; CI e proxy pendentes | Buckets compartilhados no PostgreSQL, janelas fixas, chaves HMAC e limites por e-mail/token/IP para autenticação; teste concorrente confirma limite atômico no login. Falta validar o IP real recebido atrás do proxy de produção |
 | Recuperação de senha | Parcial | Endpoints de solicitação e redefinição implementados; token aleatório armazenado como hash, uso único, validade de 30 minutos e revogação de sessões. Falta configurar e testar entrega SMTP no ambiente real |
 | Exportação e exclusão de dados | Parcial | `GET /api/v1/privacy/export` entrega JSON autenticado e limitado ao usuário; exclusão de conta e retenção ainda pendentes |
-| Armazenamento de tokens no navegador | Em implementação — PR #43 draft | Frontend passou a usar cookies `HttpOnly` para access/refresh e removeu a dependência de `sessionStorage`; CSRF HMAC, validação de Origin e teste de mutações financeiras protegidas foram adicionados. CI da API ainda pendente; teste multiaba real e fallback sem Web Locks ainda não comprovados |
+| Armazenamento de tokens no navegador | Implementado na branch — PR #43 draft | Access/refresh migrados para cookies `HttpOnly`; frontend usa `credentials: include`, CSRF HMAC e validação de Origin. CI #2434 passou com 112 testes API, Ruff, migrations PostgreSQL, role runtime, RLS e build/testes web. Testes de navegador real, concorrência multiaba e fallback sem Web Locks ainda pendentes |
 | Cabeçalhos de segurança | Parcial | API envia nosniff, frame protection, referrer e permissions policy; em produção também CSP restritiva e HSTS. CSP do frontend e headers do host ainda precisam ser verificados |
 | Backup e restauração | Pendente de evidência | Não foi realizada simulação documentada de restauração |
 
@@ -68,4 +68,4 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 ## Regra de liberação
 
-O SFI não deve ser declarado pronto para beta público enquanto os bloqueios acima não tiverem evidências de implementação, testes e configuração de ambiente. A CI #2320 do head atual passou (96 testes, migrations, provisionamento e verificação RLS). Mesmo uma CI verde não substitui auditoria de segurança nem ensaio operacional.
+O SFI não deve ser declarado pronto para beta público enquanto os bloqueios acima não tiverem evidências de implementação, testes e configuração de ambiente. A CI #2434 passou no head anterior da PR #43 (112 testes API, migrations, provisionamento, RLS e frontend). A CI #2438 está validando os novos testes de configuração e fixtures determinísticos. Mesmo uma CI verde não substitui auditoria de segurança nem ensaio operacional.

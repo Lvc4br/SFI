@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -251,11 +251,27 @@ async def complete_shopping_item(
     list_id: uuid.UUID,
     item_id: uuid.UUID,
     payload: ShoppingItemComplete,
+    response: Response,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> ShoppingItemResponse:
     item = await _owned_item(session, list_id, item_id, user.id)
     if item.is_completed:
+        existing_transaction = await session.scalar(
+            select(Transaction).where(
+                Transaction.user_id == user.id,
+                Transaction.idempotency_key == payload.idempotency_key,
+            )
+        )
+        if (
+            existing_transaction is not None
+            and existing_transaction.id == item.expense_transaction_id
+            and existing_transaction.account_id == payload.account_id
+            and existing_transaction.amount == payload.actual_total
+            and existing_transaction.transaction_type == "expense"
+        ):
+            response.status_code = status.HTTP_200_OK
+            return ShoppingItemResponse.model_validate(item)
         raise HTTPException(status_code=409, detail="Este item já foi concluído e registrado.")
     account = await session.scalar(
         select(Account).where(Account.id == payload.account_id, Account.user_id == user.id)

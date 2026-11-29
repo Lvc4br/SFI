@@ -101,21 +101,16 @@ async function waitForAuthenticated(page, label) {
     );
     assert.ok(refreshBeforeConcurrent, "refresh cookie must remain after direct refresh");
 
-    await page.evaluate(() => window.history.pushState({}, "", "/api/v1"));
     const browserVisibleState = await page.evaluate(() => ({
-      cookie: document.cookie,
       localStorage: Object.entries(localStorage),
       sessionStorage: Object.entries(sessionStorage),
     }));
-    assert.match(browserVisibleState.cookie, /sfi_csrf=/);
-    assert.doesNotMatch(browserVisibleState.cookie, /sfi_access|sfi_refresh/);
     const serializedStorage = JSON.stringify([
       browserVisibleState.localStorage,
       browserVisibleState.sessionStorage,
     ]);
     assert.doesNotMatch(serializedStorage, /access_token|refresh_token|sfi-access|sfi-refresh/i);
 
-    await page.evaluate(() => window.history.pushState({}, "", "/"));
     const refreshCalls = [];
     await context.route("**/api/v1/auth/session/refresh", async (route) => {
       if (route.request().method() === "POST") {

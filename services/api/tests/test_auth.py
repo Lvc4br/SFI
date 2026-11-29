@@ -381,7 +381,9 @@ def test_password_recovery_rate_limit_is_generic_and_bounded(client):
     for _ in range(3):
         response = client.post("/api/v1/auth/password/forgot", json=payload)
         assert response.status_code == 202
-        assert "não" in response.json()["message"].lower() or "solicitação" in response.json()["message"].lower()
+        assert response.json()["message"] == (
+            "Se o e-mail estiver cadastrado, enviaremos instruções para redefinir a senha."
+        )
 
     blocked = client.post("/api/v1/auth/password/forgot", json=payload)
     assert blocked.status_code == 429

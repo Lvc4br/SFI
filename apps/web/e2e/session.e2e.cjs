@@ -6,57 +6,17 @@ const API_URL = process.env.API_URL || "http://127.0.0.1:8000";
 const EMAIL = "browser-session-e2e@example.com";
 const PASSWORD = "BrowserSessionE2E123";
 
-function attachDiagnostics(page, label) {
-  page.on("console", (message) => {
-    process.stdout.write(`[${label} console] ${message.type()}: ${message.text()}\\n`);
+async function waitForAuthenticated(page) {
+  await page.getByRole("button", { name: "Sair da conta" }).waitFor({
+    state: "visible",
+    timeout: 30000,
   });
-  page.on("pageerror", (error) => {
-    process.stdout.write(`[${label} pageerror] ${error.stack || error}\\n`);
-  });
-  page.on("request", async (request) => {
-    if (request.url().includes("/api/v1/auth/session/refresh")) {
-      const headers = await request.allHeaders();
-      const cookieNames = (headers.cookie || "")
-        .split(";")
-        .map((part) => part.split("=")[0].trim())
-        .filter(Boolean);
-      process.stdout.write(`[${label} refresh request] cookies=${cookieNames.join(",")}\\n`);
-    }
-  });
-  page.on("requestfailed", (request) => {
-    process.stdout.write(`[${label} requestfailed] ${request.method()} ${request.url()} ${request.failure()?.errorText || ""}\\n`);
-  });
-  page.on("response", async (response) => {
-    if (response.url().includes("/api/v1/auth/")) {
-      process.stdout.write(`[${label} response] ${response.status()} ${response.request().method()} ${response.url()}\\n`);
-      if (response.url().includes("/session/refresh") && response.status() >= 400) {
-        try {
-          process.stdout.write(`[${label} refresh error] ${await response.text()}\\n`);
-        } catch (error) {
-          process.stdout.write(`[${label} refresh body unavailable] ${String(error)}\\n`);
-        }
-      }
-    }
-  });
-}
-
-async function waitForAuthenticated(page, label) {
-  try {
-    await page.getByRole("button", { name: "Sair da conta" }).waitFor({
-      state: "visible",
-      timeout: 30000,
-    });
-  } catch (error) {
-    process.stdout.write(`[${label}] page text before timeout:\\n${await page.locator("body").innerText()}\\n`);
-    throw error;
-  }
 }
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext();
   const page = await context.newPage();
-  attachDiagnostics(page, "tab-1");
 
   try {
     await page.goto(FRONTEND_URL, { waitUntil: "domcontentloaded" });
@@ -64,7 +24,7 @@ async function waitForAuthenticated(page, label) {
     await page.getByLabel("E-mail").fill(EMAIL);
     await page.getByRole("textbox", { name: "Senha" }).fill(PASSWORD);
     await page.getByRole("button", { name: "Criar minha conta" }).click();
-    await waitForAuthenticated(page, "tab-1");
+    await waitForAuthenticated(page);
 
     const initialCookies = await context.cookies();
     const accessCookie = initialCookies.find((cookie) => cookie.name === "sfi_access");
@@ -130,20 +90,17 @@ async function waitForAuthenticated(page, label) {
     }]);
 
     const secondPage = await context.newPage();
-    attachDiagnostics(secondPage, "tab-2");
     const lockSupport = await page.evaluate(() => ({
       secureContext: window.isSecureContext,
       webLocks: typeof navigator.locks?.request === "function",
     }));
-    process.stdout.write(`Browser lock support: ${JSON.stringify(lockSupport)}\\n`);
+    assert.equal(lockSupport.secureContext, true, "the browser test must run in a secure context");
+    assert.equal(lockSupport.webLocks, true, "Chromium must expose Web Locks for the cross-tab test");
     await Promise.all([
       page.reload({ waitUntil: "domcontentloaded" }),
       secondPage.goto(FRONTEND_URL, { waitUntil: "domcontentloaded" }),
     ]);
-    await Promise.all([
-      waitForAuthenticated(page, "tab-1 after refresh"),
-      waitForAuthenticated(secondPage, "tab-2 after refresh"),
-    ]);
+    await Promise.all([waitForAuthenticated(page), waitForAuthenticated(secondPage)]);
 
     const refreshedCookies = await context.cookies();
     const refreshedAccess = refreshedCookies.find((cookie) => cookie.name === "sfi_access");

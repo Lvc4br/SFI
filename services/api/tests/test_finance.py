@@ -575,9 +575,7 @@ def test_summary_keeps_historical_reversals_and_offers_adjusted_view(client):
     ]
 
     adjusted = client.get(
-        "/api/v1/finance/summary"
-        f"?start_date={current_month_start.isoformat()}"
-        f"&end_date={today.isoformat()}&basis=adjusted",
+        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30&basis=adjusted",
         headers=headers,
     )
     assert adjusted.status_code == 200
@@ -590,7 +588,6 @@ def test_summary_keeps_historical_reversals_and_offers_adjusted_view(client):
             "net_flow": "100.00",
         }
     ]
-
 
 
 def test_summary_and_budget_use_local_timezone_day_boundaries(client):
@@ -693,7 +690,7 @@ def test_reversal_is_reported_in_the_period_when_it_occurs(client):
             "transaction_type": "expense",
             "amount": "250.00",
             "description": "Despesa do mês anterior",
-            "occurred_at": original_occurred_at,
+            "occurred_at": "2026-10-15T12:00:00+00:00",
             "idempotency_key": "historical-reversal-original-001",
         },
     )
@@ -720,15 +717,11 @@ def test_reversal_is_reported_in_the_period_when_it_occurs(client):
     assert october.json()["spending_by_category"][0]["amount"] == "250.00"
     assert november.json()["spending_by_category"] == []
     adjusted_october = client.get(
-        "/api/v1/finance/summary"
-        f"?start_date={previous_month_start.isoformat()}"
-        f"&end_date={previous_month_end.isoformat()}&basis=adjusted",
+        "/api/v1/finance/summary?start_date=2026-10-01&end_date=2026-10-31&basis=adjusted",
         headers=headers,
     )
     adjusted_november = client.get(
-        "/api/v1/finance/summary"
-        f"?start_date={current_month_start.isoformat()}"
-        f"&end_date={today.isoformat()}&basis=adjusted",
+        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30&basis=adjusted",
         headers=headers,
     )
     assert adjusted_october.json()["totals_by_currency"] == []

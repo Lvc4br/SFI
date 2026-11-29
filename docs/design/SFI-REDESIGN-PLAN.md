@@ -265,4 +265,12 @@ Este arquivo é a referência única para design e roadmap. Atualizar o conteúd
 - A primeira CI após a política 8–15 falhou porque fixtures de oito módulos de teste ainda usavam a senha antiga com 21 caracteres; isso causou 30 falhas em cascata no cadastro e nos testes dependentes de autenticação.
 - Fixtures atualizadas para senhas dentro da política. Foram adicionados testes de fronteira aceitando exatamente 8 e 15 caracteres, além de rejeitar valores abaixo e acima dos limites no cadastro/login.
 - Interface e API mantêm a mesma regra para cadastro, login, senha atual e nova senha. Nenhuma migration de banco é necessária, pois a política é validada no contrato de entrada e hashes existentes não são alterados.
-- CI da correção em andamento; não considerar o gate aprovado até ambos os jobs terminarem com sucesso.
+- CI #46210024689 no SHA `f3ac1e41fe22e2e059eb87d6bbdc12fceb717fa0` concluída com sucesso: Ruff, pytest, migrations PostgreSQL 16/revisão Alembic e testes/build web aprovados (jobs API e web verdes). PR #41 permanece draft, sem merge.
+
+
+## Registro de execução — 29/11/2026 (CI senha e fixtures)
+
+- CI #46210024689 validou integralmente o commit `f3ac1e41fe22e2e059eb87d6bbdc12fceb717fa0`: jobs API e web verdes.
+- API: Ruff, pytest, smoke de migrations PostgreSQL e verificação de revisão concluídos com sucesso.
+- Web: testes unitários e build concluídos com sucesso.
+- PR #41 permanece aberta em draft. Nenhum merge ou deploy executado.

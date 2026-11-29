@@ -30,6 +30,10 @@ def test_production_settings_accept_explicit_https_origins():
             "SFI_DATABASE_RUNTIME_ROLE deve ser sfi_runtime",
         ),
         (
+            {"database_url": "sqlite:///sfi.db"},
+            "SFI_DATABASE_URL deve usar PostgreSQL em produção",
+        ),
+        (
             {"database_runtime_role": "sfi_runtime;DROP"},
             "SFI_DATABASE_RUNTIME_ROLE contém um identificador inválido",
         ),

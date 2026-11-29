@@ -1,7 +1,7 @@
 import uuid
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,10 +15,12 @@ _bearer = HTTPBearer(auto_error=False)
 
 
 async def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),  # noqa: B008
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> User:
-    if credentials is None:
+    token = credentials.credentials if credentials is not None else request.cookies.get("sfi_access")
+    if token is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Autenticação necessária.",
@@ -28,7 +30,7 @@ async def get_current_user(
         raise HTTPException(status_code=503, detail="Autenticação não configurada.")
 
     try:
-        payload = decode_access_token(credentials.credentials)
+        payload = decode_access_token(token)
         user_id = uuid.UUID(payload["sub"])
     except (jwt.PyJWTError, ValueError, KeyError):
         raise HTTPException(

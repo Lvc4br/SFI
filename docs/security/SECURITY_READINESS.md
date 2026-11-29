@@ -1,6 +1,6 @@
 # SFI — prontidão de segurança
 
-**Última verificação:** 29/11/2026 — PR #43, CI #2434 aprovada; CI #2438 valida testes adicionais de configuração  
+**Última verificação:** 29/11/2026 — PR #43, CI #2442 aprovada (115 testes API; migrations, runtime role e RLS)  
 **Escopo:** branch `feat/phase-1-test-infrastructure` e banco Neon de desenvolvimento. Produção não foi alterada.
 
 Este documento separa controles encontrados no código de controles apenas planejados. A existência de uma diretriz arquitetural não significa que ela esteja implantada.
@@ -68,4 +68,4 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 ## Regra de liberação
 
-O SFI não deve ser declarado pronto para beta público enquanto os bloqueios acima não tiverem evidências de implementação, testes e configuração de ambiente. A CI #2434 passou no head anterior da PR #43 (112 testes API, migrations, provisionamento, RLS e frontend). A CI #2438 está validando os novos testes de configuração e fixtures determinísticos. Mesmo uma CI verde não substitui auditoria de segurança nem ensaio operacional.
+O SFI não deve ser declarado pronto para beta público enquanto os bloqueios acima não tiverem evidências de implementação, testes e configuração de ambiente. A CI #2442 passou no HEAD atual da PR #43 (115 testes API, Ruff, migrations, provisionamento, RLS e frontend). Mesmo uma CI verde não substitui auditoria de segurança nem ensaio operacional.

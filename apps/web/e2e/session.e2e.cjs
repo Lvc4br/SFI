@@ -82,8 +82,7 @@ async function waitForAuthenticated(page) {
     await context.addCookies([{
       name: "sfi_access",
       value: "expired.invalid.token",
-      url: API_URL + "/",
-      path: "/api/v1",
+      url: API_URL + "/api/v1/refresh",
       httpOnly: true,
       secure: false,
       sameSite: "Lax",

@@ -94,7 +94,7 @@ class TransactionCreate(BaseModel):
     def require_timezone(cls, value: datetime) -> datetime:
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("A data da movimentação precisa conter fuso horário.")
-        return value
+        return value.astimezone(UTC)
 
 
 class TransactionResponse(BaseModel):
@@ -200,7 +200,7 @@ class TransferCreate(BaseModel):
     def require_transfer_timezone(cls, value: datetime) -> datetime:
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("A data da transferência precisa conter fuso horário.")
-        return value
+        return value.astimezone(UTC)
 
 
 class TransferResponse(BaseModel):

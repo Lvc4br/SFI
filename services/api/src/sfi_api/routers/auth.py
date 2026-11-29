@@ -25,6 +25,7 @@ from sfi_api.models.password_reset_token import PasswordResetToken
 from sfi_api.models.refresh_token import RefreshToken
 from sfi_api.models.revoked_access_token import RevokedAccessToken
 from sfi_api.models.user import User
+from sfi_api.rate_limit import enforce_rate_limit, request_client_identifier
 from sfi_api.schemas.auth import (
     ChangePasswordRequest,
     LoginRequest,
@@ -36,7 +37,6 @@ from sfi_api.schemas.auth import (
     TokenResponse,
     UserResponse,
 )
-from sfi_api.rate_limit import enforce_rate_limit, request_client_identifier
 from sfi_api.security import (
     create_access_token,
     decode_access_token,

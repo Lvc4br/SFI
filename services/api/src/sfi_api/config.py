@@ -34,7 +34,10 @@ class Settings(BaseSettings):
         for item in self.trusted_proxy_ips.split(","):
             value = item.strip()
             if value:
-                networks.append(ipaddress.ip_network(value, strict=False))
+                network = ipaddress.ip_network(value, strict=False)
+                if network.prefixlen == 0:
+                    raise ValueError("SFI_TRUSTED_PROXY_IPS não pode confiar em toda a internet.")
+                networks.append(network)
         return networks
 
     @model_validator(mode="after")

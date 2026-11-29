@@ -22,5 +22,5 @@ A API usa um papel de banco sem login próprio. A conexão autentica com a crede
 - Não execute em produção sem ensaio completo em uma branch isolada e aprovação explícita do plano de implantação.
 - Não use `sfi_runtime` para migrations.
 - A role de login deve ser membro de `sfi_runtime` para poder executar `SET LOCAL ROLE`.
-- A aplicação define `app.user_id` com escopo local à transação e usa `app.refresh_token_hash` somente durante a validação/rotação do refresh token; não remova o parâmetro `true` de `set_config`, pois isso poderia vazar contexto entre conexões reutilizadas.
+- A aplicação define `app.user_id` para operações autenticadas, `app.auth_email` somente durante a consulta de login e `app.refresh_token_hash` somente durante a validação/rotação do refresh token; todos com escopo local à transação. não remova o parâmetro `true` de `set_config`, pois isso poderia vazar contexto entre conexões reutilizadas.
 - A role runtime não deve receber `BYPASSRLS`, `SUPERUSER`, `CREATEDB` ou `CREATEROLE`.

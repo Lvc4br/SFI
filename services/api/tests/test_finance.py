@@ -88,7 +88,7 @@ def test_financial_data_is_isolated_between_users(client):
     assert foreign_transaction.status_code == 404
 
 
-def test_transactions_reject_duplicate_idempotency_key(client):
+def test_transactions_return_original_result_for_idempotent_retries(client):
     token = register(client, "idem@example.com")
     headers = {"Authorization": f"Bearer {token}"}
     account = client.post(
@@ -106,7 +106,15 @@ def test_transactions_reject_duplicate_idempotency_key(client):
     first = client.post("/api/v1/finance/transactions", headers=headers, json=payload)
     second = client.post("/api/v1/finance/transactions", headers=headers, json=payload)
     assert first.status_code == 201
-    assert second.status_code == 409
+    assert second.status_code == 200
+    assert second.json()["id"] == first.json()["id"]
+
+    conflicting = client.post(
+        "/api/v1/finance/transactions",
+        headers=headers,
+        json={**payload, "amount": "300.00"},
+    )
+    assert conflicting.status_code == 409
 
 
 def test_transactions_are_append_only(client):

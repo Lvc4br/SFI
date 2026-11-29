@@ -712,32 +712,34 @@ async def create_transfer(
     session.add(transfer)
     try:
         await session.flush()
-        session.add_all([
-        Transaction(
-            user_id=user.id,
-            account_id=source.id,
-            category_id=None,
-            transfer_id=transfer.id,
-            transaction_type="expense",
-            amount=payload.amount,
-            currency=source.currency,
-            description=f"Transferência enviada: {payload.description.strip()}",
-            idempotency_key=f"transfer:{transfer.id}:out",
-            occurred_at=payload.occurred_at,
-        ),
-        Transaction(
-            user_id=user.id,
-            account_id=destination.id,
-            category_id=None,
-            transfer_id=transfer.id,
-            transaction_type="income",
-            amount=payload.amount,
-            currency=destination.currency,
-            description=f"Transferência recebida: {payload.description.strip()}",
-            idempotency_key=f"transfer:{transfer.id}:in",
-            occurred_at=payload.occurred_at,
-        ),
-        ])
+        session.add_all(
+            [
+                Transaction(
+                    user_id=user.id,
+                    account_id=source.id,
+                    category_id=None,
+                    transfer_id=transfer.id,
+                    transaction_type="expense",
+                    amount=payload.amount,
+                    currency=source.currency,
+                    description=f"Transferência enviada: {payload.description.strip()}",
+                    idempotency_key=f"transfer:{transfer.id}:out",
+                    occurred_at=payload.occurred_at,
+                ),
+                Transaction(
+                    user_id=user.id,
+                    account_id=destination.id,
+                    category_id=None,
+                    transfer_id=transfer.id,
+                    transaction_type="income",
+                    amount=payload.amount,
+                    currency=destination.currency,
+                    description=f"Transferência recebida: {payload.description.strip()}",
+                    idempotency_key=f"transfer:{transfer.id}:in",
+                    occurred_at=payload.occurred_at,
+                ),
+            ]
+        )
         await session.commit()
         await session.refresh(transfer)
     except IntegrityError:
@@ -864,11 +866,10 @@ async def reverse_transfer(
             occurred_at=occurred_at,
         )
         session.add_all([source_compensation, destination_compensation])
-        try:
-            await session.commit()
-            await session.refresh(reversal)
-            await session.refresh(source_compensation)
-            await session.refresh(destination_compensation)
+        await session.commit()
+        await session.refresh(reversal)
+        await session.refresh(source_compensation)
+        await session.refresh(destination_compensation)
     except IntegrityError:
         await session.rollback()
         existing_reversal = await session.scalar(

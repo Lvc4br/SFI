@@ -51,7 +51,6 @@ app.add_middleware(
 async def security_headers(request, call_next):
     response = await call_next(request)
     if request.url.path.startswith(settings.api_prefix):
-        response.headers.setdefault("Cache-Control", "no-store")
         response.headers.setdefault("Pragma", "no-cache")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")

@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +24,9 @@ from sfi_api.schemas.recurrence import (
 )
 
 router = APIRouter(prefix="/finance", tags=["finance"])
+
+MAX_FORECAST_OCCURRENCES = 10_000
+MAX_ACTIVE_FORECAST_RECURRENCES = 1_000
 
 
 def _recurrence_matches_payload(
@@ -260,10 +263,20 @@ async def get_cash_flow_forecast(
     if (end_date - start_date).days > 366:
         raise HTTPException(status_code=422, detail="O período máximo da projeção é de 367 dias.")
 
+    active_filter = (Recurrence.user_id == user.id, Recurrence.is_active.is_(True))
+    active_count = await session.scalar(
+        select(func.count(Recurrence.id)).where(*active_filter)
+    )
+    if (active_count or 0) > MAX_ACTIVE_FORECAST_RECURRENCES:
+        raise HTTPException(
+            status_code=422,
+            detail="A projeção excede o limite de recorrências ativas. Refine o período ou pause recorrências.",
+        )
+
     result = await session.execute(
         select(Recurrence, Account.name)
         .join(Account, Recurrence.account_id == Account.id)
-        .where(Recurrence.user_id == user.id, Recurrence.is_active.is_(True))
+        .where(*active_filter)
         .order_by(Recurrence.start_date, Recurrence.id)
     )
     occurrences: list[ForecastOccurrence] = []
@@ -271,7 +284,10 @@ async def get_cash_flow_forecast(
         lambda: {"income": Decimal("0.00"), "expense": Decimal("0.00")}
     )
     for recurrence, account_name in result.all():
-        for due_date in _occurrence_dates(recurrence, start_date, end_date):
+        remaining = MAX_FORECAST_OCCURRENCES - len(occurrences)
+        for due_date in _occurrence_dates(
+            recurrence, start_date, end_date, max_occurrences=remaining
+        ):
             occurrences.append(
                 ForecastOccurrence(
                     recurrence_id=recurrence.id,

@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends
 from fastapi.encoders import jsonable_encoder
@@ -29,7 +30,11 @@ def _serialize_rows(rows) -> list[dict]:
     excluded_fields = {"idempotency_key"}
     return [
         {
-            column.name: getattr(row, column.name)
+            column.name: (
+                format(value := getattr(row, column.name), "f")
+                if isinstance(value, Decimal)
+                else value
+            )
             for column in row.__table__.columns
             if column.name not in excluded_fields
         }

@@ -1,4 +1,8 @@
+from urllib.parse import parse_qs, urlsplit
+
 import pytest
+
+from sfi_api.config import Settings
 
 
 @pytest.fixture
@@ -282,3 +286,76 @@ def test_logout_all_revokes_every_session_for_the_user(client):
         "/api/v1/auth/login",
         json={"email": "logout-all@example.com", "password": "Original123"},
     ).status_code == 200
+
+
+
+def test_password_recovery_is_generic_one_time_and_revokes_sessions(client, monkeypatch):
+    registered = client.post(
+        "/api/v1/auth/register",
+        json={"email": "password-reset@example.com", "password": "Original123"},
+    ).json()
+
+    settings = Settings(
+        smtp_host="smtp.example.com",
+        smtp_username="sfi",
+        smtp_password="test-smtp-password",
+        smtp_from_email="no-reply@sfi.example.com",
+        frontend_base_url="http://localhost:5173",
+    )
+    monkeypatch.setattr("sfi_api.routers.auth.get_settings", lambda: settings)
+    sent = {}
+
+    async def capture_email(email, reset_url):
+        sent["email"] = email
+        sent["url"] = reset_url
+
+    monkeypatch.setattr("sfi_api.routers.auth.send_password_reset_email", capture_email)
+
+    existing = client.post(
+        "/api/v1/auth/password/forgot",
+        json={"email": "PASSWORD-RESET@example.com"},
+    )
+    missing = client.post(
+        "/api/v1/auth/password/forgot",
+        json={"email": "unknown-reset@example.com"},
+    )
+    assert existing.status_code == 202
+    assert missing.status_code == 202
+    assert existing.json() == missing.json()
+    assert sent["email"] == "password-reset@example.com"
+
+    reset_token = parse_qs(urlsplit(sent["url"]).query)["token"][0]
+    reset = client.post(
+        "/api/v1/auth/password/reset",
+        json={"token": reset_token, "new_password": "NovaSenha456"},
+    )
+    assert reset.status_code == 200
+
+    assert client.post(
+        "/api/v1/auth/password/reset",
+        json={"token": reset_token, "new_password": "OutraSenha789"},
+    ).status_code == 400
+    assert client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {registered['access_token']}"},
+    ).status_code == 401
+    assert client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": registered["refresh_token"]},
+    ).status_code == 401
+    assert client.post(
+        "/api/v1/auth/login",
+        json={"email": "password-reset@example.com", "password": "Original123"},
+    ).status_code == 401
+    assert client.post(
+        "/api/v1/auth/login",
+        json={"email": "password-reset@example.com", "password": "NovaSenha456"},
+    ).status_code == 200
+
+
+def test_password_reset_rejects_unknown_token(client):
+    response = client.post(
+        "/api/v1/auth/password/reset",
+        json={"token": "x" * 64, "new_password": "NovaSenha456"},
+    )
+    assert response.status_code == 400

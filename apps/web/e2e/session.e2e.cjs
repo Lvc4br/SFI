@@ -126,7 +126,13 @@ async function waitForAuthenticated(page) {
     assert.notEqual(refreshedRefresh.value, refreshBeforeConcurrent.value, "refresh token must rotate");
     assert.equal(refreshCalls.length, 1, "Web Locks should serialize concurrent refreshes across tabs");
 
+    const logoutResponsePromise = secondPage.waitForResponse((response) =>
+      response.url().includes("/api/v1/auth/session/logout") &&
+      response.request().method() === "POST",
+    );
     await secondPage.getByRole("button", { name: "Sair da conta" }).click();
+    const logoutResponse = await logoutResponsePromise;
+    assert.equal(logoutResponse.status(), 204, "the UI logout action must revoke the browser session");
     await secondPage.waitForFunction(async (apiUrl) => {
       const response = await fetch(apiUrl + "/api/v1/auth/me", { credentials: "include" });
       return response.status === 401;

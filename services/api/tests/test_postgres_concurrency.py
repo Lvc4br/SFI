@@ -417,3 +417,28 @@ def test_postgres_refresh_token_rotation_works_under_rls(postgres_test_runner):
         assert reused.status_code == 401
 
     postgres_test_runner(scenario)
+
+
+
+def test_postgres_concurrent_login_rate_limit_is_atomic(postgres_test_runner):
+    async def scenario(client, session_factory):
+        payload = {
+            "email": "pg-rate-limit-login@example.com",
+            "password": "SenhaIncorreta123",
+        }
+        responses = await asyncio.gather(
+            *(
+                client.post("/api/v1/auth/login", json=payload)
+                for _ in range(12)
+            )
+        )
+        statuses = [response.status_code for response in responses]
+        assert statuses.count(401) == 10
+        assert statuses.count(429) == 2
+        assert all(
+            int(response.headers["retry-after"]) > 0
+            for response in responses
+            if response.status_code == 429
+        )
+
+    postgres_test_runner(scenario)

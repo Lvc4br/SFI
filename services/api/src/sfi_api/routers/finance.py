@@ -869,6 +869,7 @@ async def reverse_transfer(
 async def reverse_transaction(
     transaction_id: uuid.UUID,
     idempotency_key: str = Query(min_length=16, max_length=100),
+    response: Response,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> TransactionReversalResponse:
@@ -899,6 +900,12 @@ async def reverse_transaction(
         )
     )
     if existing:
+        if existing.idempotency_key == idempotency_key:
+            response.status_code = status.HTTP_200_OK
+            return TransactionReversalResponse(
+                original_transaction_id=transaction_id,
+                reversal_transaction=TransactionResponse.model_validate(existing),
+            )
         raise HTTPException(status_code=409, detail="Esta movimentação já foi estornada.")
     duplicate_key = await session.scalar(
         select(Transaction).where(
@@ -927,6 +934,18 @@ async def reverse_transaction(
         await session.refresh(reversal)
     except IntegrityError:
         await session.rollback()
+        existing = await session.scalar(
+            select(Transaction).where(
+                Transaction.user_id == user.id,
+                Transaction.reversal_of_transaction_id == transaction_id,
+            )
+        )
+        if existing is not None and existing.idempotency_key == idempotency_key:
+            response.status_code = status.HTTP_200_OK
+            return TransactionReversalResponse(
+                original_transaction_id=transaction_id,
+                reversal_transaction=TransactionResponse.model_validate(existing),
+            )
         raise HTTPException(status_code=409, detail="A movimentação já foi estornada.") from None
     return TransactionReversalResponse(
         original_transaction_id=original.id,

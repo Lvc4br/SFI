@@ -164,3 +164,44 @@ def test_postgres_concurrent_transfer_creation_is_atomic_and_idempotent(
         assert len(listing.json()) == 2
 
     postgres_test_runner(scenario)
+
+
+
+def test_postgres_concurrent_shopping_completion_creates_one_expense(postgres_test_runner):
+    async def scenario(client):
+        session = await register(client, "pg-shopping-complete@example.com")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Conta", "account_type": "checking"},
+        )
+        shopping_list = await client.post(
+            "/api/v1/planning/shopping-lists",
+            headers=headers,
+            json={"name": "Compras"},
+        )
+        item = await client.post(
+            f"/api/v1/planning/shopping-lists/{shopping_list.json()['id']}/items",
+            headers=headers,
+            json={"name": "Arroz", "quantity": "2"},
+        )
+        path = (
+            f"/api/v1/planning/shopping-lists/{shopping_list.json()['id']}"
+            f"/items/{item.json()['id']}/complete"
+        )
+        payload = {
+            "account_id": account.json()["id"],
+            "actual_total": "18.00",
+            "idempotency_key": "postgres-shopping-complete-001",
+        }
+
+        responses = await parallel_posts(client, path, headers, payload)
+
+        assert [response.status_code for response in responses] == [200, 200]
+        assert len({response.json()["expense_transaction_id"] for response in responses}) == 1
+        listing = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert listing.status_code == 200
+        assert len(listing.json()) == 1
+
+    postgres_test_runner(scenario)

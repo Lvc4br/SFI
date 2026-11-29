@@ -15,8 +15,6 @@ from sfi_api.models import Base
 
 
 @pytest.fixture
-
-
 def test_client(tmp_path, monkeypatch):
     database_path = tmp_path / "sfi-test.db"
     engine = create_async_engine(f"sqlite+aiosqlite:///{database_path}")
@@ -37,10 +35,6 @@ def test_client(tmp_path, monkeypatch):
         "sfi_api.security.get_settings",
         lambda: Settings(jwt_secret_key="test-only-secret-key-with-at-least-32-bytes"),
     )
-    monkeypatch.setattr(
-        "sfi_api.database.settings.database_runtime_role",
-        "sfi_runtime",
-    )
 
     with TestClient(app) as client:
         yield client
@@ -50,8 +44,6 @@ def test_client(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-
-
 def postgres_test_runner(monkeypatch):
     database_url = os.getenv("SFI_TEST_POSTGRES_URL")
     if not database_url:

@@ -16,9 +16,9 @@ Este documento separa controles encontrados no código de controles apenas plane
 | Revogação de sessões | Implementado | Logout, logout global e mudança de senha |
 | Autorização por proprietário | Implementada no núcleo revisado | Consultas de contas, categorias, movimentações, transferências, orçamentos, recorrências e listas filtram pelo usuário |
 | Integridade financeira concorrente | Testada em PostgreSQL | Criação e estornos concorrentes cobertos pela CI |
-| Proteção RLS | Implementada na branch; ambiente ainda pendente | Migrations `0011_tenant_rls` e `0012_password_reset_tokens` ativam políticas em tabelas multiusuário, incluindo `users` (ID autenticado ou e-mail de login), `refresh_tokens` e `password_reset_tokens` (hash apresentado ou usuário autenticado); contexto de tenant, e-mail e hashes é limitado à transação. CI #2229 aprovada com 91 testes; migrations, provisionamento do papel e verificação das 13 tabelas passaram no PostgreSQL descartável da CI. A migration ainda não foi aplicada ao Neon de desenvolvimento |
+| Proteção RLS | Implementada na branch; ambiente ainda pendente | Migrations `0011_tenant_rls` e `0012_password_reset_tokens` ativam políticas em tabelas multiusuário, incluindo `users` (ID autenticado ou e-mail de login), `refresh_tokens` e `password_reset_tokens` (hash apresentado ou usuário autenticado); contexto de tenant, e-mail e hashes é limitado à transação. CI #2300 aprovada com 95 testes; migrations, provisionamento do papel e verificação das 13 tabelas passaram no PostgreSQL descartável da CI. A migration ainda não foi aplicada ao Neon de desenvolvimento |
 | Papel de runtime com menor privilégio | Implementado e validado na CI; Neon pendente | Script `services/api/scripts/provision-runtime-role.sql` executado com sucesso na CI, troca local de papel por transação, configuração obrigatória em produção e readiness que verifica o papel efetivo e as políticas RLS. No Neon de desenvolvimento, a conexão atual ainda usa `sfi_owner` com `rolbypassrls=true` |
-| Rate limiting da API | Implementado na branch; CI e proxy pendentes | Buckets compartilhados no PostgreSQL, janelas fixas, chaves HMAC e limites por e-mail/token/IP para autenticação; falta validar a CI do head e o IP real recebido atrás do proxy de produção |
+| Rate limiting da API | Implementado na branch; CI e proxy pendentes | Buckets compartilhados no PostgreSQL, janelas fixas, chaves HMAC e limites por e-mail/token/IP para autenticação; teste concorrente confirma limite atômico no login. Falta validar o IP real recebido atrás do proxy de produção |
 | Recuperação de senha | Parcial | Endpoints de solicitação e redefinição implementados; token aleatório armazenado como hash, uso único, validade de 30 minutos e revogação de sessões. Falta configurar e testar entrega SMTP no ambiente real |
 | Exportação e exclusão de dados | Parcial | `GET /api/v1/privacy/export` entrega JSON autenticado e limitado ao usuário; exclusão de conta e retenção ainda pendentes |
 | Armazenamento de tokens no navegador | Risco conhecido | Access e refresh tokens ficam em `sessionStorage`; coordenação de renovação entre abas ainda precisa de solução e teste |
@@ -29,17 +29,17 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 ### 1. Isolamento no banco
 
-- Migration `0012_tenant_rls`, contexto de usuário por transação e troca para `sfi_runtime` já estão implementados; os testes e a verificação de migration foram adicionados, mas aguardam a CI do head atual.
+- Migrations `0011_tenant_rls` e `0012_password_reset_tokens`, contexto por transação e troca para `sfi_runtime` foram aprovados na CI #2300; o script de provisionamento e a verificação das 13 tabelas passaram no PostgreSQL descartável.
 - Provisionar `sfi_runtime` no Neon de desenvolvimento com `services/api/scripts/provision-runtime-role.sql` e configurar `SFI_DATABASE_RUNTIME_ROLE=sfi_runtime` no ambiente da API.
 - Confirmar que a aplicação passa a operar como `current_user=sfi_runtime` e que `rolbypassrls=false`.
 - Aplicar e validar a migration em uma branch isolada antes de habilitar no ambiente compartilhado; produção permanece intocada.
 
-**Critério de aceite:** uma consulta executada com o papel de runtime não pode ler ou alterar dados de outro usuário, mesmo quando uma condição de proprietário for esquecida em uma consulta da aplicação. Os testes PostgreSQL foram adicionados para verificar esse comportamento; falta a CI do head atual e o provisionamento/validação no Neon de desenvolvimento.
+**Critério de aceite:** uma consulta executada com o papel de runtime não pode ler ou alterar dados de outro usuário, mesmo quando uma condição de proprietário for esquecida em uma consulta da aplicação. Os testes PostgreSQL verificam leitura e escrita cruzadas; falta provisionar e validar o Neon de desenvolvimento.
 
 ### 2. Limitação de abuso
 
-- Implementar e testar limites para cadastro, login, refresh e recuperação de senha.
-- Definir limites por IP e identificador de conta, com armazenamento compatível com múltiplas instâncias.
+- Os limites de cadastro, login, refresh e recuperação estão implementados com buckets compartilhados no PostgreSQL; o teste concorrente de login passou na CI.
+- Validar a identificação de IP atrás do proxy/edge e ajustar a configuração de proxies confiáveis.
 - Confirmar a configuração de rate limiting no proxy/edge de produção.
 
 **Critério de aceite:** rajadas de tentativas são limitadas e retornam respostas controladas sem bloquear indevidamente usuários legítimos.
@@ -68,4 +68,4 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 ## Regra de liberação
 
-O SFI não deve ser declarado pronto para beta público enquanto os bloqueios acima não tiverem evidências de implementação, testes e configuração de ambiente. A CI do commit anterior passou; o head atual aguarda execução. Mesmo uma CI verde não substitui auditoria de segurança nem ensaio operacional.
+O SFI não deve ser declarado pronto para beta público enquanto os bloqueios acima não tiverem evidências de implementação, testes e configuração de ambiente. A CI #2300 do head atual passou (95 testes, migrations, provisionamento e verificação RLS). Mesmo uma CI verde não substitui auditoria de segurança nem ensaio operacional.

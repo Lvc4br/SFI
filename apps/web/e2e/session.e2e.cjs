@@ -1,0 +1,113 @@
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+
+const FRONTEND_URL = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
+const API_URL = process.env.API_URL || "http://127.0.0.1:8000";
+const EMAIL = "browser-session-e2e@example.com";
+const PASSWORD = "BrowserSessionE2E123";
+
+async function waitForAuthenticated(page) {
+  await page.getByRole("button", { name: "Sair da conta" }).waitFor({
+    state: "visible",
+    timeout: 30000,
+  });
+}
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext();
+  const page = await context.newPage();
+
+  try {
+    await page.goto(FRONTEND_URL, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Criar conta", exact: true }).click();
+    await page.getByLabel("E-mail").fill(EMAIL);
+    await page.getByLabel("Senha").fill(PASSWORD);
+    await page.getByRole("button", { name: "Criar minha conta" }).click();
+    await waitForAuthenticated(page);
+
+    const cookieUrl = API_URL + "/api/v1/auth/me";
+    const initialCookies = await context.cookies(cookieUrl);
+    const accessCookie = initialCookies.find((cookie) => cookie.name === "sfi_access");
+    const refreshCookie = initialCookies.find((cookie) => cookie.name === "sfi_refresh");
+    const csrfCookie = initialCookies.find((cookie) => cookie.name === "sfi_csrf");
+
+    assert.ok(accessCookie, "access cookie must be present");
+    assert.ok(refreshCookie, "refresh cookie must be present");
+    assert.ok(csrfCookie, "CSRF cookie must be present");
+    assert.equal(accessCookie.httpOnly, true, "access cookie must be HttpOnly");
+    assert.equal(refreshCookie.httpOnly, true, "refresh cookie must be HttpOnly");
+    assert.equal(csrfCookie.httpOnly, false, "CSRF cookie must remain readable by the app");
+
+    await page.goto(FRONTEND_URL + "/api/v1", { waitUntil: "domcontentloaded" });
+    const browserVisibleState = await page.evaluate(() => ({
+      cookie: document.cookie,
+      localStorage: Object.entries(localStorage),
+      sessionStorage: Object.entries(sessionStorage),
+    }));
+    assert.match(browserVisibleState.cookie, /sfi_csrf=/);
+    assert.doesNotMatch(browserVisibleState.cookie, /sfi_access|sfi_refresh/);
+    const serializedStorage = JSON.stringify([
+      browserVisibleState.localStorage,
+      browserVisibleState.sessionStorage,
+    ]);
+    assert.doesNotMatch(serializedStorage, /access_token|refresh_token|sfi-access|sfi-refresh/i);
+
+    await page.goto(FRONTEND_URL, { waitUntil: "domcontentloaded" });
+    const refreshCalls = [];
+    await context.route("**/api/v1/auth/session/refresh", async (route) => {
+      refreshCalls.push(route.request().url());
+      await route.continue();
+    });
+
+    await context.addCookies([{
+      name: "sfi_access",
+      value: "expired.invalid.token",
+      domain: "127.0.0.1",
+      path: "/api/v1",
+      httpOnly: true,
+      secure: false,
+      sameSite: "Lax",
+    }]);
+
+    const secondPage = await context.newPage();
+    await Promise.all([
+      page.reload({ waitUntil: "domcontentloaded" }),
+      secondPage.goto(FRONTEND_URL, { waitUntil: "domcontentloaded" }),
+    ]);
+    await Promise.all([waitForAuthenticated(page), waitForAuthenticated(secondPage)]);
+
+    const refreshedCookies = await context.cookies(cookieUrl);
+    const refreshedAccess = refreshedCookies.find((cookie) => cookie.name === "sfi_access");
+    const refreshedRefresh = refreshedCookies.find((cookie) => cookie.name === "sfi_refresh");
+    assert.ok(refreshedAccess && refreshedRefresh, "session cookies must survive concurrent tab refresh");
+    assert.notEqual(refreshedAccess.value, "expired.invalid.token");
+    assert.notEqual(refreshedRefresh.value, refreshCookie.value, "refresh token must rotate");
+    assert.equal(refreshCalls.length, 1, "Web Locks should serialize concurrent refreshes across tabs");
+
+    await secondPage.getByRole("button", { name: "Sair da conta" }).click();
+    await secondPage.waitForFunction(async (apiUrl) => {
+      const response = await fetch(apiUrl + "/api/v1/auth/me", { credentials: "include" });
+      return response.status === 401;
+    }, API_URL);
+
+    const afterLogout = await context.cookies(cookieUrl);
+    assert.equal(afterLogout.some((cookie) => cookie.name === "sfi_access"), false);
+    assert.equal(afterLogout.some((cookie) => cookie.name === "sfi_refresh"), false);
+    assert.equal(afterLogout.some((cookie) => cookie.name === "sfi_csrf"), true);
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Criar conta", exact: true }).waitFor({
+      state: "visible",
+      timeout: 20000,
+    });
+
+    process.stdout.write("Browser session E2E passed: HttpOnly cookies, no JS token storage, cross-tab refresh and logout.\n");
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+})().catch((error) => {
+  process.stderr.write(String(error && error.stack ? error.stack : error) + "\n");
+  process.exitCode = 1;
+});

@@ -610,7 +610,7 @@ def test_summary_and_budget_use_local_timezone_day_boundaries(client):
     assert category.status_code == 201
 
     entries = [
-        ("2026-11-01T02:30:00+00:00", "10.00", "timezone-before-start-001"),
+        ("2026-11-01T02:30:00+00:00", "10.00", "timezone-before-start-001-001"),
         ("2026-11-01T03:00:00+00:00", "30.00", "timezone-start-boundary-001"),
         ("2026-12-01T02:59:59+00:00", "50.00", "timezone-end-boundary-001"),
         ("2026-12-01T03:00:00+00:00", "20.00", "timezone-after-end-001"),

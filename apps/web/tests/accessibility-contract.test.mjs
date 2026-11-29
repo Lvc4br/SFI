@@ -24,3 +24,11 @@ test("modal keyboard behavior keeps focus contained and restores it", () => {
   assert.match(appSource, /document\.addEventListener\("keydown",onKeyDown\)/);
   assert.match(appSource, /document\.removeEventListener\("keydown",onKeyDown\)/);
 });
+
+
+test("authentication password can be shown and hidden accessibly", () => {
+  assert.match(appSource, /showAuthPassword\s*\?\s*"text"\s*:\s*"password"/);
+  assert.match(appSource, /aria-controls="password"/);
+  assert.match(appSource, /aria-pressed=\{showAuthPassword\}/);
+  assert.match(appSource, /aria-label=\{showAuthPassword\?"Ocultar senha":"Mostrar senha"\}/);
+});

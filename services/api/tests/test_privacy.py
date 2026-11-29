@@ -54,6 +54,7 @@ def test_privacy_export_contains_user_financial_data_without_secrets(test_client
     assert len(exported["categories"]) == 1
     assert len(exported["transactions"]) == 1
     assert exported["transactions"][0]["id"] == transaction.json()["id"]
+    assert exported["transactions"][0]["amount"] == "3200.00"
     assert "idempotency_key" not in exported["transactions"][0]
     assert "refresh_tokens" not in exported
     assert all(

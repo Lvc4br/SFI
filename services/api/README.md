@@ -14,7 +14,7 @@ pip install -e ".[dev]"
 Copy-Item .env.example .env
 ```
 
-Preencha `SFI_DATABASE_URL` com a connection string PostgreSQL do Neon e `SFI_JWT_SECRET_KEY` com um segredo aleatório de pelo menos 32 caracteres. Não compartilhe nem versione o arquivo `.env`.
+Preencha `SFI_DATABASE_URL` com a connection string PostgreSQL do Neon e `SFI_JWT_SECRET_KEY` com um segredo aleatório de pelo menos 32 bytes. Não compartilhe nem versione o arquivo `.env`. Em produção, `SFI_DATABASE_RUNTIME_ROLE=sfi_runtime` é obrigatório.
 
 Exemplo de configuração (substitua pelos dados fornecidos pelo Neon):
 
@@ -55,6 +55,12 @@ python -m alembic revision --autogenerate -m "descricao"
 
 Revise toda migration gerada antes de aplicá-la em qualquer banco compartilhado ou de produção.
 
+## Papel de runtime e RLS
+
+A migration `0011_tenant_rls` aplica políticas RLS às tabelas multiusuário. A API define o usuário autenticado por transação e, quando `SFI_DATABASE_RUNTIME_ROLE=sfi_runtime`, executa `SET LOCAL ROLE sfi_runtime` em cada transação para que o papel `BYPASSRLS` do login de migrations não seja usado nas consultas da aplicação.
+
+Em uma branch Neon isolada, aplique as migrations como owner, execute `scripts/provision-runtime-role.sql` e configure `SFI_DATABASE_RUNTIME_ROLE=sfi_runtime`. Consulte `scripts/README.md` para a sequência e os testes. Não habilite em produção sem ensaio de isolamento e plano de rollback.
+
 ## Executar
 
 ```powershell
@@ -75,7 +81,7 @@ Senhas são armazenadas somente como hash Argon2id. Refresh tokens são armazena
 
 ## Isolamento de dados
 
-A dependência `get_current_user` valida o token e carrega o usuário ativo no banco. Rotas que manipularem dados pessoais devem receber esse usuário como dependência e filtrar cada consulta pelo identificador do usuário no backend. Nunca aceite `user_id` enviado pelo cliente como autoridade.
+A dependência `get_current_user` valida o token e carrega o usuário ativo no banco. Rotas que manipularem dados pessoais devem receber esse usuário como dependência e filtrar cada consulta pelo identificador do usuário no backend. As políticas RLS são uma camada adicional de defesa. Nunca aceite `user_id` enviado pelo cliente como autoridade.
 
 ## Health checks
 

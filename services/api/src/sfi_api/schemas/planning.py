@@ -64,7 +64,7 @@ class ShoppingItemComplete(BaseModel):
     def require_timezone(cls, value: datetime) -> datetime:
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("A data da compra precisa conter fuso horário.")
-        return value
+        return value.astimezone(UTC)
 
 
 class ShoppingItemResponse(BaseModel):

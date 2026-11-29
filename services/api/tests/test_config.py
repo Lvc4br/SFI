@@ -10,6 +10,11 @@ def test_production_settings_accept_explicit_https_origins():
         database_runtime_role="sfi_runtime",
         jwt_secret_key="production-secret-key-with-more-than-32-bytes",
         cors_origins="https://sfi.example.com,https://app.example.com",
+        smtp_host="smtp.example.com",
+        smtp_username="sfi",
+        smtp_password="test-smtp-password",
+        smtp_from_email="no-reply@sfi.example.com",
+        frontend_base_url="https://sfi.example.com",
     )
     assert settings.environment == "production"
     assert settings.parsed_cors_origins == [
@@ -61,6 +66,18 @@ def test_production_settings_accept_explicit_https_origins():
             {"jwt_algorithm": "HS512"},
             "SFI_JWT_ALGORITHM deve ser HS256",
         ),
+        (
+            {"smtp_host": None},
+            "Configuração SMTP e URL do frontend são obrigatórias",
+        ),
+        (
+            {"frontend_base_url": "http://sfi.example.com"},
+            "SFI_FRONTEND_BASE_URL deve ser uma URL HTTPS",
+        ),
+        (
+            {"smtp_use_ssl": True},
+            "Escolha SMTP SSL ou STARTTLS, não ambos",
+        ),
     ],
 )
 def test_production_settings_reject_unsafe_configuration(overrides, message):
@@ -70,6 +87,11 @@ def test_production_settings_reject_unsafe_configuration(overrides, message):
         "database_runtime_role": "sfi_runtime",
         "jwt_secret_key": "production-secret-key-with-more-than-32-bytes",
         "cors_origins": "https://sfi.example.com",
+        "smtp_host": "smtp.example.com",
+        "smtp_username": "sfi",
+        "smtp_password": "test-smtp-password",
+        "smtp_from_email": "no-reply@sfi.example.com",
+        "frontend_base_url": "https://sfi.example.com",
         **overrides,
     }
     with pytest.raises(ValueError, match=message):

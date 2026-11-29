@@ -49,17 +49,29 @@ async function ensureCsrf(): Promise<string> {
 async function refreshAccessToken(): Promise<boolean> {
   if (!refreshInFlight) {
     refreshInFlight = (async () => {
+      const rotate = async (): Promise<boolean> => {
+        try {
+          // Another tab may have refreshed while this tab waited for the lock.
+          const current = await fetch(API + "/auth/me", { credentials: "include" });
+          if (current.ok) return true;
+          const csrf = await ensureCsrf();
+          const response = await fetch(API + "/auth/session/refresh", {
+            method: "POST",
+            credentials: "include",
+            headers: { "X-CSRF-Token": csrf, "Content-Type": "application/json" },
+          });
+          return response.ok;
+        } catch {
+          return false;
+        }
+      };
+
       try {
-        const csrf = await ensureCsrf();
-        const response = await fetch(API + "/auth/session/refresh", {
-          method: "POST",
-          credentials: "include",
-          headers: { "X-CSRF-Token": csrf, "Content-Type": "application/json" },
-        });
-        if (!response.ok) return false;
-        return true;
-      } catch {
-        return false;
+        if (typeof navigator !== "undefined" && "locks" in navigator) {
+          return await navigator.locks.request("sfi-session-refresh", rotate);
+        }
+        // Same-tab requests are still serialized by refreshInFlight.
+        return await rotate();
       } finally {
         refreshInFlight = null;
       }

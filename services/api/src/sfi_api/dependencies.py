@@ -37,6 +37,8 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         ) from None
 
+    session.info["user_id"] = str(user_id)
+
     revoked = await session.scalar(
         select(RevokedAccessToken.id).where(RevokedAccessToken.jti == payload["jti"])
     )

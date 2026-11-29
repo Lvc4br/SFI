@@ -298,7 +298,8 @@ def _clear_session_cookies(response: Response) -> None:
     options = _session_cookie_options()
     response.delete_cookie(_SESSION_ACCESS_COOKIE, path=_SESSION_ACCESS_PATH, **options)
     response.delete_cookie(_SESSION_REFRESH_COOKIE, path=_SESSION_REFRESH_PATH, **options)
-    response.delete_cookie(_SESSION_CSRF_COOKIE, path=_SESSION_ACCESS_PATH, **options)
+    # The CSRF cookie is not an authentication credential; retain it so the
+    # browser can log in again without a second bootstrap request.
 
 
 def _require_session_csrf(request: Request) -> None:

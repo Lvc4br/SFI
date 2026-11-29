@@ -94,3 +94,47 @@ button,a{touch-action:manipulation}
     transition-duration:.01ms!important;
   }
 }
+
+/* SFI WARM — tema claro areia e oliva */
+:root{
+  --bg:#eae7df;
+  --surface:#f5f2ea;
+  --surface-muted:#e3ded2;
+  --text:#343a32;
+  --muted:#66685f;
+  --border:#d4cec0;
+  --primary:#65764d;
+  --primary-hover:#53623f;
+  --primary-soft:#e5e8d9;
+  --shadow:0 8px 28px rgba(65,58,42,.07);
+  --focus-ring:#71834f;
+  color-scheme:light;
+}
+:root:not([data-theme=dark]) body{background:var(--bg)}
+:root:not([data-theme=dark]) .balance-panel{
+  background:linear-gradient(115deg,#596b49 0%,#6d7955 100%);
+  color:#f5f2ea;
+}
+:root:not([data-theme=dark]) .balance-panel .panel-label,
+:root:not([data-theme=dark]) .balance-art{color:#e1e5d4}
+:root:not([data-theme=dark]) .balance-panel p{color:#e2e4d9}
+:root:not([data-theme=dark]) .balance-toggle{border-color:#aab397;color:#fff}
+:root:not([data-theme=dark]) .balance-art{border-color:#ffffff35}
+:root:not([data-theme=dark]) .balance-art:before,
+:root:not([data-theme=dark]) .balance-art:after{border-color:#ffffff2b}
+:root:not([data-theme=dark]) .balance-art i,
+:root:not([data-theme=dark]) .balance-art b{background:#e5e8d9;color:#4f6041}
+:root:not([data-theme=dark]) .positive{color:#58764b!important}
+:root:not([data-theme=dark]) .negative{color:#a65d50!important}
+:root:not([data-theme=dark]) .transaction-icon.expense{background:#eee1d9;color:#9d5d4e}
+:root:not([data-theme=dark]) .notice.error{border-color:#ddc2b5;background:#f1e5dc;color:#855044}
+:root:not([data-theme=dark]) .form-success{border-color:#c3cbb0;background:#e8eadf;color:#53623f}
+:root:not([data-theme=dark]) .budget-status.over{background:#eee1d9;color:#925446}
+:root:not([data-theme=dark]) .budget-status.reached{background:#eee8d6;color:#78643c}
+:root:not([data-theme=dark]) .type-switch button.selected{background:var(--primary-soft);color:var(--primary)}
+:root:not([data-theme=dark]) .shopping-totals{background:#e8e4da}
+:root:not([data-theme=dark]) .shopping-item-form{background:#eeebe2}
+:root:not([data-theme=dark]) .empty-symbol{background:var(--primary-soft);color:var(--primary)}
+:root:not([data-theme=dark]) .nav-item.active,
+:root:not([data-theme=dark]) .mobile-nav-item.active{background:#e5e8d9;color:#586b43}
+

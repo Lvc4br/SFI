@@ -6,6 +6,7 @@ from sfi_api.config import Settings
 def test_production_settings_accept_explicit_https_origins():
     settings = Settings(
         environment="production",
+        session_cookie_secure=True,
         database_url="postgresql+asyncpg://user:pass@db.example.com/sfi?sslmode=require",
         database_runtime_role="sfi_runtime",
         jwt_secret_key="production-secret-key-with-more-than-32-bytes",
@@ -87,6 +88,7 @@ def test_production_settings_accept_explicit_https_origins():
 def test_production_settings_reject_unsafe_configuration(overrides, message):
     values = {
         "environment": "production",
+        "session_cookie_secure": True,
         "database_url": "postgresql+asyncpg://user:pass@db.example.com/sfi?sslmode=require",
         "database_runtime_role": "sfi_runtime",
         "jwt_secret_key": "production-secret-key-with-more-than-32-bytes",

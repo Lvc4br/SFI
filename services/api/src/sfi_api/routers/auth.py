@@ -376,7 +376,7 @@ async def session_refresh(
     if not refresh_token:
         raise HTTPException(status_code=401, detail="Sessão expirada.")
     tokens = await refresh(request, RefreshRequest(refresh_token=refresh_token), session)
-    _set_session_cookies(response, tokens)
+    _set_session_cookies(response, tokens, request.cookies.get(_SESSION_CSRF_COOKIE))
     return {"user": tokens.user.model_dump(mode="json"), "expires_in": tokens.expires_in}
 
 

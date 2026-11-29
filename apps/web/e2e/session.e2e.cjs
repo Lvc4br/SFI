@@ -68,15 +68,38 @@ async function waitForAuthenticated(page, label) {
 
     const initialCookies = await context.cookies();
     const accessCookie = initialCookies.find((cookie) => cookie.name === "sfi_access");
-    const refreshCookie = initialCookies.find((cookie) => cookie.name === "sfi_refresh");
+    const initialRefreshCookie = initialCookies.find((cookie) => cookie.name === "sfi_refresh");
     const csrfCookie = initialCookies.find((cookie) => cookie.name === "sfi_csrf");
 
     assert.ok(accessCookie, "access cookie must be present");
-    assert.ok(refreshCookie, "refresh cookie must be present");
+    assert.ok(initialRefreshCookie, "refresh cookie must be present");
     assert.ok(csrfCookie, "CSRF cookie must be present");
     assert.equal(accessCookie.httpOnly, true, "access cookie must be HttpOnly");
     assert.equal(refreshCookie.httpOnly, true, "refresh cookie must be HttpOnly");
     assert.equal(csrfCookie.httpOnly, false, "CSRF cookie must remain readable by the app");
+
+    const directRefresh = await page.evaluate(async (apiUrl) => {
+      const csrfResponse = await fetch(apiUrl + "/api/v1/auth/session/csrf", {
+        credentials: "include",
+      });
+      const csrfBody = await csrfResponse.json();
+      const response = await fetch(apiUrl + "/api/v1/auth/session/refresh", {
+        method: "POST",
+        credentials: "include",
+        headers: { "X-CSRF-Token": csrfBody.csrf_token },
+      });
+      const body = await response.json().catch(() => null);
+      return { status: response.status, body };
+    }, API_URL);
+    assert.equal(
+      directRefresh.status,
+      200,
+      `refresh endpoint must accept the browser cookie: ${JSON.stringify(directRefresh.body)}`,
+    );
+    const refreshBeforeConcurrent = (await context.cookies()).find(
+      (cookie) => cookie.name === "sfi_refresh",
+    );
+    assert.ok(refreshBeforeConcurrent, "refresh cookie must remain after direct refresh");
 
     await page.goto(FRONTEND_URL + "/api/v1", { waitUntil: "domcontentloaded" });
     const browserVisibleState = await page.evaluate(() => ({
@@ -132,7 +155,7 @@ async function waitForAuthenticated(page, label) {
     const refreshedRefresh = refreshedCookies.find((cookie) => cookie.name === "sfi_refresh");
     assert.ok(refreshedAccess && refreshedRefresh, "session cookies must survive concurrent tab refresh");
     assert.notEqual(refreshedAccess.value, "expired.invalid.token");
-    assert.notEqual(refreshedRefresh.value, refreshCookie.value, "refresh token must rotate");
+    assert.notEqual(refreshedRefresh.value, refreshBeforeConcurrent.value, "refresh token must rotate");
     assert.equal(refreshCalls.length, 1, "Web Locks should serialize concurrent refreshes across tabs");
 
     await secondPage.getByRole("button", { name: "Sair da conta" }).click();

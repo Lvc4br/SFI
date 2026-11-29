@@ -8,7 +8,7 @@ O SFI ajuda pessoas comuns a entender o dinheiro sem exigir conhecimento contáb
 ## 2. MVP
 - Início: saldo, entradas/saídas, fluxo de caixa, movimentações recentes e Adicionar movimentação.
 - Movimentações: busca, listagem, paginação, período/tipo/categoria e demais filtros em Mais filtros.
-- Planejar: orçamento, repetir todo mês, previsão e listas de compras (listas são lacuna).
+- Planejar: orçamento, repetir todo mês, previsão e listas de compras (listas/itens e conclusão vinculada a despesa estão implementados; importação de compras permanece pendente).
 - Perfil: contas, categorias, segurança e preferências.
 - Transferência e desfazer transferência contextual, dentro dos detalhes.
 - Fora: cartões/crédito, investimentos, dívidas, Open Finance, importação bancária, OCR, despensa, histórico de preços, relatórios avançados, gamificação e notificações complexas.
@@ -283,3 +283,34 @@ Este arquivo é a referência única para design e roadmap. Atualizar o conteúd
 - O branch `development` é isolado do projeto antigo `sfi`/branch `production`. Nenhuma operação foi executada no projeto de produção.
 - Não declarar execução local, conexão real da API ao Neon, smoke test real de health/readiness ou browser E2E como concluídos; esses gates dependem de execução com ambiente e credenciais configurados.
 - Próximo gate operacional permanece: configurar connection string direta de desenvolvimento (fora do Git), aplicar migrations via Alembic, confirmar `alembic current` em `0010_shopping_lists`, iniciar API/frontend e exercitar fluxos com browser.
+
+
+## Registro de execução — 29/11/2026 (preservação e autenticação)
+
+### Matriz de preservação funcional
+
+| Domínio | Contrato/funcionalidade que deve permanecer | Proteção de regressão |
+|---|---|---|
+| Autenticação | cadastro, login, refresh coordenado, logout, alteração de senha e revogação de sessões | testes de API existentes; testes de contrato de interface; não alterar limites de senha sem migração planejada |
+| Contas e categorias | CRUD permitido conforme vínculos históricos e isolamento por usuário | testes de gestão financeira e autorização |
+| Movimentações | receitas/despesas, paginação, filtros, detalhes e histórico append-only | testes de filtros, paginação e estorno; nunca editar/excluir silenciosamente lançamentos |
+| Transferências | origem/destino, histórico e reversão compensatória pareada | testes de histórico e reversão; transferências não contam como receita/despesa |
+| Orçamentos | limite, gasto, restante, edição e exclusão conforme regras | testes financeiros; valores realizados não se confundem com previstos |
+| Recorrências e previsão | regras ativas/inativas e projeção identificada como estimativa | testes de recorrência e previsão |
+| Listas de compras | listas/itens, quantidades decimais, estimativas e conclusão com despesa real vinculada | testes de compras, atomicidade, idempotência e concorrência |
+| Dashboard | saldo por conta/moeda, totais por moeda e despesas por categoria | testes de resumo; nunca somar moedas diferentes sem conversão explícita |
+| Temas e acessibilidade | tema persistido, foco visível, diálogos com teclado e movimento reduzido | testes de contrato e validação manual em navegador |
+
+### Entrega incremental
+
+- Login/cadastro recebeu controle mostrar/ocultar senha com rótulo acessível, estado aria-pressed e associação ao campo.
+- O limite de senha existente (8–15 caracteres) foi preservado.
+- Teste de contrato frontend cobre visibilidade e semântica acessível do controle.
+- O README distingue explicitamente o banco Neon de desenvolvimento da produção.
+- Não foram alteradas rotas financeiras, modelos, migrations ou regras de contabilização nesta entrega.
+
+### Lacunas de produto confirmadas
+
+- Gráficos e evolução temporal do dashboard ainda precisam de agregações reais na API.
+- Importação CSV/XLSX e leitura de documentos fiscais XML/OCR ainda não estão implementadas.
+- Testes E2E, auditoria completa WCAG, hardening de sessão e homologação continuam pendentes.

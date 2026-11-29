@@ -27,7 +27,7 @@ async def enforce_rate_limit(
 
     digest = hmac.new(
         secret.encode("utf-8"),
-        f"{scope}:{identifier.strip().lower()}".encode("utf-8"),
+        f"{scope}:{identifier.strip().lower()}".encode(),
         hashlib.sha256,
     ).hexdigest()
     now = datetime.now(UTC)

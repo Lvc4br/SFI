@@ -14,6 +14,7 @@ __all__ = [
     "Base",
     "Budget",
     "Category",
+    "RateLimitBucket",
     "Recurrence",
     "PasswordResetToken",
     "RefreshToken",

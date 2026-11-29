@@ -9,7 +9,7 @@ def client(test_client):
 def test_transfer_reversal_compensates_both_accounts_atomically(client):
     registered = client.post(
         "/api/v1/auth/register",
-        json={"email": "transfer-reversal@example.com", "password": "senha-forte-teste-123"},
+        json={"email": "transfer-reversal@example.com", "password": "SenhaTeste123"},
     )
     headers = {"Authorization": f"Bearer {registered.json()['access_token']}"}
 
@@ -87,7 +87,7 @@ def test_transfer_legs_and_reversal_legs_cannot_be_reversed_individually(client)
         "/api/v1/auth/register",
         json={
             "email": "transfer-no-single-reversal@example.com",
-            "password": "senha-forte-teste-123",
+            "password": "SenhaTeste123",
         },
     )
     headers = {"Authorization": f"Bearer {registered.json()['access_token']}"}
@@ -131,11 +131,11 @@ def test_transfer_legs_and_reversal_legs_cannot_be_reversed_individually(client)
 def test_transfer_reversal_is_hidden_from_other_users(client):
     owner = client.post(
         "/api/v1/auth/register",
-        json={"email": "transfer-owner@example.com", "password": "senha-forte-teste-123"},
+        json={"email": "transfer-owner@example.com", "password": "SenhaTeste123"},
     )
     other = client.post(
         "/api/v1/auth/register",
-        json={"email": "transfer-other@example.com", "password": "senha-forte-teste-123"},
+        json={"email": "transfer-other@example.com", "password": "SenhaTeste123"},
     )
     owner_headers = {"Authorization": f"Bearer {owner.json()['access_token']}"}
     other_headers = {"Authorization": f"Bearer {other.json()['access_token']}"}

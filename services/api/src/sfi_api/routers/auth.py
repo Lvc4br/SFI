@@ -272,7 +272,9 @@ def _session_cookie_options() -> dict:
     }
 
 
-def _set_session_cookies(response: Response, tokens: TokenResponse) -> None:
+def _set_session_cookies(
+    response: Response, tokens: TokenResponse, csrf_token: str | None = None
+) -> None:
     options = _session_cookie_options()
     response.set_cookie(
         _SESSION_ACCESS_COOKIE, tokens.access_token,
@@ -284,7 +286,7 @@ def _set_session_cookies(response: Response, tokens: TokenResponse) -> None:
         httponly=True, path=_SESSION_REFRESH_PATH,
         max_age=get_settings().refresh_token_days * 86400, **options,
     )
-    csrf = create_csrf_token()
+    csrf = csrf_token if verify_csrf_token(csrf_token, csrf_token) else create_csrf_token()
     response.set_cookie(
         _SESSION_CSRF_COOKIE, csrf, httponly=False,
         path=_SESSION_ACCESS_PATH, max_age=86400, **options,
@@ -336,7 +338,7 @@ async def session_register(
 ) -> dict:
     _require_session_csrf(request)
     tokens = await register(request, payload, session)
-    _set_session_cookies(response, tokens)
+    _set_session_cookies(response, tokens, request.cookies.get(_SESSION_CSRF_COOKIE))
     return {"user": tokens.user.model_dump(mode="json"), "expires_in": tokens.expires_in}
 
 

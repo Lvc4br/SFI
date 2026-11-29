@@ -471,7 +471,7 @@ def test_compensating_transaction_cannot_be_reversed_again(client):
     assert second_reversal.status_code == 422
 
 
-def test_summary_excludes_internal_transfers_and_reversed_transactions(client):
+def test_summary_keeps_historical_reversals_and_offers_adjusted_view(client):
     token = register(client, "summary-ledger@example.com")
     headers = {"Authorization": f"Bearer {token}"}
     source = client.post(
@@ -535,7 +535,23 @@ def test_summary_excludes_internal_transfers_and_reversed_transactions(client):
         headers=headers,
     )
     assert summary.status_code == 200
+    assert summary.json()["reporting_basis"] == "historical"
     assert summary.json()["totals_by_currency"] == [
+        {
+            "currency": "BRL",
+            "income_total": "125.00",
+            "expense_total": "25.00",
+            "net_flow": "100.00",
+        }
+    ]
+
+    adjusted = client.get(
+        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30&basis=adjusted",
+        headers=headers,
+    )
+    assert adjusted.status_code == 200
+    assert adjusted.json()["reporting_basis"] == "adjusted"
+    assert adjusted.json()["totals_by_currency"] == [
         {
             "currency": "BRL",
             "income_total": "100.00",
@@ -622,3 +638,109 @@ def test_finance_summary_rejects_unknown_timezone(client):
         },
     )
     assert response.status_code == 422
+
+
+def test_reversal_is_reported_in_the_period_when_it_occurs(client):
+    token = register(client, "historical-reversal@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta", "account_type": "checking"},
+    )
+    category = client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Moradia", "category_type": "expense"},
+    )
+    original = client.post(
+        "/api/v1/finance/transactions",
+        headers=headers,
+        json={
+            "account_id": account.json()["id"],
+            "category_id": category.json()["id"],
+            "transaction_type": "expense",
+            "amount": "250.00",
+            "description": "Despesa de outubro",
+            "occurred_at": "2026-10-15T12:00:00+00:00",
+            "idempotency_key": "historical-reversal-original-001",
+        },
+    )
+    assert original.status_code == 201
+    reversal = client.post(
+        f"/api/v1/finance/transactions/{original.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "historical-reversal-credit-001"},
+    )
+    assert reversal.status_code == 201
+    assert reversal.json()["reversal_transaction"]["category_id"] == category.json()["id"]
+    october = client.get(
+        "/api/v1/finance/summary?start_date=2026-10-01&end_date=2026-10-31",
+        headers=headers,
+    )
+    november = client.get(
+        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30",
+        headers=headers,
+    )
+    assert october.status_code == 200
+    assert november.status_code == 200
+    assert october.json()["totals_by_currency"][0]["expense_total"] == "250.00"
+    assert november.json()["totals_by_currency"][0]["income_total"] == "250.00"
+    assert october.json()["spending_by_category"][0]["amount"] == "250.00"
+    assert november.json()["spending_by_category"] == []
+    adjusted_october = client.get(
+        "/api/v1/finance/summary?start_date=2026-10-01&end_date=2026-10-31&basis=adjusted",
+        headers=headers,
+    )
+    adjusted_november = client.get(
+        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30&basis=adjusted",
+        headers=headers,
+    )
+    assert adjusted_october.json()["totals_by_currency"] == []
+    assert adjusted_november.json()["totals_by_currency"] == []
+
+
+def test_monthly_budget_offsets_a_refunded_expense_in_the_same_period(client):
+    token = register(client, "budget-refund@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta", "account_type": "checking"},
+    )
+    category = client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Mercado", "category_type": "expense"},
+    )
+    original = client.post(
+        "/api/v1/finance/transactions",
+        headers=headers,
+        json={
+            "account_id": account.json()["id"],
+            "category_id": category.json()["id"],
+            "transaction_type": "expense",
+            "amount": "80.00",
+            "description": "Compra devolvida",
+            "occurred_at": "2026-11-15T12:00:00+00:00",
+            "idempotency_key": "budget-refund-original-001",
+        },
+    )
+    assert original.status_code == 201
+    reversal = client.post(
+        f"/api/v1/finance/transactions/{original.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "budget-refund-credit-001"},
+    )
+    assert reversal.status_code == 201
+    budget = client.post(
+        "/api/v1/finance/budgets",
+        headers=headers,
+        json={
+            "category_id": category.json()["id"],
+            "period": "2026-11",
+            "limit_amount": "100.00",
+        },
+    )
+    assert budget.status_code == 201
+    assert budget.json()["spent_amount"] == "0.00"

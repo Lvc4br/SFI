@@ -1,0 +1,85 @@
+import asyncio
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from sfi_api.database import _async_database_url
+from sfi_api.models import Base
+
+TENANT_TABLES = (
+    "users",
+    "accounts",
+    "categories",
+    "transactions",
+    "transfers",
+    "budgets",
+    "recurrences",
+    "revoked_access_tokens",
+    "refresh_tokens",
+    "shopping_lists",
+    "shopping_list_items",
+    "transfer_reversals",
+)
+
+
+async def main() -> None:
+    if not Base.metadata.tables:
+        raise RuntimeError("Metadados SQLAlchemy não carregados.")
+
+    from sfi_api.config import get_settings
+
+    settings = get_settings()
+    if not settings.database_url:
+        raise RuntimeError("SFI_DATABASE_URL não configurada.")
+
+    engine = create_async_engine(_async_database_url(settings.database_url))
+    try:
+        names = ", ".join(f"'{name}'" for name in TENANT_TABLES)
+        async with engine.connect() as connection:
+            result = await connection.execute(
+                text(
+                    f"""
+                    SELECT table_name,
+                           bool_or(rowsecurity) AS rls_enabled,
+                           bool_or(force_rls) AS force_rls,
+                           bool_or(policy_name = 'sfi_user_isolation') AS policy_present
+                    FROM (
+                        SELECT c.relname AS table_name,
+                               c.relrowsecurity AS rowsecurity,
+                               c.relforcerowsecurity AS force_rls,
+                               p.policyname AS policy_name
+                        FROM pg_class AS c
+                        JOIN pg_namespace AS n ON n.oid = c.relnamespace
+                        LEFT JOIN pg_policies AS p
+                          ON p.schemaname = n.nspname
+                         AND p.tablename = c.relname
+                        WHERE n.nspname = 'public'
+                          AND c.relkind = 'r'
+                          AND c.relname IN ({names})
+                    ) AS tenant_policies
+                    GROUP BY table_name
+                    ORDER BY table_name
+                    """
+                )
+            )
+            rows = result.mappings().all()
+        by_name = {row["table_name"]: row for row in rows}
+        failures = [
+            name
+            for name in TENANT_TABLES
+            if name not in by_name
+            or not by_name[name]["rls_enabled"]
+            or not by_name[name]["force_rls"]
+            or not by_name[name]["policy_present"]
+        ]
+        if failures:
+            raise RuntimeError(
+                "RLS ausente, não forçado ou sem política em: " + ", ".join(failures)
+            )
+        print(f"RLS verificado em {len(TENANT_TABLES)} tabelas multiusuário.")
+    finally:
+        await engine.dispose()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

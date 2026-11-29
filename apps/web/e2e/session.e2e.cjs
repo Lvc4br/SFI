@@ -26,8 +26,7 @@ async function waitForAuthenticated(page) {
     await page.getByRole("button", { name: "Criar minha conta" }).click();
     await waitForAuthenticated(page);
 
-    const cookieUrl = API_URL + "/api/v1/auth/me";
-    const initialCookies = await context.cookies(cookieUrl);
+    const initialCookies = await context.cookies();
     const accessCookie = initialCookies.find((cookie) => cookie.name === "sfi_access");
     const refreshCookie = initialCookies.find((cookie) => cookie.name === "sfi_refresh");
     const csrfCookie = initialCookies.find((cookie) => cookie.name === "sfi_csrf");
@@ -79,7 +78,7 @@ async function waitForAuthenticated(page) {
     ]);
     await Promise.all([waitForAuthenticated(page), waitForAuthenticated(secondPage)]);
 
-    const refreshedCookies = await context.cookies(cookieUrl);
+    const refreshedCookies = await context.cookies();
     const refreshedAccess = refreshedCookies.find((cookie) => cookie.name === "sfi_access");
     const refreshedRefresh = refreshedCookies.find((cookie) => cookie.name === "sfi_refresh");
     assert.ok(refreshedAccess && refreshedRefresh, "session cookies must survive concurrent tab refresh");
@@ -93,7 +92,7 @@ async function waitForAuthenticated(page) {
       return response.status === 401;
     }, API_URL);
 
-    const afterLogout = await context.cookies(cookieUrl);
+    const afterLogout = await context.cookies();
     assert.equal(afterLogout.some((cookie) => cookie.name === "sfi_access"), false);
     assert.equal(afterLogout.some((cookie) => cookie.name === "sfi_refresh"), false);
     assert.equal(afterLogout.some((cookie) => cookie.name === "sfi_csrf"), true);

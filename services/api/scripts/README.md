@@ -1,6 +1,6 @@
 # Provisionamento do papel de runtime
 
-A API usa um papel de banco sem login próprio. A conexão autentica com a credencial de banco existente e executa `SET ROLE sfi_runtime` ao abrir cada conexão do pool.
+A API usa um papel de banco sem login próprio. A conexão autentica com a credencial de banco existente e executa `SET LOCAL ROLE sfi_runtime` em cada transação.
 
 ## Ordem de implantação
 

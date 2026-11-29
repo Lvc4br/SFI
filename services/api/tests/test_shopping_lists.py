@@ -89,6 +89,18 @@ def test_shopping_list_completion_creates_financial_expense(client):
     assert generated[0]["amount"] == "14.90"
     assert generated[0]["category_id"] == category.json()["id"]
 
+    retry = client.post(
+        f"/api/v1/planning/shopping-lists/{list_id}/items/{item_id}/complete",
+        headers=headers,
+        json={
+            "account_id": account.json()["id"],
+            "actual_total": "14.90",
+            "idempotency_key": "shopping-item-expense-001",
+        },
+    )
+    assert retry.status_code == 200
+    assert retry.json()["expense_transaction_id"] == completed.json()["expense_transaction_id"]
+
     repeated = client.post(
         f"/api/v1/planning/shopping-lists/{list_id}/items/{item_id}/complete",
         headers=headers,

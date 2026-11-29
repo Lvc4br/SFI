@@ -503,6 +503,9 @@ def test_compensating_transaction_cannot_be_reversed_again(client):
 def test_summary_keeps_historical_reversals_and_offers_adjusted_view(client):
     token = register(client, "summary-ledger@example.com")
     headers = {"Authorization": f"Bearer {token}"}
+    today = datetime.now(UTC).date()
+    period_start = today.replace(day=1)
+    occurred_at = datetime.now(UTC).isoformat()
     source = client.post(
         "/api/v1/finance/accounts",
         headers=headers,
@@ -521,7 +524,7 @@ def test_summary_keeps_historical_reversals_and_offers_adjusted_view(client):
             "transaction_type": "income",
             "amount": "100.00",
             "description": "Receita real",
-            "occurred_at": "2026-11-15T12:00:00+00:00",
+            "occurred_at": occurred_at,
             "idempotency_key": "summary-ledger-income-001",
         },
     )
@@ -560,7 +563,8 @@ def test_summary_keeps_historical_reversals_and_offers_adjusted_view(client):
     assert reversal.status_code == 201
 
     summary = client.get(
-        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30",
+        "/api/v1/finance/summary"
+        f"?start_date={period_start.isoformat()}&end_date={today.isoformat()}",
         headers=headers,
     )
     assert summary.status_code == 200
@@ -575,7 +579,8 @@ def test_summary_keeps_historical_reversals_and_offers_adjusted_view(client):
     ]
 
     adjusted = client.get(
-        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30&basis=adjusted",
+        "/api/v1/finance/summary"
+        f"?start_date={period_start.isoformat()}&end_date={today.isoformat()}&basis=adjusted",
         headers=headers,
     )
     assert adjusted.status_code == 200
@@ -752,6 +757,9 @@ def test_reversal_is_reported_in_the_period_when_it_occurs(client):
 def test_monthly_budget_offsets_a_refunded_expense_in_the_same_period(client):
     token = register(client, "budget-refund@example.com")
     headers = {"Authorization": f"Bearer {token}"}
+    today = datetime.now(UTC).date()
+    period = today.strftime("%Y-%m")
+    occurred_at = datetime.now(UTC).isoformat()
     account = client.post(
         "/api/v1/finance/accounts",
         headers=headers,
@@ -771,7 +779,7 @@ def test_monthly_budget_offsets_a_refunded_expense_in_the_same_period(client):
             "transaction_type": "expense",
             "amount": "80.00",
             "description": "Compra devolvida",
-            "occurred_at": "2026-11-15T12:00:00+00:00",
+            "occurred_at": occurred_at,
             "idempotency_key": "budget-refund-original-001",
         },
     )
@@ -787,7 +795,7 @@ def test_monthly_budget_offsets_a_refunded_expense_in_the_same_period(client):
         headers=headers,
         json={
             "category_id": category.json()["id"],
-            "period": "2026-11",
+            "period": period,
             "limit_amount": "100.00",
         },
     )

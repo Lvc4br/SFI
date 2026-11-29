@@ -20,7 +20,7 @@ Este documento separa controles encontrados no código de controles apenas plane
 | Papel de runtime com menor privilégio | Implementado na branch; provisionamento pendente | Script `services/api/scripts/provision-runtime-role.sql`, troca local de papel por transação, configuração obrigatória em produção e readiness que verifica o papel efetivo e as políticas RLS. No Neon de desenvolvimento, a conexão atual ainda usa `sfi_owner` com `rolbypassrls=true` |
 | Rate limiting da API | Não comprovado | Não foi identificado limitador explícito nos endpoints de autenticação; proteção externa de hospedagem ainda não foi verificada |
 | Recuperação de senha | Pendente | Fluxo de recuperação por e-mail não encontrado na API revisada |
-| Exportação e exclusão de dados | Pendente | Direitos previstos na documentação, mas não comprovados como fluxos funcionais |
+| Exportação e exclusão de dados | Parcial | `GET /api/v1/privacy/export` entrega JSON autenticado e limitado ao usuário; exclusão de conta e retenção ainda pendentes |
 | Armazenamento de tokens no navegador | Risco conhecido | Access e refresh tokens ficam em `sessionStorage`; coordenação de renovação entre abas ainda precisa de solução e teste |
 | Cabeçalhos de segurança | Parcial | API envia nosniff, frame protection, referrer e permissions policy; em produção também CSP restritiva e HSTS. CSP do frontend e headers do host ainda precisam ser verificados |
 | Backup e restauração | Pendente de evidência | Não foi realizada simulação documentada de restauração |
@@ -56,7 +56,8 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 - Criar recuperação de senha com token de uso único, armazenado como hash, validade curta e proteção contra enumeração.
 - Definir o provedor de envio de e-mail e segredos fora do repositório.
-- Implementar exportação legível dos dados e exclusão com regras de retenção, auditoria e tratamento de registros financeiros que precisem ser preservados.
+- Exportação JSON autenticada já implementada, sem hashes de senha, tokens ou chaves internas.
+- Implementar exclusão com regras de retenção, auditoria e tratamento de registros financeiros que precisem ser preservados.
 
 ### 5. Hospedagem e operação
 

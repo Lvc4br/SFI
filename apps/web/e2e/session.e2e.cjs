@@ -56,7 +56,9 @@ async function waitForAuthenticated(page) {
     await page.goto(FRONTEND_URL, { waitUntil: "domcontentloaded" });
     const refreshCalls = [];
     await context.route("**/api/v1/auth/session/refresh", async (route) => {
-      refreshCalls.push(route.request().url());
+      if (route.request().method() === "POST") {
+        refreshCalls.push(route.request().url());
+      }
       await route.continue();
     });
 

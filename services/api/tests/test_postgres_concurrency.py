@@ -1,6 +1,11 @@
 import asyncio
 
 import httpx
+import pytest
+from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
+
+from sfi_api.models.finance import Account
 
 
 async def register(client: httpx.AsyncClient, email: str) -> dict:
@@ -31,7 +36,7 @@ async def parallel_posts_with_params(
 
 
 def test_postgres_concurrent_transaction_retries_create_one_row(postgres_test_runner):
-    async def scenario(client):
+    async def scenario(client, session_factory):
         session = await register(client, "pg-transaction-retry@example.com")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         account = await client.post(
@@ -212,5 +217,56 @@ def test_postgres_concurrent_shopping_completion_creates_one_expense(postgres_te
         listing = await client.get("/api/v1/finance/transactions", headers=headers)
         assert listing.status_code == 200
         assert len(listing.json()) == 1
+
+    postgres_test_runner(scenario)
+
+
+
+def test_postgres_rls_isolates_tenant_rows_without_api_filters(postgres_test_runner):
+    async def scenario(client, session_factory):
+        owner = await register(client, "pg-rls-owner@example.com")
+        other = await register(client, "pg-rls-other@example.com")
+        owner_id = owner["user"]["id"]
+        other_id = other["user"]["id"]
+        owner_headers = {"Authorization": f"Bearer {owner['access_token']}"}
+        other_headers = {"Authorization": f"Bearer {other['access_token']}"}
+
+        owner_account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=owner_headers,
+            json={"name": "Conta privada A", "account_type": "checking"},
+        )
+        other_account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=other_headers,
+            json={"name": "Conta privada B", "account_type": "checking"},
+        )
+        assert owner_account.status_code == 201
+        assert other_account.status_code == 201
+
+        async with session_factory() as session:
+            session.info["user_id"] = owner_id
+            rows = await session.scalars(select(Account))
+            visible = rows.all()
+            assert [str(row.user_id) for row in visible] == [owner_id]
+
+        async with session_factory() as session:
+            rows = await session.scalars(select(Account))
+            assert rows.all() == []
+
+        async with session_factory() as session:
+            session.info["user_id"] = owner_id
+            session.add(
+                Account(
+                    user_id=other_id,
+                    name="Inserção cruzada",
+                    account_type="checking",
+                    currency="BRL",
+                    opening_balance=0,
+                )
+            )
+            with pytest.raises(DBAPIError):
+                await session.commit()
+            await session.rollback()
 
     postgres_test_runner(scenario)

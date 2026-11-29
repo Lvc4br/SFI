@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 
+from sfi_api.database import check_database
 from sfi_api.models.finance import Account
 from sfi_api.models.user import User
 
@@ -223,6 +224,7 @@ def test_postgres_concurrent_shopping_completion_creates_one_expense(postgres_te
 
 def test_postgres_rls_isolates_tenant_rows_without_api_filters(postgres_test_runner):
     async def scenario(client, session_factory):
+        assert await check_database() is True
         async with session_factory() as session:
             role_state = (
                 await session.execute(

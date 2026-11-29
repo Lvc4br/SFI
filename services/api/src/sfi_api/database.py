@@ -76,10 +76,25 @@ async def get_session() -> AsyncIterator[AsyncSession]:
 
 
 async def check_database() -> bool:
-    if _engine is None:
+    if _session_factory is None:
         return False
-    async with _engine.connect() as connection:
-        await connection.execute(text("SELECT 1"))
+    async with _session_factory() as session:
+        result = await session.execute(
+            text(
+                """
+                SELECT current_user AS runtime_user,
+                       COALESCE(
+                           (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user),
+                           false
+                       ) AS bypasses_rls
+                """
+            )
+        )
+        row = result.one()
+        if settings.database_runtime_role and (
+            row.runtime_user != settings.database_runtime_role or row.bypasses_rls
+        ):
+            raise RuntimeError("A conexão não está usando o papel de runtime sem BYPASSRLS.")
     return True
 
 

@@ -274,3 +274,12 @@ Este arquivo é a referência única para design e roadmap. Atualizar o conteúd
 - API: Ruff, pytest, smoke de migrations PostgreSQL e verificação de revisão concluídos com sucesso.
 - Web: testes unitários e build concluídos com sucesso.
 - PR #41 permanece aberta em draft. Nenhum merge ou deploy executado.
+
+
+## Continuação — 29/11/2026 (auditoria operacional)
+
+- Confirmados os dois jobs da CI #46210024689 como sucesso, inclusive migrations em PostgreSQL 16 no ambiente efêmero do workflow.
+- Verificado o branch `development` do projeto Neon `sfi-development` (`green-river-86855647`): banco `neondb` não possui tabelas no momento da inspeção; migrations ainda não aplicadas no banco remoto de desenvolvimento.
+- O branch `development` é isolado do projeto antigo `sfi`/branch `production`. Nenhuma operação foi executada no projeto de produção.
+- Não declarar execução local, conexão real da API ao Neon, smoke test real de health/readiness ou browser E2E como concluídos; esses gates dependem de execução com ambiente e credenciais configurados.
+- Próximo gate operacional permanece: configurar connection string direta de desenvolvimento (fora do Git), aplicar migrations via Alembic, confirmar `alembic current` em `0010_shopping_lists`, iniciar API/frontend e exercitar fluxos com browser.

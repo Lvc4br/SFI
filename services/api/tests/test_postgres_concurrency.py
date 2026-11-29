@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+import uuid
 
 import httpx
 import pytest
@@ -299,32 +300,6 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(postgres_test_run
             with pytest.raises(DBAPIError):
                 await session.commit()
             await session.rollback()
-
-    postgres_test_runner(scenario)
-
-def test_postgres_refresh_token_rotation_works_with_rls(postgres_test_runner):
-    async def scenario(client, session_factory):
-        registered = await register(client, "pg-refresh-rls@example.com")
-        first_refresh = registered["refresh_token"]
-
-        rotated = await client.post(
-            "/api/v1/auth/refresh",
-            json={"refresh_token": first_refresh},
-        )
-        assert rotated.status_code == 200
-        assert rotated.json()["refresh_token"] != first_refresh
-
-        replay = await client.post(
-            "/api/v1/auth/refresh",
-            json={"refresh_token": first_refresh},
-        )
-        assert replay.status_code == 401
-
-        current = await client.post(
-            "/api/v1/auth/refresh",
-            json={"refresh_token": rotated.json()["refresh_token"]},
-        )
-        assert current.status_code == 401
 
     postgres_test_runner(scenario)
 

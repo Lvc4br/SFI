@@ -6,11 +6,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from sfi_api.config import get_settings
 from sfi_api.database import get_session, set_tenant_context
 from sfi_api.models.revoked_access_token import RevokedAccessToken
 from sfi_api.models.user import User
 from sfi_api.security import decode_access_token, jwt_is_configured
-from sfi_api.config import get_settings
 from sfi_api.session_security import verify_csrf_token
 
 _bearer = HTTPBearer(auto_error=False)

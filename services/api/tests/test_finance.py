@@ -382,7 +382,15 @@ def test_transfer_rejects_foreign_accounts_and_duplicate_keys(client):
     duplicate_transfer = client.post(
         "/api/v1/finance/transfers", headers=headers, json=payload
     )
-    assert duplicate_transfer.status_code == 409
+    assert duplicate_transfer.status_code == 200
+    assert duplicate_transfer.json()["id"] == first_transfer.json()["id"]
+
+    conflicting_transfer = client.post(
+        "/api/v1/finance/transfers",
+        headers=headers,
+        json={**payload, "amount": "15.00"},
+    )
+    assert conflicting_transfer.status_code == 409
 
 
 def test_transaction_reversal_is_compensating_and_cannot_be_repeated(client):

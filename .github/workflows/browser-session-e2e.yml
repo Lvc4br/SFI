@@ -107,3 +107,11 @@ jobs:
             FRONTEND_URL=http://127.0.0.1:4173 \
             API_URL=http://127.0.0.1:8000 \
             node apps/web/e2e/session.e2e.cjs
+
+      - name: Print API and web logs on failure
+        if: failure()
+        run: |
+          echo "===== API LOG ====="
+          cat /tmp/sfi-api.log || true
+          echo "===== WEB LOG ====="
+          cat /tmp/sfi-web.log || true

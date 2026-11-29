@@ -690,7 +690,7 @@ def test_reversal_is_reported_in_the_period_when_it_occurs(client):
             "category_id": category.json()["id"],
             "transaction_type": "expense",
             "amount": "250.00",
-            "description": "Despesa de outubro",
+            "description": "Despesa do mês anterior",
             "occurred_at": original_occurred_at,
             "idempotency_key": "historical-reversal-original-001",
         },
@@ -952,15 +952,17 @@ def test_summary_preserves_historical_and_adjusted_reversal_views(client):
         headers=headers,
     )
     current_month_adjusted = client.get(
-        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30&basis=adjusted",
+        "/api/v1/finance/summary"
+        f"?start_date={current_month_start.isoformat()}"
+        f"&end_date={today.isoformat()}&basis=adjusted",
         headers=headers,
     )
 
-    assert october_historical.status_code == 200
+    assert previous_month_historical.status_code == 200
     assert october_historical.json()["totals_by_currency"][0]["expense_total"] == "100.00"
-    assert october_adjusted.status_code == 200
+    assert previous_month_adjusted.status_code == 200
     assert october_adjusted.json()["totals_by_currency"] == []
-    assert november_historical.status_code == 200
+    assert current_month_historical.status_code == 200
     assert november_historical.json()["totals_by_currency"][0]["income_total"] == "100.00"
-    assert november_adjusted.status_code == 200
+    assert current_month_adjusted.status_code == 200
     assert november_adjusted.json()["totals_by_currency"] == []

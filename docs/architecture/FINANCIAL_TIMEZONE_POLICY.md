@@ -21,3 +21,11 @@ A política é aplicada ao resumo financeiro e aos valores realizados dos orçam
 ## Evolução
 
 A preferência de fuso deverá futuramente ser persistida no perfil do usuário para manter consistência entre dispositivos. Até lá, a consulta usa o fuso do navegador/cliente, sem alterar o timestamp original das movimentações.
+
+## Estornos e relatórios
+
+- O modo `historical` é o padrão: a movimentação original permanece no período em que ocorreu e a movimentação compensatória aparece no período em que o estorno foi realizado.
+- O modo `adjusted` é uma visão corrigida: remove dos totais a movimentação original e o respectivo estorno, preservando a leitura líquida corrigida que existia anteriormente.
+- O resumo aceita `basis=historical` ou `basis=adjusted`; a resposta informa o critério em `reporting_basis`.
+- Orçamentos mensais consideram despesas e estornos de despesas ocorridos no próprio mês. Um estorno não reescreve o orçamento de meses anteriores.
+- O estorno mantém a categoria original para permitir conciliação e cálculo dos valores compensatórios. O registro original nunca é apagado.

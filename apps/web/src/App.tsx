@@ -66,6 +66,11 @@ function App(){
   const [user,setUser]=useState<User|null>(null); const [authReady,setAuthReady]=useState(false);
   const [authMode,setAuthMode]=useState<"login"|"register">("login"); const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
   const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState(""); const [showAuthPassword,setShowAuthPassword]=useState(false);
+  const initialResetToken=typeof window==="undefined"?"":new URLSearchParams(window.location.search).get("token")??"";
+  const [authPanel,setAuthPanel]=useState<"credentials"|"forgot"|"reset">(initialResetToken?"reset":"credentials");
+  const [forgotEmail,setForgotEmail]=useState(""); const [resetToken,setResetToken]=useState(initialResetToken);
+  const [resetPassword,setResetPassword]=useState(""); const [resetPasswordConfirm,setResetPasswordConfirm]=useState("");
+  const [recoveryBusy,setRecoveryBusy]=useState(false); const [recoveryError,setRecoveryError]=useState(""); const [recoveryMessage,setRecoveryMessage]=useState("");
   const [summary,setSummary]=useState<Summary|null>(null); const [reportingBasis,setReportingBasis]=useState<"historical"|"adjusted">("historical"); const [transactions,setTransactions]=useState<Transaction[]>([]); const [budgets,setBudgets]=useState<Budget[]>([]);
   const [accounts,setAccounts]=useState<Account[]>([]); const [categories,setCategories]=useState<Category[]>([]); const [transfers,setTransfers]=useState<TransferHistory[]>([]); const [recurrences,setRecurrences]=useState<Recurrence[]>([]); const [forecast,setForecast]=useState<Forecast|null>(null);
   const [dataBusy,setDataBusy]=useState(false); const [dataError,setDataError]=useState("");
@@ -151,6 +156,28 @@ function App(){
     try{const data=await request<TokenResponse>("/auth/"+(authMode==="login"?"login":"register"),{method:"POST",body:JSON.stringify({email,password})},false);saveTokens(data);setUser(data.user);setPassword("")}
     catch(error){setAuthError(error instanceof Error?error.message:"Não foi possível entrar.")}
     finally{setAuthBusy(false)}
+  }
+  async function submitForgotPassword(event:FormEvent){
+    event.preventDefault();setRecoveryBusy(true);setRecoveryError("");setRecoveryMessage("");
+    try{
+      const result=await request<{message:string}>("/auth/password/forgot",{method:"POST",body:JSON.stringify({email:forgotEmail})},false);
+      setRecoveryMessage(result.message);
+    }catch(error){setRecoveryError(error instanceof Error?error.message:"Não foi possível solicitar a redefinição.")}
+    finally{setRecoveryBusy(false)}
+  }
+  async function submitPasswordReset(event:FormEvent){
+    event.preventDefault();setRecoveryError("");setRecoveryMessage("");
+    if(!resetToken){setRecoveryError("O link de redefinição está incompleto ou inválido.");return}
+    if(resetPassword!==resetPasswordConfirm){setRecoveryError("As senhas não coincidem.");return}
+    setRecoveryBusy(true);
+    try{
+      const result=await request<{message:string}>("/auth/password/reset",{method:"POST",body:JSON.stringify({token:resetToken,new_password:resetPassword})},false);
+      clearTokens();setUser(null);setSummary(null);setTransactions([]);
+      setPassword("");setResetPassword("");setResetPasswordConfirm("");setResetToken("");
+      setAuthMode("login");setAuthPanel("credentials");setAuthMessage(result.message);setRecoveryMessage("");
+      if(typeof window!=="undefined")window.history.replaceState({},"",window.location.pathname);
+    }catch(error){setRecoveryError(error instanceof Error?error.message:"Não foi possível redefinir a senha.")}
+    finally{setRecoveryBusy(false)}
   }
   async function logout(){try{await request<void>("/auth/logout",{method:"POST",body:JSON.stringify({refresh_token:token("refresh")})})}catch{}clearTokens();setUser(null);setSummary(null);setTransactions([])}
   async function submitAccount(event:FormEvent){
@@ -401,6 +428,32 @@ function App(){
   const title=navigation.find(x=>x.id===section)?.label??"Início";
 
   if(!authReady)return <div className="auth-loading">Preparando seu espaço financeiro…</div>;
+  if(authPanel==="reset")return <main className="auth-page"><div className="auth-card">
+    <a className="brand auth-brand" href="/"><span className="brand-mark">s</span><span>SFI</span></a>
+    <span className="eyebrow">SEGURANÇA DA SUA CONTA</span>
+    <h1>Redefinir sua senha</h1>
+    <p className="auth-intro">Escolha uma nova senha para voltar a acessar seu espaço financeiro.</p>
+    <form onSubmit={submitPasswordReset} className="auth-form">
+      <label htmlFor="reset-password">Nova senha</label><input id="reset-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={resetPassword} onChange={e=>setResetPassword(e.target.value)} placeholder="De 8 a 128 caracteres"/>
+      <label htmlFor="reset-password-confirm">Confirmar nova senha</label><input id="reset-password-confirm" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={resetPasswordConfirm} onChange={e=>setResetPasswordConfirm(e.target.value)} placeholder="Digite a senha novamente"/>
+      {recoveryError&&<p className="form-error" role="alert">{recoveryError}</p>}
+      <button className="primary-button auth-submit" disabled={recoveryBusy}>{recoveryBusy?"Aguarde…":"Salvar nova senha"}</button>
+    </form>
+    <p className="auth-switch"><button type="button" onClick={()=>{setAuthPanel("credentials");setRecoveryError("");if(typeof window!=="undefined")window.history.replaceState({},"",window.location.pathname)}}>Voltar para entrar</button></p>
+  </div></main>;
+  if(!user&&authPanel==="forgot")return <main className="auth-page"><div className="auth-card">
+    <a className="brand auth-brand" href="/"><span className="brand-mark">s</span><span>SFI</span></a>
+    <span className="eyebrow">RECUPERAÇÃO DE ACESSO</span>
+    <h1>Esqueceu sua senha?</h1>
+    <p className="auth-intro">Informe seu e-mail. Se houver uma conta cadastrada, enviaremos um link para redefinir a senha.</p>
+    <form onSubmit={submitForgotPassword} className="auth-form">
+      <label htmlFor="forgot-email">E-mail</label><input id="forgot-email" type="email" autoComplete="email" required value={forgotEmail} onChange={e=>setForgotEmail(e.target.value)} placeholder="voce@exemplo.com"/>
+      {recoveryError&&<p className="form-error" role="alert">{recoveryError}</p>}
+      {recoveryMessage&&<p className="form-success" role="status">{recoveryMessage}</p>}
+      <button className="primary-button auth-submit" disabled={recoveryBusy}>{recoveryBusy?"Aguarde…":"Enviar instruções"}</button>
+    </form>
+    <p className="auth-switch"><button type="button" onClick={()=>{setAuthPanel("credentials");setRecoveryError("");setRecoveryMessage("")}}>Voltar para entrar</button></p>
+  </div></main>;
   if(!user)return <main className="auth-page"><div className="auth-card">
     <a className="brand auth-brand" href="/"><span className="brand-mark">s</span><span>SFI</span></a>
     <span className="eyebrow">SUA VIDA FINANCEIRA, COM CLAREZA</span>
@@ -412,8 +465,9 @@ function App(){
       <small className="field-hint">A senha deve ter entre 8 e 128 caracteres.</small>
       {authError&&<p className="form-error" role="alert">{authError}</p>}{authMessage&&<p className="form-success" role="status">{authMessage}</p>}
       <button className="primary-button auth-submit" disabled={authBusy}>{authBusy?"Aguarde…":authMode==="login"?"Entrar":"Criar minha conta"}</button>
+      {authMode==="login"&&<p className="auth-switch"><button type="button" onClick={()=>{setForgotEmail(email);setAuthPanel("forgot");setRecoveryError("");setRecoveryMessage("")}}>Esqueci minha senha</button></p>}
     </form>
-    <p className="auth-switch">{authMode==="login"?"Ainda não tem acesso?":"Já tem uma conta?"} <button onClick={()=>{setAuthMode(v=>v==="login"?"register":"login");setAuthError("")}}>{authMode==="login"?"Criar conta":"Entrar"}</button></p>
+    <p className="auth-switch">{authMode==="login"?"Ainda não tem acesso?":"Já tem uma conta?"} <button onClick={()=>{setAuthMode(v=>v==="login"?"register":"login");setAuthPanel("credentials");setAuthError("")}}>{authMode==="login"?"Criar conta":"Entrar"}</button></p>
     <small className="auth-note">Seus dados financeiros são privados e vinculados à sua conta.</small>
   </div></main>;
 

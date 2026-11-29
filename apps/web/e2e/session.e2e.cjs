@@ -6,17 +6,40 @@ const API_URL = process.env.API_URL || "http://127.0.0.1:8000";
 const EMAIL = "browser-session-e2e@example.com";
 const PASSWORD = "BrowserSessionE2E123";
 
-async function waitForAuthenticated(page) {
-  await page.getByRole("button", { name: "Sair da conta" }).waitFor({
-    state: "visible",
-    timeout: 30000,
+function attachDiagnostics(page, label) {
+  page.on("console", (message) => {
+    process.stdout.write(`[${label} console] ${message.type()}: ${message.text()}\\n`);
   });
+  page.on("pageerror", (error) => {
+    process.stdout.write(`[${label} pageerror] ${error.stack || error}\\n`);
+  });
+  page.on("requestfailed", (request) => {
+    process.stdout.write(`[${label} requestfailed] ${request.method()} ${request.url()} ${request.failure()?.errorText || ""}\\n`);
+  });
+  page.on("response", (response) => {
+    if (/\\/auth\\/(me|session)/.test(response.url())) {
+      process.stdout.write(`[${label} response] ${response.status()} ${response.request().method()} ${response.url()}\\n`);
+    }
+  });
+}
+
+async function waitForAuthenticated(page, label) {
+  try {
+    await page.getByRole("button", { name: "Sair da conta" }).waitFor({
+      state: "visible",
+      timeout: 30000,
+    });
+  } catch (error) {
+    process.stdout.write(`[${label}] page text before timeout:\\n${await page.locator("body").innerText()}\\n`);
+    throw error;
+  }
 }
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext();
   const page = await context.newPage();
+  attachDiagnostics(page, "tab-1");
 
   try {
     await page.goto(FRONTEND_URL, { waitUntil: "domcontentloaded" });
@@ -24,7 +47,7 @@ async function waitForAuthenticated(page) {
     await page.getByLabel("E-mail").fill(EMAIL);
     await page.getByRole("textbox", { name: "Senha" }).fill(PASSWORD);
     await page.getByRole("button", { name: "Criar minha conta" }).click();
-    await waitForAuthenticated(page);
+    await waitForAuthenticated(page, "tab-1");
 
     const initialCookies = await context.cookies();
     const accessCookie = initialCookies.find((cookie) => cookie.name === "sfi_access");
@@ -72,11 +95,20 @@ async function waitForAuthenticated(page) {
     }]);
 
     const secondPage = await context.newPage();
+    attachDiagnostics(secondPage, "tab-2");
+    const lockSupport = await page.evaluate(() => ({
+      secureContext: window.isSecureContext,
+      webLocks: typeof navigator.locks?.request === "function",
+    }));
+    process.stdout.write(`Browser lock support: ${JSON.stringify(lockSupport)}\\n`);
     await Promise.all([
       page.reload({ waitUntil: "domcontentloaded" }),
       secondPage.goto(FRONTEND_URL, { waitUntil: "domcontentloaded" }),
     ]);
-    await Promise.all([waitForAuthenticated(page), waitForAuthenticated(secondPage)]);
+    await Promise.all([
+      waitForAuthenticated(page, "tab-1 after refresh"),
+      waitForAuthenticated(secondPage, "tab-2 after refresh"),
+    ]);
 
     const refreshedCookies = await context.cookies();
     const refreshedAccess = refreshedCookies.find((cookie) => cookie.name === "sfi_access");

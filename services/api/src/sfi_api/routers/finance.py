@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,6 +36,33 @@ from sfi_api.schemas.transfer_reversal import TransferReversalResponse
 from sfi_api.timezone import get_request_timezone
 
 router = APIRouter(prefix="/finance", tags=["finance"])
+
+def _same_instant(left: datetime, right: datetime) -> bool:
+    if left.tzinfo is None or left.utcoffset() is None:
+        left = left.replace(tzinfo=UTC)
+    if right.tzinfo is None or right.utcoffset() is None:
+        right = right.replace(tzinfo=UTC)
+    return left.astimezone(UTC) == right.astimezone(UTC)
+
+
+def _transaction_matches_payload(
+    transaction: Transaction, payload: TransactionCreate, currency: str
+) -> bool:
+    same_fields = (
+        transaction.account_id == payload.account_id
+        and transaction.category_id == payload.category_id
+        and transaction.transaction_type == payload.transaction_type
+        and transaction.amount == payload.amount
+        and transaction.currency == currency
+        and transaction.description == payload.description
+    )
+    if not same_fields:
+        return False
+    return (
+        "occurred_at" not in payload.model_fields_set
+        or _same_instant(transaction.occurred_at, payload.occurred_at)
+    )
+
 
 
 @router.post("/accounts", response_model=AccountResponse, status_code=status.HTTP_201_CREATED)
@@ -227,6 +254,7 @@ async def create_transaction(
     payload: TransactionCreate,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
+    response: Response = None,  # noqa: B008
 ) -> TransactionResponse:
     existing = await session.scalar(
         select(Transaction).where(
@@ -235,9 +263,12 @@ async def create_transaction(
         )
     )
     if existing:
+        if _transaction_matches_payload(existing, payload, existing.currency):
+            response.status_code = status.HTTP_200_OK
+            return TransactionResponse.model_validate(existing)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Esta chave de idempotência já foi utilizada.",
+            detail="Esta chave de idempotência já foi utilizada com outros dados.",
         )
 
     account = await session.scalar(
@@ -284,6 +315,15 @@ async def create_transaction(
         await session.refresh(transaction)
     except IntegrityError:
         await session.rollback()
+        existing = await session.scalar(
+            select(Transaction).where(
+                Transaction.user_id == user.id,
+                Transaction.idempotency_key == payload.idempotency_key,
+            )
+        )
+        if existing is not None and _transaction_matches_payload(existing, payload, account.currency):
+            response.status_code = status.HTTP_200_OK
+            return TransactionResponse.model_validate(existing)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Conflito ao registrar movimentação; confira a chave de idempotência.",

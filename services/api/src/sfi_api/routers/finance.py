@@ -868,8 +868,8 @@ async def reverse_transfer(
 )
 async def reverse_transaction(
     transaction_id: uuid.UUID,
-    idempotency_key: str = Query(min_length=16, max_length=100),
     response: Response,
+    idempotency_key: str = Query(min_length=16, max_length=100),
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> TransactionReversalResponse:

@@ -11,21 +11,7 @@ from sqlalchemy.orm import Session
 
 from sfi_api.config import get_settings
 
-
-@event.listens_for(Session, "after_begin")
-
-
-def _apply_row_level_security_context(session, transaction, connection):
-    if connection.dialect.name != "postgresql":
-        return
-    if settings.database_runtime_role:
-        connection.execute(text(f'SET LOCAL ROLE "{settings.database_runtime_role}"'))
-    user_id = session.info.get("user_id")
-    if user_id is not None:
-        connection.execute(
-            text("SELECT set_config('app.user_id', :user_id, true)"),
-            {"user_id": str(user_id)},
-        )
+settings = get_settings()
 
 RLS_REQUIRED_TABLES = (
     "users",
@@ -43,7 +29,20 @@ RLS_REQUIRED_TABLES = (
 )
 
 
-settings = get_settings()
+@event.listens_for(Session, "after_begin")
+def _apply_row_level_security_context(session, transaction, connection):
+    if connection.dialect.name != "postgresql":
+        return
+    if settings.database_runtime_role:
+        connection.execute(text(f'SET LOCAL ROLE "{settings.database_runtime_role}"'))
+    user_id = session.info.get("user_id")
+    if user_id is not None:
+        connection.execute(
+            text("SELECT set_config('app.user_id', :user_id, true)"),
+            {"user_id": str(user_id)},
+        )
+
+
 _engine = None
 _session_factory = None
 
@@ -63,6 +62,7 @@ def _async_database_url(value: str):
 def _is_neon_pooler_url(value: str) -> bool:
     url = make_url(value)
     return bool(url.host and "-pooler" in url.host.lower())
+
 
 if settings.database_url:
     database_url = _async_database_url(settings.database_url)

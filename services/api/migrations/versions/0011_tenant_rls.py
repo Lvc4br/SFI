@@ -1,13 +1,13 @@
 """Enable row-level security for user-owned financial data.
 
-Revision ID: 0011_tenant_rls
-Revises: 0010_shopping_lists
+Revision ID: 0012_tenant_rls
+Revises: 0011_password_reset_tokens
 """
 
 from alembic import op
 
-revision = "0011_tenant_rls"
-down_revision = "0010_shopping_lists"
+revision = "0012_tenant_rls"
+down_revision = "0011_password_reset_tokens"
 branch_labels = None
 depends_on = None
 

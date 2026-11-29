@@ -33,7 +33,14 @@ $$;
 GRANT USAGE ON SCHEMA public TO sfi_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sfi_runtime;
 
-ALTER DEFAULT PRIVILEGES FOR ROLE sfi_owner IN SCHEMA public
-    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO sfi_runtime;
+DO $
+BEGIN
+    EXECUTE format(
+        'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public '
+        'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO sfi_runtime',
+        current_user
+    );
+END
+$;
 
-GRANT sfi_runtime TO sfi_owner;
+GRANT sfi_runtime TO CURRENT_USER;

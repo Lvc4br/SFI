@@ -7,6 +7,7 @@ def test_production_settings_accept_explicit_https_origins():
     settings = Settings(
         environment="production",
         database_url="postgresql+asyncpg://user:pass@db.example.com/sfi",
+        database_runtime_role="sfi_runtime",
         jwt_secret_key="production-secret-key-with-more-than-32-bytes",
         cors_origins="https://sfi.example.com,https://app.example.com",
     )
@@ -23,6 +24,14 @@ def test_production_settings_accept_explicit_https_origins():
         (
             {"database_url": None},
             "SFI_DATABASE_URL é obrigatória",
+        ),
+        (
+            {"database_runtime_role": None},
+            "SFI_DATABASE_RUNTIME_ROLE deve ser sfi_runtime",
+        ),
+        (
+            {"database_runtime_role": "sfi_runtime;DROP"},
+            "SFI_DATABASE_RUNTIME_ROLE contém um identificador inválido",
         ),
         (
             {"jwt_secret_key": "curta"},
@@ -50,6 +59,7 @@ def test_production_settings_reject_unsafe_configuration(overrides, message):
     values = {
         "environment": "production",
         "database_url": "postgresql+asyncpg://user:pass@db.example.com/sfi",
+        "database_runtime_role": "sfi_runtime",
         "jwt_secret_key": "production-secret-key-with-more-than-32-bytes",
         "cors_origins": "https://sfi.example.com",
         **overrides,

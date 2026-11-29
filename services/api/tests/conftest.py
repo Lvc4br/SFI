@@ -31,10 +31,17 @@ def test_client(tmp_path, monkeypatch):
             yield session
 
     app.dependency_overrides[get_session] = override_session
-    monkeypatch.setattr(
-        "sfi_api.security.get_settings",
-        lambda: Settings(jwt_secret_key="test-only-secret-key-with-at-least-32-bytes"),
+    test_settings = Settings(
+        jwt_secret_key="test-only-secret-key-with-at-least-32-bytes",
+        cors_origins="http://localhost:5173",
     )
+    for target in (
+        "sfi_api.security.get_settings",
+        "sfi_api.session_security.get_settings",
+        "sfi_api.routers.auth.get_settings",
+        "sfi_api.dependencies.get_settings",
+    ):
+        monkeypatch.setattr(target, lambda settings=test_settings: settings)
 
     with TestClient(app) as client:
         yield client

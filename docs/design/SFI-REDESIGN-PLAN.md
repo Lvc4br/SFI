@@ -244,3 +244,12 @@ Este arquivo é a referência única para design e roadmap. Atualizar o conteúd
 - README principal passa a documentar a execução local em dois terminais, configuração do backend, confirmação explícita de migrations, health check e comandos de teste.
 - Limitação operacional atual: não há ambiente público de homologação provisionado. O uso local depende de uma conexão PostgreSQL de desenvolvimento configurada pelo operador; não aplicar migrations em produção.
 - Próximo gate: validar a inicialização real ponta a ponta com banco de desenvolvimento, ampliar testes de interação do navegador e concluir revisão de segurança antes de disponibilizar a terceiros.
+
+
+## Registro de execução — 28/11/2026 (provisionamento de banco isolado)
+
+- Criado no Neon o projeto `sfi-development` (`green-river-86855647`), na região AWS São Paulo (`aws-sa-east-1`), PostgreSQL 18.
+- Branch padrão `development` (`br-noisy-sky-b6dls6yv`) e banco `neondb` provisionados; o banco está acessível e vazio, sem tabelas ou marcador `alembic_version`.
+- O projeto `sfi` existente, cuja branch se chama `production`, não foi alterado. Nenhuma migration foi executada ainda.
+- A connection string foi obtida e conferida para o endpoint do novo projeto; credenciais não foram adicionadas ao repositório nem expostas neste documento.
+- Próximo passo operacional: configurar `SFI_DATABASE_URL` no ambiente local/CI com a connection string do projeto `sfi-development` e executar `alembic upgrade head`/script de inicialização após confirmação do host. Validar a revisão `0010_shopping_lists` e o health check com a API.

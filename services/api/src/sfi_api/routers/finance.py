@@ -801,6 +801,9 @@ async def reverse_transfer(
         )
     )
     if duplicate_key is not None:
+        if duplicate_key.transfer_id == transfer.id:
+            response.status_code = status.HTTP_200_OK
+            return await _transfer_reversal_response(session, duplicate_key)
         raise HTTPException(status_code=409, detail="Esta chave de idempotência já foi utilizada.")
 
     original_entries = await session.scalars(

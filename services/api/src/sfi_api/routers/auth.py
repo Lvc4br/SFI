@@ -5,10 +5,9 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
+import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-
-import jwt
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,7 +46,6 @@ from sfi_api.security import (
     verify_password,
 )
 from sfi_api.session_security import create_csrf_token, verify_csrf_token
-
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 logger = logging.getLogger(__name__)

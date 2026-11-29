@@ -21,7 +21,7 @@ Este documento separa controles encontrados no código de controles apenas plane
 | Rate limiting da API | Implementado na branch; CI e proxy pendentes | Buckets compartilhados no PostgreSQL, janelas fixas, chaves HMAC e limites por e-mail/token/IP para autenticação; teste concorrente confirma limite atômico no login. Falta validar o IP real recebido atrás do proxy de produção |
 | Recuperação de senha | Parcial | Endpoints de solicitação e redefinição implementados; token aleatório armazenado como hash, uso único, validade de 30 minutos e revogação de sessões. Falta configurar e testar entrega SMTP no ambiente real |
 | Exportação e exclusão de dados | Parcial | `GET /api/v1/privacy/export` entrega JSON autenticado e limitado ao usuário; exclusão de conta e retenção ainda pendentes |
-| Armazenamento de tokens no navegador | Risco conhecido | Access e refresh tokens ficam em `sessionStorage`; coordenação de renovação entre abas ainda precisa de solução e teste |
+| Armazenamento de tokens no navegador | Em implementação — PR #43 draft | Frontend passou a usar cookies `HttpOnly` para access/refresh e removeu a dependência de `sessionStorage`; CSRF HMAC, validação de Origin e teste de mutações financeiras protegidas foram adicionados. CI da API ainda pendente; teste multiaba real e fallback sem Web Locks ainda não comprovados |
 | Cabeçalhos de segurança | Parcial | API envia nosniff, frame protection, referrer e permissions policy; em produção também CSP restritiva e HSTS. CSP do frontend e headers do host ainda precisam ser verificados |
 | Backup e restauração | Pendente de evidência | Não foi realizada simulação documentada de restauração |
 

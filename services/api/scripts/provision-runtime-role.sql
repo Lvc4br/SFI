@@ -1,6 +1,6 @@
 -- Provision the non-login runtime role for SFI.
 -- Execute as the database owner/administrator after migrations.
--- The application authenticates with its existing database login and executes SET LOCAL ROLE sfi_runtime.
+-- The application uses SET LOCAL ROLE sfi_runtime for every transaction.
 
 DO $$
 BEGIN
@@ -10,8 +10,7 @@ BEGIN
             NOSUPERUSER
             NOCREATEDB
             NOCREATEROLE
-            NOINHERIT
-            NOBYPASSRLS;
+            NOINHERIT;
     END IF;
 END
 $$;
@@ -21,8 +20,15 @@ ALTER ROLE sfi_runtime
     NOSUPERUSER
     NOCREATEDB
     NOCREATEROLE
-    NOINHERIT
-    NOBYPASSRLS;
+    NOINHERIT;
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_runtime' AND rolbypassrls) THEN
+        RAISE EXCEPTION 'sfi_runtime must not have BYPASSRLS';
+    END IF;
+END
+$$;
 
 GRANT USAGE ON SCHEMA public TO sfi_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sfi_runtime;

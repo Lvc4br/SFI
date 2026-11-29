@@ -126,3 +126,41 @@ def test_postgres_concurrent_transfer_reversals_are_atomic_and_idempotent(
         assert len(listing.json()) == 4
 
     postgres_test_runner(scenario)
+
+
+
+def test_postgres_concurrent_transfer_creation_is_atomic_and_idempotent(
+    postgres_test_runner,
+):
+    async def scenario(client):
+        session = await register(client, "pg-transfer-create@example.com")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        source = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Origem", "account_type": "checking"},
+        )
+        destination = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Destino", "account_type": "savings"},
+        )
+        payload = {
+            "source_account_id": source.json()["id"],
+            "destination_account_id": destination.json()["id"],
+            "amount": "60.00",
+            "description": "Transferência concorrente",
+            "idempotency_key": "postgres-transfer-concurrent-create-001",
+        }
+
+        responses = await parallel_posts(
+            client, "/api/v1/finance/transfers", headers, payload
+        )
+
+        assert sorted(response.status_code for response in responses) == [200, 201]
+        assert len({response.json()["id"] for response in responses}) == 1
+        listing = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert listing.status_code == 200
+        assert len(listing.json()) == 2
+
+    postgres_test_runner(scenario)

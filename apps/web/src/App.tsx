@@ -335,7 +335,7 @@ function App(){
     setPasswordSaving(true);
     try{
       await request<void>("/auth/change-password",{method:"POST",body:JSON.stringify({current_password:currentPassword,new_password:newPassword})});
-      clearTokens();setUser(null);setPasswordOpen(false);setCurrentPassword("");setNewPassword("");setAuthMode("login");setAuthMessage("Senha atualizada. Entre novamente com sua nova senha.");
+      setUser(null);setPasswordOpen(false);setCurrentPassword("");setNewPassword("");setAuthMode("login");setAuthMessage("Senha atualizada. Entre novamente com sua nova senha.");
     }catch(error){setPasswordError(error instanceof Error?error.message:"Não foi possível alterar a senha.")}
     finally{setPasswordSaving(false)}
   }

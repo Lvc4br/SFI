@@ -314,7 +314,10 @@ def _require_session_csrf(request: Request) -> None:
 
 
 @router.get("/session/csrf")
-async def session_csrf(response: Response) -> dict[str, str]:
+async def session_csrf(request: Request, response: Response) -> dict[str, str]:
+    origin = request.headers.get("origin")
+    if origin and origin not in get_settings().parsed_cors_origins:
+        raise HTTPException(status_code=403, detail="Origem não autorizada.")
     token = create_csrf_token()
     settings = get_settings()
     response.set_cookie(

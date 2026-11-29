@@ -416,3 +416,72 @@ def test_change_password_rate_limit_blocks_repeated_password_guesses(client):
     )
     assert blocked.status_code == 429
     assert int(blocked.headers["retry-after"]) > 0
+
+
+def test_browser_session_uses_http_only_cookies_and_csrf(client):
+    csrf = client.get("/api/v1/auth/session/csrf")
+    assert csrf.status_code == 200
+    token = csrf.json()["csrf_token"]
+    csrf_cookie = csrf.cookies.get("sfi_csrf")
+    assert csrf_cookie == token
+    assert "httponly" not in csrf.headers.get("set-cookie", "").lower()
+
+    headers = {"Origin": "http://localhost:5173", "X-CSRF-Token": token}
+    login = client.post(
+        "/api/v1/auth/session/register",
+        headers=headers,
+        json={"email": "browser-session@example.com", "password": "SenhaForte123"},
+    )
+    assert login.status_code == 201
+    assert "access_token" not in login.json()
+    assert "refresh_token" not in login.json()
+
+    cookies = login.headers.get_list("set-cookie")
+    access_cookie = next(value for value in cookies if value.startswith("sfi_access="))
+    refresh_cookie = next(value for value in cookies if value.startswith("sfi_refresh="))
+    assert "httponly" in access_cookie.lower()
+    assert "httponly" in refresh_cookie.lower()
+    assert "path=/api/v1" in access_cookie.lower()
+    assert "path=/api/v1/auth/session" in refresh_cookie.lower()
+
+    profile = client.get("/api/v1/auth/me")
+    assert profile.status_code == 200
+    assert profile.json()["email"] == "browser-session@example.com"
+
+
+def test_browser_session_rejects_missing_csrf_and_untrusted_origin(client):
+    csrf = client.get("/api/v1/auth/session/csrf")
+    token = csrf.json()["csrf_token"]
+    missing_header = client.post(
+        "/api/v1/auth/session/register",
+        headers={"Origin": "http://localhost:5173"},
+        json={"email": "csrf-missing@example.com", "password": "SenhaForte123"},
+    )
+    assert missing_header.status_code == 403
+
+    wrong_origin = client.post(
+        "/api/v1/auth/session/register",
+        headers={"Origin": "https://attacker.example", "X-CSRF-Token": token},
+        json={"email": "csrf-origin@example.com", "password": "SenhaForte123"},
+    )
+    assert wrong_origin.status_code == 403
+
+
+def test_browser_session_refresh_rotates_cookie_and_logout_clears_it(client):
+    csrf = client.get("/api/v1/auth/session/csrf").json()["csrf_token"]
+    headers = {"Origin": "http://localhost:5173", "X-CSRF-Token": csrf}
+    registered = client.post(
+        "/api/v1/auth/session/register",
+        headers=headers,
+        json={"email": "browser-refresh@example.com", "password": "SenhaForte123"},
+    )
+    assert registered.status_code == 201
+    old_refresh = client.cookies.get("sfi_refresh")
+
+    rotated = client.post("/api/v1/auth/session/refresh", headers=headers)
+    assert rotated.status_code == 200
+    assert client.cookies.get("sfi_refresh") != old_refresh
+
+    logged_out = client.post("/api/v1/auth/session/logout", headers=headers)
+    assert logged_out.status_code == 204
+    assert client.post("/api/v1/auth/session/refresh", headers=headers).status_code == 401

@@ -1,4 +1,5 @@
 from functools import lru_cache
+import re
 from urllib.parse import urlsplit
 
 from pydantic import model_validator
@@ -11,6 +12,7 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
     cors_origins: str = "http://localhost:5173"
     database_url: str | None = None
+    database_runtime_role: str | None = None
     jwt_secret_key: str | None = None
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 20
@@ -18,10 +20,16 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_settings(self):
+        if self.database_runtime_role and not re.fullmatch(
+            r"[a-z_][a-z0-9_]*", self.database_runtime_role
+        ):
+            raise ValueError("SFI_DATABASE_RUNTIME_ROLE contém um identificador inválido.")
         if self.environment.strip().lower() != "production":
             return self
         if not self.database_url:
             raise ValueError("SFI_DATABASE_URL é obrigatória em produção.")
+        if self.database_runtime_role != "sfi_runtime":
+            raise ValueError("SFI_DATABASE_RUNTIME_ROLE deve ser sfi_runtime em produção.")
         if not self.jwt_secret_key or len(self.jwt_secret_key.encode("utf-8")) < 32:
             raise ValueError("SFI_JWT_SECRET_KEY deve ter pelo menos 32 bytes em produção.")
         if self.jwt_algorithm != "HS256":

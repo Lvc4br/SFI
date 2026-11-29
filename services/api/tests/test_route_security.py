@@ -1,16 +1,17 @@
 from fastapi.routing import APIRoute
 
 from sfi_api.dependencies import get_current_user
-from sfi_api.main import app
+from sfi_api.routers.auth import router as auth_router
+from sfi_api.routers.finance import router as finance_router
+from sfi_api.routers.planning import router as planning_router
 
 
 def test_all_personal_finance_routes_require_authentication():
-    protected_prefixes = ("/api/v1/finance", "/api/v1/planning")
     protected_routes = [
         route
-        for route in app.routes
+        for router in (finance_router, planning_router)
+        for route in router.routes
         if isinstance(route, APIRoute)
-        and route.path.startswith(protected_prefixes)
     ]
 
     assert protected_routes
@@ -27,14 +28,14 @@ def test_all_personal_finance_routes_require_authentication():
 
 def test_sensitive_auth_routes_require_an_authenticated_user():
     sensitive_paths = {
-        "/api/v1/auth/me",
-        "/api/v1/auth/logout",
-        "/api/v1/auth/change-password",
-        "/api/v1/auth/logout-all",
+        "/me",
+        "/logout",
+        "/change-password",
+        "/logout-all",
     }
     routes = {
         route.path: route
-        for route in app.routes
+        for route in auth_router.routes
         if isinstance(route, APIRoute) and route.path in sensitive_paths
     }
 

@@ -252,9 +252,9 @@ async def delete_category(
 )
 async def create_transaction(
     payload: TransactionCreate,
+    response: Response,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
-    response: Response = None,  # noqa: B008
 ) -> TransactionResponse:
     existing = await session.scalar(
         select(Transaction).where(

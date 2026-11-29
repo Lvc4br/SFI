@@ -45,8 +45,8 @@ test("warm theme text and semantic colors meet WCAG AA contrast", () => {
   assertReadable("muted text", token("--muted"), backgrounds);
   assertReadable("primary action", token("--primary"), backgrounds);
 
-  const positive = css.match(/\.positive\{color:(#[0-9a-f]{6})!important\}/)?.[1];
-  const negative = css.match(/\.negative\{color:(#[0-9a-f]{6})!important\}/)?.[1];
+  const positive = [...css.matchAll(/\.positive\{color:(#[0-9a-f]{6})!important\}/g)].at(-1)?.[1];
+  const negative = [...css.matchAll(/\.negative\{color:(#[0-9a-f]{6})!important\}/g)].at(-1)?.[1];
   assert.ok(positive, "missing warm positive color");
   assert.ok(negative, "missing warm negative color");
   assertReadable("positive amount", positive, backgrounds);

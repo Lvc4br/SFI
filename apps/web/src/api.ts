@@ -76,10 +76,25 @@ async function refreshAccessToken(): Promise<boolean> {
       };
 
       try {
-        if (typeof navigator !== "undefined" && "locks" in navigator) {
-          return await navigator.locks.request("sfi-session-refresh", rotate);
+        const lockManager =
+          typeof navigator !== "undefined" ? navigator.locks : undefined;
+        if (lockManager && typeof lockManager.request === "function") {
+          try {
+            return await lockManager.request("sfi-session-refresh", rotate);
+          } catch {
+            // If the browser exposes Web Locks but refuses the lock, do not
+            // rotate without cross-tab coordination. Recheck the shared cookie
+            // session once; otherwise let the user authenticate again.
+            try {
+              const current = await fetch(API + "/auth/me", { credentials: "include" });
+              return current.ok;
+            } catch {
+              return false;
+            }
+          }
         }
         // Same-tab requests are still serialized by refreshInFlight.
+        // Browsers without Web Locks cannot safely coordinate separate tabs.
         return await rotate();
       } finally {
         refreshInFlight = null;

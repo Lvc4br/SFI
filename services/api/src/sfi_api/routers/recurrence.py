@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,6 +23,23 @@ from sfi_api.schemas.recurrence import (
 )
 
 router = APIRouter(prefix="/finance", tags=["finance"])
+
+
+def _recurrence_matches_payload(
+    recurrence: Recurrence, payload: RecurrenceCreate, currency: str
+) -> bool:
+    return (
+        recurrence.account_id == payload.account_id
+        and recurrence.category_id == payload.category_id
+        and recurrence.transaction_type == payload.transaction_type
+        and recurrence.amount == payload.amount
+        and recurrence.currency == currency
+        and recurrence.description == payload.description
+        and recurrence.frequency == payload.frequency
+        and recurrence.interval_count == payload.interval_count
+        and recurrence.start_date == payload.start_date
+        and recurrence.end_date == payload.end_date
+    )
 
 
 def _monthly_date(anchor: date, month_offset: int) -> date:
@@ -109,6 +126,7 @@ def _occurrence_dates(
 )
 async def create_recurrence(
     payload: RecurrenceCreate,
+    response: Response,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> RecurrenceResponse:
@@ -145,7 +163,13 @@ async def create_recurrence(
         )
     )
     if existing is not None:
-        raise HTTPException(status_code=409, detail="Esta chave de idempotência já foi utilizada.")
+        if _recurrence_matches_payload(existing, payload, account.currency):
+            response.status_code = status.HTTP_200_OK
+            return RecurrenceResponse.model_validate(existing)
+        raise HTTPException(
+            status_code=409,
+            detail="Esta chave de idempotência já foi utilizada com outros dados.",
+        )
 
     recurrence = Recurrence(
         user_id=user.id,
@@ -162,8 +186,24 @@ async def create_recurrence(
         end_date=payload.end_date,
     )
     session.add(recurrence)
-    await session.commit()
-    await session.refresh(recurrence)
+    try:
+        await session.commit()
+        await session.refresh(recurrence)
+    except IntegrityError:
+        await session.rollback()
+        existing = await session.scalar(
+            select(Recurrence).where(
+                Recurrence.user_id == user.id,
+                Recurrence.idempotency_key == payload.idempotency_key,
+            )
+        )
+        if existing is not None and _recurrence_matches_payload(existing, payload, account.currency):
+            response.status_code = status.HTTP_200_OK
+            return RecurrenceResponse.model_validate(existing)
+        raise HTTPException(
+            status_code=409,
+            detail="Conflito ao registrar recorrência; confira a chave de idempotência.",
+        ) from None
     return RecurrenceResponse.model_validate(recurrence)
 
 

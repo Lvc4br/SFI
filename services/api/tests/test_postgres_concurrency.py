@@ -68,7 +68,7 @@ def test_postgres_concurrent_transaction_retries_create_one_row(postgres_test_ru
 def test_postgres_concurrent_transaction_reversals_create_one_compensation(
     postgres_test_runner,
 ):
-    async def scenario(client):
+    async def scenario(client, session_factory):
         session = await register(client, "pg-reversal-retry@example.com")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         account = await client.post(
@@ -104,7 +104,7 @@ def test_postgres_concurrent_transaction_reversals_create_one_compensation(
 def test_postgres_concurrent_transfer_reversals_are_atomic_and_idempotent(
     postgres_test_runner,
 ):
-    async def scenario(client):
+    async def scenario(client, session_factory):
         session = await register(client, "pg-transfer-retry@example.com")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         source = await client.post(
@@ -146,7 +146,7 @@ def test_postgres_concurrent_transfer_reversals_are_atomic_and_idempotent(
 def test_postgres_concurrent_transfer_creation_is_atomic_and_idempotent(
     postgres_test_runner,
 ):
-    async def scenario(client):
+    async def scenario(client, session_factory):
         session = await register(client, "pg-transfer-create@example.com")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         source = await client.post(
@@ -182,7 +182,7 @@ def test_postgres_concurrent_transfer_creation_is_atomic_and_idempotent(
 
 
 def test_postgres_concurrent_shopping_completion_creates_one_expense(postgres_test_runner):
-    async def scenario(client):
+    async def scenario(client, session_factory):
         session = await register(client, "pg-shopping-complete@example.com")
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         account = await client.post(

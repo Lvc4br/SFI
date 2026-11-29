@@ -79,6 +79,7 @@ async function waitForAuthenticated(page) {
       await route.continue();
     });
 
+    await context.clearCookies({ name: "sfi_access" });
     await context.addCookies([{
       name: "sfi_access",
       value: "expired.invalid.token",
@@ -88,6 +89,11 @@ async function waitForAuthenticated(page) {
       secure: false,
       sameSite: "Lax",
     }]);
+    const forcedAccessCookies = (await context.cookies()).filter(
+      (cookie) => cookie.name === "sfi_access",
+    );
+    assert.equal(forcedAccessCookies.length, 1, "only one access cookie should exist");
+    assert.equal(forcedAccessCookies[0].value, "expired.invalid.token");
 
     const secondPage = await context.newPage();
     const lockSupport = await page.evaluate(() => ({

@@ -481,10 +481,12 @@ def test_browser_session_refresh_rotates_cookie_and_logout_clears_it(client):
     rotated = client.post("/api/v1/auth/session/refresh", headers=headers)
     assert rotated.status_code == 200
     assert client.cookies.get("sfi_refresh") != old_refresh
+    assert client.cookies.get("sfi_csrf") == csrf
 
     logged_out = client.post("/api/v1/auth/session/logout", headers=headers)
     assert logged_out.status_code == 204
     assert client.post("/api/v1/auth/session/refresh", headers=headers).status_code == 401
+    assert client.get("/api/v1/auth/me").status_code == 401
 
 
 def test_browser_csrf_bootstrap_keeps_existing_token_stable(client):

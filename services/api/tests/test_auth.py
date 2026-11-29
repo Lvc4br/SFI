@@ -485,3 +485,11 @@ def test_browser_session_refresh_rotates_cookie_and_logout_clears_it(client):
     logged_out = client.post("/api/v1/auth/session/logout", headers=headers)
     assert logged_out.status_code == 204
     assert client.post("/api/v1/auth/session/refresh", headers=headers).status_code == 401
+
+
+def test_browser_csrf_bootstrap_keeps_existing_token_stable(client):
+    first = client.get("/api/v1/auth/session/csrf")
+    token = first.json()["csrf_token"]
+    second = client.get("/api/v1/auth/session/csrf")
+    assert second.json()["csrf_token"] == token
+    assert second.cookies.get("sfi_csrf") == token

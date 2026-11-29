@@ -26,6 +26,7 @@ jobs:
         working-directory: services/api
     env:
       SFI_DATABASE_URL: postgresql+asyncpg://sfi:sfi_test_password@localhost:5432/sfi_ci
+      SFI_TEST_POSTGRES_URL: postgresql+asyncpg://sfi:sfi_test_password@localhost:5432/sfi_ci
       SFI_JWT_SECRET_KEY: ci-only-secret-key-that-is-long-enough-32-bytes
     steps:
       - uses: actions/checkout@v4

@@ -101,6 +101,7 @@ def test_transactions_return_original_result_for_idempotent_retries(client):
         "transaction_type": "income",
         "amount": "250.00",
         "description": "Pagamento",
+        "occurred_at": "2026-11-01T12:00:00-03:00",
         "idempotency_key": "same-key-finance-0001",
     }
     first = client.post("/api/v1/finance/transactions", headers=headers, json=payload)
@@ -364,6 +365,7 @@ def test_transfer_rejects_foreign_accounts_and_duplicate_keys(client):
         "destination_account_id": foreign.json()["id"],
         "amount": "10.00",
         "description": "Teste",
+        "occurred_at": "2026-11-01T12:00:00-03:00",
         "idempotency_key": "transfer-owner-key-001",
     }
     foreign_transfer = client.post(

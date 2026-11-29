@@ -55,11 +55,20 @@ async function refreshAccessToken(): Promise<boolean> {
           const current = await fetch(API + "/auth/me", { credentials: "include" });
           if (current.ok) return true;
           const csrf = await ensureCsrf();
-          const response = await fetch(API + "/auth/session/refresh", {
+          let response = await fetch(API + "/auth/session/refresh", {
             method: "POST",
             credentials: "include",
             headers: { "X-CSRF-Token": csrf, "Content-Type": "application/json" },
           });
+          if (response.status === 403) {
+            csrfToken = null;
+            const renewedCsrf = await ensureCsrf();
+            response = await fetch(API + "/auth/session/refresh", {
+              method: "POST",
+              credentials: "include",
+              headers: { "X-CSRF-Token": renewedCsrf, "Content-Type": "application/json" },
+            });
+          }
           return response.ok;
         } catch {
           return false;
@@ -98,6 +107,10 @@ export async function request<T>(path: string, options: RequestInit = {}, authen
   };
 
   let response = await execute();
+  if (response.status === 403 && needsCsrf) {
+    csrfToken = null;
+    response = await execute();
+  }
   if (response.status === 401 && authenticated && path !== "/auth/session/refresh" && await refreshAccessToken()) {
     response = await execute();
   }

@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 
 from sfi_api.models.finance import Account
+from sfi_api.models.user import User
 
 
 async def register(client: httpx.AsyncClient, email: str) -> dict:
@@ -231,6 +232,12 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(postgres_test_run
         owner_headers = {"Authorization": f"Bearer {owner['access_token']}"}
         other_headers = {"Authorization": f"Bearer {other['access_token']}"}
 
+        login = await client.post(
+            "/api/v1/auth/login",
+            json={"email": "pg-rls-owner@example.com", "password": "SenhaTeste123"},
+        )
+        assert login.status_code == 200
+
         owner_account = await client.post(
             "/api/v1/finance/accounts",
             headers=owner_headers,
@@ -253,6 +260,13 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(postgres_test_run
         async with session_factory() as session:
             rows = await session.scalars(select(Account))
             assert rows.all() == []
+            users = await session.scalars(select(User))
+            assert users.all() == []
+
+        async with session_factory() as session:
+            session.info["user_id"] = owner_id
+            users = await session.scalars(select(User))
+            assert [str(row.id) for row in users.all()] == [owner_id]
 
         async with session_factory() as session:
             session.info["user_id"] = owner_id

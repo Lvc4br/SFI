@@ -1,9 +1,10 @@
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from uuid import UUID
+from typing import Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -103,6 +104,7 @@ async def get_finance_summary(
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
     timezone: ZoneInfo = Depends(get_request_timezone),  # noqa: B008
+    basis: Literal["historical", "adjusted"] = Query(default="historical"),
 ) -> FinanceSummaryResponse:
     end_date = end_date or datetime.now(timezone).date()
     start_date = start_date or end_date.replace(day=1)
@@ -130,21 +132,25 @@ async def get_finance_summary(
         ),
         Decimal("0.00"),
     )
-    reversed_transaction_ids = select(Transaction.reversal_of_transaction_id).where(
+    totals_conditions = [
         Transaction.user_id == user.id,
-        Transaction.reversal_of_transaction_id.is_not(None),
-    )
-    totals_result = await session.execute(
-        select(Transaction.currency, income.label("income"), expenses.label("expenses"))
-        .where(
+        Transaction.occurred_at >= start,
+        Transaction.occurred_at < end,
+        Transaction.transfer_id.is_(None),
+        Transaction.transfer_reversal_id.is_(None),
+    ]
+    if basis == "adjusted":
+        reversed_transaction_ids = select(Transaction.reversal_of_transaction_id).where(
             Transaction.user_id == user.id,
-            Transaction.occurred_at >= start,
-            Transaction.occurred_at < end,
-            Transaction.transfer_id.is_(None),
-            Transaction.transfer_reversal_id.is_(None),
+            Transaction.reversal_of_transaction_id.is_not(None),
+        )
+        totals_conditions.extend([
             Transaction.reversal_of_transaction_id.is_(None),
             Transaction.id.not_in(reversed_transaction_ids),
-        )
+        ])
+    totals_result = await session.execute(
+        select(Transaction.currency, income.label("income"), expenses.label("expenses"))
+        .where(*totals_conditions)
         .group_by(Transaction.currency)
         .order_by(Transaction.currency)
     )
@@ -166,6 +172,20 @@ async def get_finance_summary(
         for account in accounts_result.all()
     ]
 
+    category_conditions = [
+        Transaction.user_id == user.id,
+        Transaction.transaction_type == "expense",
+        Category.category_type == "expense",
+        Transaction.occurred_at >= start,
+        Transaction.occurred_at < end,
+        Transaction.transfer_id.is_(None),
+        Transaction.transfer_reversal_id.is_(None),
+    ]
+    if basis == "adjusted":
+        category_conditions.extend([
+            Transaction.reversal_of_transaction_id.is_(None),
+            Transaction.id.not_in(reversed_transaction_ids),
+        ])
     category_result = await session.execute(
         select(
             Category.id,
@@ -174,16 +194,7 @@ async def get_finance_summary(
             func.sum(Transaction.amount).label("amount"),
         )
         .join(Category, Transaction.category_id == Category.id)
-        .where(
-            Transaction.user_id == user.id,
-            Transaction.transaction_type == "expense",
-            Transaction.occurred_at >= start,
-            Transaction.occurred_at < end,
-            Transaction.transfer_id.is_(None),
-            Transaction.transfer_reversal_id.is_(None),
-            Transaction.reversal_of_transaction_id.is_(None),
-            Transaction.id.not_in(reversed_transaction_ids),
-        )
+        .where(*category_conditions)
         .group_by(Category.id, Category.name, Transaction.currency)
         .order_by(Transaction.currency, func.sum(Transaction.amount).desc(), Category.name)
     )
@@ -200,6 +211,7 @@ async def get_finance_summary(
     return FinanceSummaryResponse(
         start_date=start_date,
         end_date=end_date,
+        reporting_basis=basis,
         totals_by_currency=totals_by_currency,
         account_balances=account_balances,
         spending_by_category=spending_by_category,

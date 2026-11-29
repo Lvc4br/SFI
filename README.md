@@ -170,4 +170,11 @@ As migrations PostgreSQL são verificadas na CI com um banco efêmero; não exec
 
 ## Status
 
-**Fase 2 — núcleo financeiro em evolução.** A fundação Web/API, autenticação com rotação e revogação de sessões, contas, categorias, movimentações, saldos, resumo financeiro, orçamentos mensais, transferências, histórico paginado, estornos auditáveis, recorrências, projeções de fluxo de caixa e filtros avançados no histórico foram integrados após CI aprovado. As migrations ainda não foram aplicadas ao banco Neon. Permanecem pendentes, entre outros, conciliação, importação de extratos, regras completas de cartão, dashboard visual e clientes Desktop/Mobile. O produto ainda não está pronto para produção.
+**Fase 2 — núcleo financeiro em evolução.** A fundação Web/API, autenticação com rotação e revogação de sessões, contas, categorias, movimentações, saldos, resumo financeiro, orçamentos mensais, transferências, histórico paginado, estornos auditáveis, recorrências, projeções de fluxo de caixa e filtros avançados no histórico foram integrados após CI aprovado. No ambiente Neon de desenvolvimento isolado, as migrations foram aplicadas até `0010_shopping_lists`; o banco de produção permanece separado e não deve ser usado em testes. Permanecem pendentes, entre outros, conciliação, importação de extratos, importação CSV/XLSX, leitura fiscal XML/OCR, regras completas de cartão, gráficos do dashboard e clientes Desktop/Mobile. O produto ainda não está pronto para produção.
+
+
+### Preservação funcional e estado do desenvolvimento
+
+A interface atual mantém autenticação, contas, categorias, movimentações, filtros/paginação, transferências com reversão compensatória, orçamentos, recorrências, previsão de fluxo de caixa e listas de compras. Consulte o [plano de redesign e matriz de preservação](docs/design/SFI-REDESIGN-PLAN.md) antes de alterar telas ou contratos. Melhorias visuais devem preservar essas operações e seus testes.
+
+O dashboard já recebe totais por moeda e despesas por categoria; gráficos de evolução temporal exigem agregação histórica real na API. Importação CSV/XLSX e leitura de notas fiscais XML/OCR ainda não estão implementadas. Não apresentar essas capacidades como disponíveis até que o fluxo completo, com validação e revisão humana, esteja concluído.

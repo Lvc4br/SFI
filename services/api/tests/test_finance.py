@@ -419,6 +419,14 @@ def test_transaction_reversal_is_compensating_and_cannot_be_repeated(client):
     assert reversal.status_code == 201
     assert reversal.json()["reversal_transaction"]["transaction_type"] == "income"
     assert reversal.json()["reversal_transaction"]["amount"] == "42.90"
+    retry = client.post(
+        f"/api/v1/finance/transactions/{original.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "reversal-compensate-key-01"},
+    )
+    assert retry.status_code == 200
+    assert retry.json()["reversal_transaction"]["id"] == reversal.json()["reversal_transaction"]["id"]
+
     repeated = client.post(
         f"/api/v1/finance/transactions/{original.json()['id']}/reverse",
         headers=headers,

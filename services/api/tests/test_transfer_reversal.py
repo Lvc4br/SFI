@@ -70,6 +70,14 @@ def test_transfer_reversal_compensates_both_accounts_atomically(client):
     assert history.json()[0]["reversal_id"] == reversal.json()["reversal_id"]
     assert history.json()[0]["reversed_at"] is not None
 
+    retry = client.post(
+        f"/api/v1/finance/transfers/{transfer.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "paired-transfer-reversal-001"},
+    )
+    assert retry.status_code == 200
+    assert retry.json()["reversal_id"] == reversal.json()["reversal_id"]
+
     duplicate = client.post(
         f"/api/v1/finance/transfers/{transfer.json()['id']}/reverse",
         headers=headers,

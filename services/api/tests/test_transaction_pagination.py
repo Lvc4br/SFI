@@ -10,7 +10,7 @@ def client(test_client):
 def register(client: TestClient, email: str) -> str:
     response = client.post(
         "/api/v1/auth/register",
-        json={"email": email, "password": "senha-forte-teste-123"},
+        json={"email": email, "password": "SenhaTeste123"},
     )
     assert response.status_code == 201
     return response.json()["access_token"]

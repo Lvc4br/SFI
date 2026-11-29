@@ -27,6 +27,22 @@ def _apply_row_level_security_context(session, transaction, connection):
             {"user_id": str(user_id)},
         )
 
+RLS_REQUIRED_TABLES = (
+    "users",
+    "accounts",
+    "categories",
+    "transactions",
+    "transfers",
+    "budgets",
+    "recurrences",
+    "revoked_access_tokens",
+    "refresh_tokens",
+    "shopping_lists",
+    "shopping_list_items",
+    "transfer_reversals",
+)
+
+
 settings = get_settings()
 _engine = None
 _session_factory = None
@@ -123,6 +139,36 @@ async def check_database() -> bool:
             row.runtime_user != settings.database_runtime_role or row.bypasses_rls
         ):
             raise RuntimeError("A conexão não está usando o papel de runtime sem BYPASSRLS.")
+        if settings.database_runtime_role:
+            table_names = ", ".join(f"'{table}'" for table in RLS_REQUIRED_TABLES)
+            secured_tables = await session.scalar(
+                text(
+                    f"""
+                    SELECT COUNT(*)
+                    FROM pg_class AS relation
+                    JOIN pg_namespace AS schema ON schema.oid = relation.relnamespace
+                    WHERE schema.nspname = 'public'
+                      AND relation.relname IN ({table_names})
+                      AND relation.relrowsecurity
+                      AND relation.relforcerowsecurity
+                    """
+                )
+            )
+            policy_tables = await session.scalar(
+                text(
+                    f"""
+                    SELECT COUNT(DISTINCT tablename)
+                    FROM pg_policies
+                    WHERE schemaname = 'public'
+                      AND tablename IN ({table_names})
+                      AND policyname = 'sfi_user_isolation'
+                    """
+                )
+            )
+            if secured_tables != len(RLS_REQUIRED_TABLES) or policy_tables != len(
+                RLS_REQUIRED_TABLES
+            ):
+                raise RuntimeError("As políticas RLS obrigatórias não estão ativas em todas as tabelas.")
     return True
 
 

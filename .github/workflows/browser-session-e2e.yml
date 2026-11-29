@@ -82,7 +82,7 @@ jobs:
 
       - name: Start web preview
         run: |
-          nohup pnpm --filter @sfi/web preview --host 127.0.0.1 --port 4173 >/tmp/sfi-web.log 2>&1 &
+          nohup pnpm --filter @sfi/web exec vite preview --host 127.0.0.1 --port 4173 >/tmp/sfi-web.log 2>&1 &
 
       - name: Wait for services
         run: |

@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
@@ -197,7 +198,10 @@ async def create_recurrence(
                 Recurrence.idempotency_key == payload.idempotency_key,
             )
         )
-        if existing is not None and _recurrence_matches_payload(existing, payload, account.currency):
+        if (
+            existing is not None
+            and _recurrence_matches_payload(existing, payload, account.currency)
+        ):
             response.status_code = status.HTTP_200_OK
             return RecurrenceResponse.model_validate(existing)
         raise HTTPException(

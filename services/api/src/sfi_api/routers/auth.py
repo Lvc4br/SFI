@@ -1,5 +1,6 @@
 import hashlib
 import logging
+import jwt
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -351,7 +352,7 @@ async def session_login(
 ) -> dict:
     _require_session_csrf(request)
     tokens = await login(request, payload, session)
-    _set_session_cookies(response, tokens)
+    _set_session_cookies(response, tokens, request.cookies.get(_SESSION_CSRF_COOKIE))
     return {"user": tokens.user.model_dump(mode="json"), "expires_in": tokens.expires_in}
 
 
@@ -378,6 +379,7 @@ async def session_logout(
 ) -> None:
     _require_session_csrf(request)
     refresh_token = request.cookies.get(_SESSION_REFRESH_COOKIE)
+    tenant_user_id: uuid.UUID | None = None
     if refresh_token:
         token_hash = _hash_refresh_token(refresh_token)
         await set_refresh_token_context(session, token_hash)
@@ -388,6 +390,7 @@ async def session_logout(
         )
         stored = result.scalar_one_or_none()
         if stored is not None:
+            tenant_user_id = stored.user_id
             await set_tenant_context(session, stored.user_id)
             await session.execute(
                 update(RefreshToken)
@@ -398,7 +401,28 @@ async def session_logout(
                 )
                 .values(revoked_at=datetime.now(UTC))
             )
-            await session.commit()
+
+    access_token = request.cookies.get(_SESSION_ACCESS_COOKIE)
+    if access_token:
+        try:
+            access_payload = decode_access_token(access_token)
+            access_user_id = uuid.UUID(access_payload["sub"])
+        except (jwt.PyJWTError, ValueError, KeyError):
+            access_payload = None
+            access_user_id = None
+        if access_payload is not None and access_user_id is not None:
+            if tenant_user_id is None:
+                await set_tenant_context(session, access_user_id)
+            session.add(
+                RevokedAccessToken(
+                    user_id=access_user_id,
+                    jti=access_payload["jti"],
+                    expires_at=datetime.fromtimestamp(access_payload["exp"], UTC),
+                )
+            )
+
+    if tenant_user_id is not None or access_token:
+        await session.commit()
     _clear_session_cookies(response)
 
 

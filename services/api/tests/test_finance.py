@@ -536,7 +536,7 @@ def test_summary_keeps_historical_reversals_and_offers_adjusted_view(client):
             "transaction_type": "expense",
             "amount": "25.00",
             "description": "Despesa corrigida",
-            "occurred_at": "2026-11-15T12:00:00+00:00",
+            "occurred_at": occurred_at,
             "idempotency_key": "summary-ledger-expense-001",
         },
     )
@@ -550,7 +550,7 @@ def test_summary_keeps_historical_reversals_and_offers_adjusted_view(client):
             "destination_account_id": destination.json()["id"],
             "amount": "40.00",
             "description": "Reserva",
-            "occurred_at": "2026-11-15T12:00:00+00:00",
+            "occurred_at": occurred_at,
             "idempotency_key": "summary-ledger-transfer-001",
         },
     )

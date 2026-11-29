@@ -920,7 +920,7 @@ def test_summary_preserves_historical_and_adjusted_reversal_views(client):
             "category_id": category.json()["id"],
             "transaction_type": "expense",
             "amount": "100.00",
-            "description": "Despesa de outubro",
+            "description": "Despesa do mês anterior",
             "occurred_at": original_occurred_at,
             "idempotency_key": "basis-original-expense-001",
         },
@@ -959,10 +959,10 @@ def test_summary_preserves_historical_and_adjusted_reversal_views(client):
     )
 
     assert previous_month_historical.status_code == 200
-    assert october_historical.json()["totals_by_currency"][0]["expense_total"] == "100.00"
+    assert previous_month_historical.json()["totals_by_currency"][0]["expense_total"] == "100.00"
     assert previous_month_adjusted.status_code == 200
-    assert october_adjusted.json()["totals_by_currency"] == []
+    assert previous_month_adjusted.json()["totals_by_currency"] == []
     assert current_month_historical.status_code == 200
-    assert november_historical.json()["totals_by_currency"][0]["income_total"] == "100.00"
+    assert current_month_historical.json()["totals_by_currency"][0]["income_total"] == "100.00"
     assert current_month_adjusted.status_code == 200
-    assert november_adjusted.json()["totals_by_currency"] == []
+    assert current_month_adjusted.json()["totals_by_currency"] == []

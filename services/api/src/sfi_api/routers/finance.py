@@ -339,7 +339,10 @@ async def create_transaction(
                 Transaction.idempotency_key == payload.idempotency_key,
             )
         )
-        if existing is not None and _transaction_matches_payload(existing, payload, account.currency):
+        if (
+            existing is not None
+            and _transaction_matches_payload(existing, payload, account.currency)
+        ):
             response.status_code = status.HTTP_200_OK
             return TransactionResponse.model_validate(existing)
         raise HTTPException(

@@ -126,7 +126,7 @@ def test_postgres_concurrent_transfer_reversals_are_atomic_and_idempotent(
         path = f"/api/v1/finance/transfers/{transfer.json()['id']}/reverse"
         payload = {"idempotency_key": "postgres-concurrent-transfer-reversal-001"}
 
-        responses = await parallel_posts(client, path, headers, payload)
+        responses = await parallel_posts_with_params(client, path, headers, payload)
 
         assert sorted(response.status_code for response in responses) == [200, 201]
         assert len({response.json()["reversal_id"] for response in responses}) == 1

@@ -32,6 +32,23 @@ class RefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=32, max_length=256)
 
 
+class PasswordForgotRequest(BaseModel):
+    email: str = Field(min_length=6, max_length=320)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", normalized):
+            raise ValueError("Informe um e-mail válido.")
+        return normalized
+
+
+class PasswordResetRequest(BaseModel):
+    token: str = Field(min_length=32, max_length=256)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=8, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)

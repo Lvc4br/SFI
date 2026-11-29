@@ -78,6 +78,14 @@ async def set_tenant_context(session: AsyncSession, user_id) -> None:
         )
 
 
+async def set_auth_email_context(session: AsyncSession, email: str) -> None:
+    if session.get_bind().dialect.name == "postgresql":
+        await session.execute(
+            text("SELECT set_config('app.auth_email', :email, true)"),
+            {"email": email},
+        )
+
+
 async def set_refresh_token_context(session: AsyncSession, token_hash: str) -> None:
     if session.get_bind().dialect.name == "postgresql":
         await session.execute(

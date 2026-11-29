@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sfi_api.config import get_settings
 from sfi_api.database import (
     get_session,
+    set_auth_email_context,
     set_refresh_token_context,
     set_tenant_context,
 )
@@ -85,7 +86,12 @@ async def register(
     if not jwt_is_configured():
         raise HTTPException(status_code=503, detail="Autenticação não configurada.")
 
-    user = User(email=payload.email, password_hash=hash_password(payload.password))
+    user = User(
+        id=uuid.uuid4(),
+        email=payload.email,
+        password_hash=hash_password(payload.password),
+    )
+    await set_tenant_context(session, user.id)
     session.add(user)
     try:
         await session.commit()
@@ -107,6 +113,7 @@ async def login(
     if not jwt_is_configured():
         raise HTTPException(status_code=503, detail="Autenticação não configurada.")
 
+    await set_auth_email_context(session, payload.email)
     result = await session.execute(select(User).where(User.email == payload.email))
     user = result.scalar_one_or_none()
     if user is None or not verify_password(payload.password, user.password_hash):

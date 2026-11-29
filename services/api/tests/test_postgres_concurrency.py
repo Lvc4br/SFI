@@ -2,7 +2,7 @@ import asyncio
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 
 from sfi_api.models.finance import Account
@@ -253,6 +253,18 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(postgres_test_run
 
         async with session_factory() as session:
             session.info["user_id"] = owner_id
+            role = await session.execute(
+                text(
+                    """
+                    SELECT current_user AS runtime_user,
+                           (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user)
+                               AS bypasses_rls
+                    """
+                )
+            )
+            role_row = role.one()
+            assert role_row.runtime_user == "sfi_runtime"
+            assert role_row.bypasses_rls is False
             rows = await session.scalars(select(Account))
             visible = rows.all()
             assert [str(row.user_id) for row in visible] == [owner_id]

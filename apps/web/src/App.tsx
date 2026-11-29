@@ -64,7 +64,7 @@ function App(){
   const [theme,setTheme]=useState<Theme>(readTheme); const [section,setSection]=useState<Section>("inicio");
   const [user,setUser]=useState<User|null>(null); const [authReady,setAuthReady]=useState(false);
   const [authMode,setAuthMode]=useState<"login"|"register">("login"); const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
-  const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState("");
+  const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState(""); const [showAuthPassword,setShowAuthPassword]=useState(false);
   const [summary,setSummary]=useState<Summary|null>(null); const [transactions,setTransactions]=useState<Transaction[]>([]); const [budgets,setBudgets]=useState<Budget[]>([]);
   const [accounts,setAccounts]=useState<Account[]>([]); const [categories,setCategories]=useState<Category[]>([]); const [transfers,setTransfers]=useState<TransferHistory[]>([]); const [recurrences,setRecurrences]=useState<Recurrence[]>([]); const [forecast,setForecast]=useState<Forecast|null>(null);
   const [dataBusy,setDataBusy]=useState(false); const [dataError,setDataError]=useState("");
@@ -407,7 +407,7 @@ function App(){
     <p className="auth-intro">{authMode==="login"?"Entre para acompanhar e organizar seu dinheiro.":"Crie seu acesso para organizar suas contas e movimentações."}</p>
     <form onSubmit={submitAuth} className="auth-form">
       <label htmlFor="email">E-mail</label><input id="email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="voce@exemplo.com"/>
-      <label htmlFor="password">Senha</label><input id="password" type="password" autoComplete={authMode==="login"?"current-password":"new-password"} required minLength={8} maxLength={15} value={password} onChange={e=>setPassword(e.target.value)} placeholder={authMode==="register"?"De 8 a 15 caracteres":"Sua senha"}/>
+      <label htmlFor="password">Senha</label><div className="password-field"><input id="password" type={showAuthPassword?"text":"password"} autoComplete={authMode==="login"?"current-password":"new-password"} required minLength={8} maxLength={15} value={password} onChange={e=>setPassword(e.target.value)} placeholder={authMode==="register"?"De 8 a 15 caracteres":"Sua senha"}/><button className="password-toggle" type="button" aria-controls="password" aria-pressed={showAuthPassword} aria-label={showAuthPassword?"Ocultar senha":"Mostrar senha"} onClick={()=>setShowAuthPassword(value=>!value)}>{showAuthPassword?"Ocultar":"Mostrar"}</button></div>
       <small className="field-hint">A senha deve ter entre 8 e 15 caracteres.</small>
       {authError&&<p className="form-error" role="alert">{authError}</p>}{authMessage&&<p className="form-success" role="status">{authMessage}</p>}
       <button className="primary-button auth-submit" disabled={authBusy}>{authBusy?"Aguarde…":authMode==="login"?"Entrar":"Criar minha conta"}</button>

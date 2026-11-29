@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -44,6 +44,8 @@ from sfi_api.security import (
     jwt_is_configured,
     verify_password,
 )
+from sfi_api.session_security import create_csrf_token, verify_csrf_token
+
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 logger = logging.getLogger(__name__)
@@ -251,6 +253,151 @@ async def _send_password_reset_email_safely(to_email: str, reset_url: str) -> No
         await send_password_reset_email(to_email, reset_url)
     except Exception:
         logger.exception("Falha ao enviar e-mail de recuperação de senha.")
+
+
+
+_SESSION_ACCESS_COOKIE = "sfi_access"
+_SESSION_REFRESH_COOKIE = "sfi_refresh"
+_SESSION_CSRF_COOKIE = "sfi_csrf"
+_SESSION_ACCESS_PATH = "/api/v1"
+_SESSION_REFRESH_PATH = "/api/v1/auth/session"
+
+
+def _session_cookie_options() -> dict:
+    settings = get_settings()
+    return {
+        "secure": settings.session_cookie_secure,
+        "samesite": settings.session_cookie_samesite,
+        "domain": settings.session_cookie_domain,
+    }
+
+
+def _set_session_cookies(response: Response, tokens: TokenResponse) -> None:
+    options = _session_cookie_options()
+    response.set_cookie(
+        _SESSION_ACCESS_COOKIE, tokens.access_token,
+        httponly=True, path=_SESSION_ACCESS_PATH,
+        max_age=tokens.expires_in, **options,
+    )
+    response.set_cookie(
+        _SESSION_REFRESH_COOKIE, tokens.refresh_token,
+        httponly=True, path=_SESSION_REFRESH_PATH,
+        max_age=get_settings().refresh_token_days * 86400, **options,
+    )
+    csrf = create_csrf_token()
+    response.set_cookie(
+        _SESSION_CSRF_COOKIE, csrf, httponly=False,
+        path=_SESSION_ACCESS_PATH, max_age=86400, **options,
+    )
+
+
+def _clear_session_cookies(response: Response) -> None:
+    options = _session_cookie_options()
+    response.delete_cookie(_SESSION_ACCESS_COOKIE, path=_SESSION_ACCESS_PATH, **options)
+    response.delete_cookie(_SESSION_REFRESH_COOKIE, path=_SESSION_REFRESH_PATH, **options)
+    response.delete_cookie(_SESSION_CSRF_COOKIE, path=_SESSION_ACCESS_PATH, **options)
+
+
+def _require_session_csrf(request: Request) -> None:
+    settings = get_settings()
+    origin = request.headers.get("origin")
+    if not origin or origin not in settings.parsed_cors_origins:
+        raise HTTPException(status_code=403, detail="Origem não autorizada.")
+    if not verify_csrf_token(
+        request.cookies.get(_SESSION_CSRF_COOKIE),
+        request.headers.get("X-CSRF-Token"),
+    ):
+        raise HTTPException(status_code=403, detail="Validação CSRF inválida.")
+
+
+@router.get("/session/csrf")
+async def session_csrf(response: Response) -> dict[str, str]:
+    token = create_csrf_token()
+    settings = get_settings()
+    response.set_cookie(
+        _SESSION_CSRF_COOKIE,
+        token,
+        httponly=False,
+        secure=settings.session_cookie_secure,
+        samesite=settings.session_cookie_samesite,
+        domain=settings.session_cookie_domain,
+        path=_SESSION_ACCESS_PATH,
+        max_age=86400,
+    )
+    return {"csrf_token": token}
+
+
+@router.post("/session/register", status_code=status.HTTP_201_CREATED)
+async def session_register(
+    request: Request,
+    response: Response,
+    payload: RegisterRequest,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> dict:
+    _require_session_csrf(request)
+    tokens = await register(request, payload, session)
+    _set_session_cookies(response, tokens)
+    return {"user": tokens.user.model_dump(mode="json"), "expires_in": tokens.expires_in}
+
+
+@router.post("/session/login")
+async def session_login(
+    request: Request,
+    response: Response,
+    payload: LoginRequest,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> dict:
+    _require_session_csrf(request)
+    tokens = await login(request, payload, session)
+    _set_session_cookies(response, tokens)
+    return {"user": tokens.user.model_dump(mode="json"), "expires_in": tokens.expires_in}
+
+
+@router.post("/session/refresh")
+async def session_refresh(
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> dict:
+    _require_session_csrf(request)
+    refresh_token = request.cookies.get(_SESSION_REFRESH_COOKIE)
+    if not refresh_token:
+        raise HTTPException(status_code=401, detail="Sessão expirada.")
+    tokens = await refresh(request, RefreshRequest(refresh_token=refresh_token), session)
+    _set_session_cookies(response, tokens)
+    return {"user": tokens.user.model_dump(mode="json"), "expires_in": tokens.expires_in}
+
+
+@router.post("/session/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def session_logout(
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> None:
+    _require_session_csrf(request)
+    refresh_token = request.cookies.get(_SESSION_REFRESH_COOKIE)
+    if refresh_token:
+        token_hash = _hash_refresh_token(refresh_token)
+        await set_refresh_token_context(session, token_hash)
+        result = await session.execute(
+            select(RefreshToken)
+            .where(RefreshToken.token_hash == token_hash)
+            .with_for_update()
+        )
+        stored = result.scalar_one_or_none()
+        if stored is not None:
+            await set_tenant_context(session, stored.user_id)
+            await session.execute(
+                update(RefreshToken)
+                .where(
+                    RefreshToken.family_id == stored.family_id,
+                    RefreshToken.user_id == stored.user_id,
+                    RefreshToken.revoked_at.is_(None),
+                )
+                .values(revoked_at=datetime.now(UTC))
+            )
+            await session.commit()
+    _clear_session_cookies(response)
 
 
 @router.post("/password/forgot", status_code=status.HTTP_202_ACCEPTED)

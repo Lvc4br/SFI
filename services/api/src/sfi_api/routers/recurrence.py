@@ -134,11 +134,13 @@ async def create_recurrence(
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> RecurrenceResponse:
+    user_id = user.id
     account = await session.scalar(
-        select(Account).where(Account.id == payload.account_id, Account.user_id == user.id)
+        select(Account).where(Account.id == payload.account_id, Account.user_id == user_id)
     )
     if account is None:
         raise HTTPException(status_code=404, detail="Conta não encontrada.")
+    account_currency = account.currency
     if account.account_type == "credit" and payload.transaction_type == "income":
         raise HTTPException(
             status_code=422,
@@ -149,7 +151,7 @@ async def create_recurrence(
         category = await session.scalar(
             select(Category).where(
                 Category.id == payload.category_id,
-                Category.user_id == user.id,
+                Category.user_id == user_id,
             )
         )
         if category is None:
@@ -162,12 +164,12 @@ async def create_recurrence(
 
     existing = await session.scalar(
         select(Recurrence).where(
-            Recurrence.user_id == user.id,
+            Recurrence.user_id == user_id,
             Recurrence.idempotency_key == payload.idempotency_key,
         )
     )
     if existing is not None:
-        if _recurrence_matches_payload(existing, payload, account.currency):
+        if _recurrence_matches_payload(existing, payload, account_currency):
             response.status_code = status.HTTP_200_OK
             return RecurrenceResponse.model_validate(existing)
         raise HTTPException(
@@ -176,12 +178,12 @@ async def create_recurrence(
         )
 
     recurrence = Recurrence(
-        user_id=user.id,
+        user_id=user_id,
         account_id=account.id,
         category_id=payload.category_id,
         transaction_type=payload.transaction_type,
         amount=payload.amount,
-        currency=account.currency,
+        currency=account_currency,
         description=payload.description,
         idempotency_key=payload.idempotency_key,
         frequency=payload.frequency,
@@ -197,13 +199,13 @@ async def create_recurrence(
         await session.rollback()
         existing = await session.scalar(
             select(Recurrence).where(
-                Recurrence.user_id == user.id,
+                Recurrence.user_id == user_id,
                 Recurrence.idempotency_key == payload.idempotency_key,
             )
         )
         if (
             existing is not None
-            and _recurrence_matches_payload(existing, payload, account.currency)
+            and _recurrence_matches_payload(existing, payload, account_currency)
         ):
             response.status_code = status.HTTP_200_OK
             return RecurrenceResponse.model_validate(existing)

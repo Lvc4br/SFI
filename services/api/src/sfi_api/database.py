@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 
 from sfi_api.config import get_settings
 
-
 @event.listens_for(Session, "after_begin")
 def _apply_row_level_security_context(session, transaction, connection):
     if connection.dialect.name != "postgresql":
@@ -25,11 +24,9 @@ def _apply_row_level_security_context(session, transaction, connection):
             {"user_id": str(user_id)},
         )
 
-
 settings = get_settings()
 _engine = None
 _session_factory = None
-
 
 def _async_database_url(value: str):
     url = make_url(value)
@@ -42,11 +39,9 @@ def _async_database_url(value: str):
     query.pop("channel_binding", None)
     return url.set(query=query)
 
-
 def _is_neon_pooler_url(value: str) -> bool:
     url = make_url(value)
     return bool(url.host and "-pooler" in url.host.lower())
-
 
 if settings.database_url:
     database_url = _async_database_url(settings.database_url)
@@ -67,8 +62,6 @@ if settings.database_url:
         expire_on_commit=False,
     )
 
-
-
 async def set_tenant_context(session: AsyncSession, user_id) -> None:
     session.info["user_id"] = str(user_id)
     if session.get_bind().dialect.name == "postgresql":
@@ -77,14 +70,12 @@ async def set_tenant_context(session: AsyncSession, user_id) -> None:
             {"user_id": str(user_id)},
         )
 
-
 async def set_auth_email_context(session: AsyncSession, email: str) -> None:
     if session.get_bind().dialect.name == "postgresql":
         await session.execute(
             text("SELECT set_config('app.auth_email', :email, true)"),
             {"email": email},
         )
-
 
 async def set_refresh_token_context(session: AsyncSession, token_hash: str) -> None:
     if session.get_bind().dialect.name == "postgresql":
@@ -93,13 +84,11 @@ async def set_refresh_token_context(session: AsyncSession, token_hash: str) -> N
             {"token_hash": token_hash},
         )
 
-
 async def get_session() -> AsyncIterator[AsyncSession]:
     if _session_factory is None:
         raise RuntimeError("SFI_DATABASE_URL não foi configurada.")
     async with _session_factory() as session:
         yield session
-
 
 async def check_database() -> bool:
     if _session_factory is None:
@@ -125,7 +114,6 @@ async def check_database() -> bool:
         ):
             raise RuntimeError("A conexão não está usando o papel de runtime sem BYPASSRLS.")
     return True
-
 
 async def dispose_database() -> None:
     if _engine is not None:

@@ -70,6 +70,10 @@ def postgres_test_runner(monkeypatch):
         "sfi_api.security.get_settings",
         lambda: Settings(jwt_secret_key="test-only-secret-key-with-at-least-32-bytes"),
     )
+    monkeypatch.setattr(
+        "sfi_api.database.settings.database_runtime_role",
+        "sfi_runtime",
+    )
 
     tenant_tables = (
         "accounts",

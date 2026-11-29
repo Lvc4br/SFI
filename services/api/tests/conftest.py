@@ -3,9 +3,8 @@ import os
 
 import httpx
 import pytest
-from sqlalchemy import event, text
-from sqlalchemy.engine import make_url
 from fastapi.testclient import TestClient
+from sqlalchemy import event, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -51,7 +50,15 @@ def postgres_test_runner(monkeypatch):
     if not database_url:
         pytest.skip("SFI_TEST_POSTGRES_URL não configurada.")
 
-    login_role = make_url(database_url).username
+    parsed_database_url = make_url(database_url)
+    database_name = parsed_database_url.database or ""
+    if not database_name.endswith(("_test", "_ci")):
+        raise RuntimeError(
+            "SFI_TEST_POSTGRES_URL precisa apontar para um banco com sufixo "
+            "'_test' ou '_ci'; o fixture recria todas as tabelas."
+        )
+
+    login_role = parsed_database_url.username
     if not login_role or not login_role.replace("_", "").isalnum():
         pytest.fail("O usuário de SFI_TEST_POSTGRES_URL precisa ser um identificador SQL simples.")
 

@@ -9,7 +9,7 @@ def client(test_client):
 def test_monthly_recurrence_forecast_clamps_month_end_without_creating_transactions(client):
     token_response = client.post(
         "/api/v1/auth/register",
-        json={"email": "recurrence-owner@example.com", "password": "senha-forte-teste-123"},
+        json={"email": "recurrence-owner@example.com", "password": "SenhaTeste123"},
     )
     assert token_response.status_code == 201
     headers = {"Authorization": f"Bearer {token_response.json()['access_token']}"}
@@ -82,7 +82,7 @@ def test_monthly_recurrence_forecast_clamps_month_end_without_creating_transacti
 def test_recurrence_pause_excludes_it_from_forecast(client):
     token_response = client.post(
         "/api/v1/auth/register",
-        json={"email": "recurrence-pause@example.com", "password": "senha-forte-teste-123"},
+        json={"email": "recurrence-pause@example.com", "password": "SenhaTeste123"},
     )
     headers = {"Authorization": f"Bearer {token_response.json()['access_token']}"}
     account = client.post(

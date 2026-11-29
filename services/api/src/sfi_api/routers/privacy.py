@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
 from sfi_api.models import (
+    Account,
     Budget,
     Category,
     Recurrence,

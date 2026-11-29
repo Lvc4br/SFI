@@ -96,17 +96,18 @@ async def register(
     if not jwt_is_configured():
         raise HTTPException(status_code=503, detail="Autenticação não configurada.")
 
+    client_identifier = request_client_identifier(request)
     await enforce_rate_limit(
         session,
-        scope="register_email",
-        identifier=payload.email,
+        scope="register_email_ip",
+        identifier=f"{payload.email}:{client_identifier}",
         limit=5,
         window_seconds=3600,
     )
     await enforce_rate_limit(
         session,
         scope="register_ip",
-        identifier=request_client_identifier(request),
+        identifier=client_identifier,
         limit=20,
         window_seconds=3600,
     )
@@ -138,17 +139,18 @@ async def login(
     if not jwt_is_configured():
         raise HTTPException(status_code=503, detail="Autenticação não configurada.")
 
+    client_identifier = request_client_identifier(request)
     await enforce_rate_limit(
         session,
-        scope="login_email",
-        identifier=payload.email,
+        scope="login_email_ip",
+        identifier=f"{payload.email}:{client_identifier}",
         limit=10,
         window_seconds=900,
     )
     await enforce_rate_limit(
         session,
         scope="login_ip",
-        identifier=request_client_identifier(request),
+        identifier=client_identifier,
         limit=30,
         window_seconds=900,
     )
@@ -258,17 +260,18 @@ async def forgot_password(
     background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> dict[str, str]:
+    client_identifier = request_client_identifier(request)
     await enforce_rate_limit(
         session,
-        scope="password_forgot_email",
-        identifier=payload.email,
+        scope="password_forgot_email_ip",
+        identifier=f"{payload.email}:{client_identifier}",
         limit=3,
         window_seconds=3600,
     )
     await enforce_rate_limit(
         session,
         scope="password_forgot_ip",
-        identifier=request_client_identifier(request),
+        identifier=client_identifier,
         limit=10,
         window_seconds=3600,
     )

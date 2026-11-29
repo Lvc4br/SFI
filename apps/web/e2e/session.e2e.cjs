@@ -13,9 +13,10 @@ function attachDiagnostics(page, label) {
   page.on("pageerror", (error) => {
     process.stdout.write(`[${label} pageerror] ${error.stack || error}\\n`);
   });
-  page.on("request", (request) => {
+  page.on("request", async (request) => {
     if (request.url().includes("/api/v1/auth/session/refresh")) {
-      const cookieNames = (request.headers().cookie || "")
+      const headers = await request.allHeaders();
+      const cookieNames = (headers.cookie || "")
         .split(";")
         .map((part) => part.split("=")[0].trim())
         .filter(Boolean);
@@ -29,7 +30,11 @@ function attachDiagnostics(page, label) {
     if (response.url().includes("/api/v1/auth/")) {
       process.stdout.write(`[${label} response] ${response.status()} ${response.request().method()} ${response.url()}\\n`);
       if (response.url().includes("/session/refresh") && response.status() >= 400) {
-        process.stdout.write(`[${label} refresh error] ${await response.text()}\\n`);
+        try {
+          process.stdout.write(`[${label} refresh error] ${await response.text()}\\n`);
+        } catch (error) {
+          process.stdout.write(`[${label} refresh body unavailable] ${String(error)}\\n`);
+        }
       }
     }
   });

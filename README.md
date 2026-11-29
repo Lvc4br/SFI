@@ -110,6 +110,7 @@ O script confirma o host de destino e pede que você digite `APLICAR`; depois ex
 - [Fase 2.5 — recorrências e projeção de fluxo de caixa](docs/PHASE_2_5_RECURRENCES_FORECAST.md)
 - [Fase 2.6 — estorno pareado de transferências](docs/PHASE_2_6_PAIRED_TRANSFER_REVERSALS.md)
 - [Fase 2.7 — filtros do histórico de movimentações](docs/PHASE_2_7_TRANSACTION_FILTERS.md)
+- [Fase 2.8 — indicadores visuais do dashboard](docs/PHASE_2_8_DASHBOARD_INSIGHTS.md)
 
 ## Executar localmente (ambiente de desenvolvimento)
 

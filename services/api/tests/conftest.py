@@ -1,4 +1,5 @@
 import asyncio
+import os
 
 import pytest
 from fastapi.testclient import TestClient
@@ -37,3 +38,44 @@ def test_client(tmp_path, monkeypatch):
 
     app.dependency_overrides.clear()
     asyncio.run(engine.dispose())
+
+
+
+@pytest.fixture
+def postgres_test_client(monkeypatch):
+    database_url = os.getenv("SFI_TEST_POSTGRES_URL")
+    if not database_url:
+        pytest.skip("SFI_TEST_POSTGRES_URL não configurada.")
+
+    engine = create_async_engine(database_url, pool_size=5, max_overflow=5)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def reset_database():
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.drop_all)
+            await connection.run_sync(Base.metadata.create_all)
+
+    asyncio.run(reset_database())
+
+    async def override_session():
+        async with factory() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override_session
+    monkeypatch.setattr(
+        "sfi_api.security.get_settings",
+        lambda: Settings(jwt_secret_key="test-only-secret-key-with-at-least-32-bytes"),
+    )
+
+    try:
+        with TestClient(app) as client:
+            yield client
+    finally:
+        app.dependency_overrides.clear()
+
+        async def dispose_database():
+            async with engine.begin() as connection:
+                await connection.run_sync(Base.metadata.drop_all)
+            await engine.dispose()
+
+        asyncio.run(dispose_database())

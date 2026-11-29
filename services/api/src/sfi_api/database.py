@@ -68,6 +68,24 @@ if settings.database_url:
     )
 
 
+
+async def set_tenant_context(session: AsyncSession, user_id) -> None:
+    session.info["user_id"] = str(user_id)
+    if session.get_bind().dialect.name == "postgresql":
+        await session.execute(
+            text("SELECT set_config('app.user_id', :user_id, true)"),
+            {"user_id": str(user_id)},
+        )
+
+
+async def set_refresh_token_context(session: AsyncSession, token_hash: str) -> None:
+    if session.get_bind().dialect.name == "postgresql":
+        await session.execute(
+            text("SELECT set_config('app.refresh_token_hash', :token_hash, true)"),
+            {"token_hash": token_hash},
+        )
+
+
 async def get_session() -> AsyncIterator[AsyncSession]:
     if _session_factory is None:
         raise RuntimeError("SFI_DATABASE_URL não foi configurada.")

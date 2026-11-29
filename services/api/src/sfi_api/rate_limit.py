@@ -2,7 +2,7 @@ import hashlib
 import hmac
 from datetime import UTC, datetime, timedelta
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from sqlalchemy import delete, text
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -89,6 +89,6 @@ async def enforce_rate_limit(
         )
 
 
-def request_client_identifier(request) -> str:
+def request_client_identifier(request: Request) -> str:
     client = request.client
     return client.host if client is not None and client.host else "unknown"

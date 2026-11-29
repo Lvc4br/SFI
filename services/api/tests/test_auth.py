@@ -6,6 +6,8 @@ from sfi_api.config import Settings
 
 
 @pytest.fixture
+
+
 def client(test_client):
     return test_client
 
@@ -36,6 +38,8 @@ def test_register_login_and_authenticated_profile(client):
 
 
 @pytest.mark.parametrize("password", ["12345678", "x" * 128])
+
+
 def test_registration_accepts_password_length_boundaries(client, password):
     email = f"boundary-{len(password)}@example.com"
     response = client.post(
@@ -200,8 +204,6 @@ def test_logout_does_not_revoke_another_users_refresh_family(client):
     assert second_refresh.status_code == 200
 
 
-
-
 def test_change_password_invalidates_all_access_and_refresh_tokens(client):
     registered = client.post(
         "/api/v1/auth/register",
@@ -288,7 +290,6 @@ def test_logout_all_revokes_every_session_for_the_user(client):
     ).status_code == 200
 
 
-
 def test_password_recovery_is_generic_one_time_and_revokes_sessions(client, monkeypatch):
     registered = client.post(
         "/api/v1/auth/register",
@@ -361,7 +362,6 @@ def test_password_reset_rejects_unknown_token(client):
     assert response.status_code == 400
 
 
-
 def test_login_rate_limit_blocks_repeated_attempts(client):
     payload = {
         "email": "rate-limit-login@example.com",
@@ -387,7 +387,6 @@ def test_password_recovery_rate_limit_is_generic_and_bounded(client):
 
     blocked = client.post("/api/v1/auth/password/forgot", json=payload)
     assert blocked.status_code == 429
-
 
 
 def test_change_password_rate_limit_blocks_repeated_password_guesses(client):

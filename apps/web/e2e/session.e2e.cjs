@@ -75,7 +75,7 @@ async function waitForAuthenticated(page, label) {
     assert.ok(initialRefreshCookie, "refresh cookie must be present");
     assert.ok(csrfCookie, "CSRF cookie must be present");
     assert.equal(accessCookie.httpOnly, true, "access cookie must be HttpOnly");
-    assert.equal(refreshCookie.httpOnly, true, "refresh cookie must be HttpOnly");
+    assert.equal(initialRefreshCookie.httpOnly, true, "refresh cookie must be HttpOnly");
     assert.equal(csrfCookie.httpOnly, false, "CSRF cookie must remain readable by the app");
 
     const directRefresh = await page.evaluate(async (apiUrl) => {

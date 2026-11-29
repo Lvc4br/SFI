@@ -9,7 +9,6 @@ from sqlalchemy.exc import DBAPIError
 from sfi_api.models.finance import Account
 from sfi_api.models.user import User
 
-
 async def register(client: httpx.AsyncClient, email: str) -> dict:
     response = await client.post(
         "/api/v1/auth/register",
@@ -17,7 +16,6 @@ async def register(client: httpx.AsyncClient, email: str) -> dict:
     )
     assert response.status_code == 201
     return response.json()
-
 
 async def parallel_posts(
     client: httpx.AsyncClient, path: str, headers: dict, payload: dict
@@ -27,7 +25,6 @@ async def parallel_posts(
         client.post(path, headers=headers, json=payload),
     )
 
-
 async def parallel_posts_with_params(
     client: httpx.AsyncClient, path: str, headers: dict, params: dict
 ):
@@ -35,7 +32,6 @@ async def parallel_posts_with_params(
         client.post(path, headers=headers, params=params),
         client.post(path, headers=headers, params=params),
     )
-
 
 def test_postgres_concurrent_transaction_retries_create_one_row(postgres_test_runner):
     async def scenario(client, session_factory):
@@ -65,7 +61,6 @@ def test_postgres_concurrent_transaction_retries_create_one_row(postgres_test_ru
         assert len(listing.json()) == 1
 
     postgres_test_runner(scenario)
-
 
 def test_postgres_concurrent_transaction_reversals_create_one_compensation(
     postgres_test_runner,
@@ -101,7 +96,6 @@ def test_postgres_concurrent_transaction_reversals_create_one_compensation(
         assert len(listing.json()) == 2
 
     postgres_test_runner(scenario)
-
 
 def test_postgres_concurrent_transfer_reversals_are_atomic_and_idempotent(
     postgres_test_runner,
@@ -143,8 +137,6 @@ def test_postgres_concurrent_transfer_reversals_are_atomic_and_idempotent(
 
     postgres_test_runner(scenario)
 
-
-
 def test_postgres_concurrent_transfer_creation_is_atomic_and_idempotent(
     postgres_test_runner,
 ):
@@ -180,8 +172,6 @@ def test_postgres_concurrent_transfer_creation_is_atomic_and_idempotent(
         assert len(listing.json()) == 2
 
     postgres_test_runner(scenario)
-
-
 
 def test_postgres_concurrent_shopping_completion_creates_one_expense(postgres_test_runner):
     async def scenario(client, session_factory):
@@ -221,8 +211,6 @@ def test_postgres_concurrent_shopping_completion_creates_one_expense(postgres_te
         assert len(listing.json()) == 1
 
     postgres_test_runner(scenario)
-
-
 
 def test_postgres_rls_isolates_tenant_rows_without_api_filters(postgres_test_runner):
     async def scenario(client, session_factory):
@@ -314,8 +302,6 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(postgres_test_run
 
     postgres_test_runner(scenario)
 
-
-
 def test_postgres_refresh_token_rotation_works_with_rls(postgres_test_runner):
     async def scenario(client, session_factory):
         registered = await register(client, "pg-refresh-rls@example.com")
@@ -341,8 +327,6 @@ def test_postgres_refresh_token_rotation_works_with_rls(postgres_test_runner):
         assert current.status_code == 401
 
     postgres_test_runner(scenario)
-
-
 
 def test_postgres_refresh_token_rotation_works_under_rls(postgres_test_runner):
     async def scenario(client, session_factory):

@@ -1,4 +1,5 @@
 import asyncio
+import uuid
 
 import httpx
 import pytest
@@ -244,6 +245,7 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(postgres_test_run
         other = await register(client, "pg-rls-other@example.com")
         owner_id = owner["user"]["id"]
         other_id = other["user"]["id"]
+        other_uuid = uuid.UUID(other_id)
         owner_headers = {"Authorization": f"Bearer {owner['access_token']}"}
         other_headers = {"Authorization": f"Bearer {other['access_token']}"}
 
@@ -299,7 +301,7 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(postgres_test_run
             session.info["user_id"] = owner_id
             session.add(
                 Account(
-                    user_id=other_id,
+                    user_id=other_uuid,
                     name="Inserção cruzada",
                     account_type="checking",
                     currency="BRL",

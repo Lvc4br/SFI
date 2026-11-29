@@ -17,7 +17,7 @@ function attachDiagnostics(page, label) {
     process.stdout.write(`[${label} requestfailed] ${request.method()} ${request.url()} ${request.failure()?.errorText || ""}\\n`);
   });
   page.on("response", (response) => {
-    if (/\\/auth\\/(me|session)/.test(response.url())) {
+    if (response.url().includes("/api/v1/auth/")) {
       process.stdout.write(`[${label} response] ${response.status()} ${response.request().method()} ${response.url()}\\n`);
     }
   });

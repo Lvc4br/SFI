@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { clearTokens, request, saveTokens, token } from "./api";
+import { formatMoney as money, parseMoney } from "./finance-utils.js";
 
 type Theme = "light" | "dark";
 type Section = "inicio" | "movimentacoes" | "planejar" | "perfil";
@@ -19,7 +20,6 @@ type Budget = {id:string;category_id:string;category_name:string;period:string;c
 type ShoppingItem = {id:string;shopping_list_id:string;category_id:string|null;name:string;quantity:string;estimated_unit_price:string|null;actual_total:string|null;is_completed:boolean;expense_transaction_id:string|null;completed_at:string|null;created_at:string};
 type ShoppingList = {id:string;name:string;created_at:string;estimated_total:string;actual_total:string;completed_items:number;items:ShoppingItem[]};
 type TransactionPage = {items:Transaction[];total:number;limit:number;offset:number};
-import { formatMoney as money, parseMoney } from "./finance-utils.js";
 
 type ManagementTarget = {kind:"account"|"category"|"budget";id:string;title:string;label:string;value:string};
 

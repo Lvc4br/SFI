@@ -495,3 +495,78 @@ def test_browser_csrf_bootstrap_keeps_existing_token_stable(client):
     second = client.get("/api/v1/auth/session/csrf")
     assert second.json()["csrf_token"] == token
     assert second.cookies.get("sfi_csrf") == token
+
+def test_browser_session_change_password_clears_auth_cookies_and_allows_relogin(client):
+    csrf = client.get("/api/v1/auth/session/csrf").json()["csrf_token"]
+    headers = {"Origin": "http://localhost:5173", "X-CSRF-Token": csrf}
+    registered = client.post(
+        "/api/v1/auth/session/register",
+        headers=headers,
+        json={"email": "browser-password-change@example.com", "password": "Original123"},
+    )
+    assert registered.status_code == 201
+    old_access = client.cookies.get("sfi_access")
+
+    changed = client.post(
+        "/api/v1/auth/change-password",
+        headers=headers,
+        json={"current_password": "Original123", "new_password": "NovaForte456"},
+    )
+    assert changed.status_code == 204
+    assert client.cookies.get("sfi_access") is None
+    assert client.cookies.get("sfi_refresh") is None
+    assert client.cookies.get("sfi_csrf") == csrf
+    assert client.get("/api/v1/auth/me").status_code == 401
+
+    old_access_profile = client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {old_access}"},
+    )
+    assert old_access_profile.status_code == 401
+
+    old_password = client.post(
+        "/api/v1/auth/session/login",
+        headers=headers,
+        json={"email": "browser-password-change@example.com", "password": "Original123"},
+    )
+    assert old_password.status_code == 401
+    new_password = client.post(
+        "/api/v1/auth/session/login",
+        headers=headers,
+        json={"email": "browser-password-change@example.com", "password": "NovaForte456"},
+    )
+    assert new_password.status_code == 200
+    assert client.cookies.get("sfi_access")
+    assert client.cookies.get("sfi_refresh")
+
+
+def test_browser_session_logout_all_revokes_all_sessions_and_clears_cookies(client):
+    csrf = client.get("/api/v1/auth/session/csrf").json()["csrf_token"]
+    headers = {"Origin": "http://localhost:5173", "X-CSRF-Token": csrf}
+    registered = client.post(
+        "/api/v1/auth/session/register",
+        headers=headers,
+        json={"email": "browser-logout-all@example.com", "password": "Original123"},
+    )
+    assert registered.status_code == 201
+    second_session = client.post(
+        "/api/v1/auth/login",
+        json={"email": "browser-logout-all@example.com", "password": "Original123"},
+    )
+    assert second_session.status_code == 200
+
+    logged_out = client.post("/api/v1/auth/logout-all", headers=headers)
+    assert logged_out.status_code == 204
+    assert client.cookies.get("sfi_access") is None
+    assert client.cookies.get("sfi_refresh") is None
+    assert client.cookies.get("sfi_csrf") == csrf
+    assert client.get("/api/v1/auth/me").status_code == 401
+    assert client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {second_session.json()['access_token']}"},
+    ).status_code == 401
+    assert client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": second_session.json()["refresh_token"]},
+    ).status_code == 401
+

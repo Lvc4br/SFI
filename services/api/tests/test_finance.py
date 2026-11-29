@@ -882,3 +882,65 @@ def test_summary_rejects_unknown_iana_timezone(client):
         },
     )
     assert response.status_code == 422
+
+
+
+def test_summary_preserves_historical_and_adjusted_reversal_views(client):
+    token = register(client, "summary-reversal-basis@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta", "account_type": "checking"},
+    )
+    category = client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Despesas", "category_type": "expense"},
+    )
+    original = client.post(
+        "/api/v1/finance/transactions",
+        headers=headers,
+        json={
+            "account_id": account.json()["id"],
+            "category_id": category.json()["id"],
+            "transaction_type": "expense",
+            "amount": "100.00",
+            "description": "Despesa de outubro",
+            "occurred_at": "2026-10-15T12:00:00+00:00",
+            "idempotency_key": "basis-original-expense-001",
+        },
+    )
+    assert original.status_code == 201
+    reversal = client.post(
+        f"/api/v1/finance/transactions/{original.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "basis-reversal-001"},
+    )
+    assert reversal.status_code == 201
+
+    october_historical = client.get(
+        "/api/v1/finance/summary?start_date=2026-10-01&end_date=2026-10-31&basis=historical",
+        headers=headers,
+    )
+    october_adjusted = client.get(
+        "/api/v1/finance/summary?start_date=2026-10-01&end_date=2026-10-31&basis=adjusted",
+        headers=headers,
+    )
+    november_historical = client.get(
+        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30&basis=historical",
+        headers=headers,
+    )
+    november_adjusted = client.get(
+        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30&basis=adjusted",
+        headers=headers,
+    )
+
+    assert october_historical.status_code == 200
+    assert october_historical.json()["totals_by_currency"][0]["expense_total"] == "100.00"
+    assert october_adjusted.status_code == 200
+    assert october_adjusted.json()["totals_by_currency"] == []
+    assert november_historical.status_code == 200
+    assert november_historical.json()["totals_by_currency"][0]["income_total"] == "100.00"
+    assert november_adjusted.status_code == 200
+    assert november_adjusted.json()["totals_by_currency"] == []

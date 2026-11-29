@@ -413,7 +413,11 @@ async def session_logout(
         except (jwt.PyJWTError, ValueError, KeyError):
             access_payload = None
             access_user_id = None
-        if access_payload is not None and access_user_id is not None:
+        if (
+            access_payload is not None
+            and access_user_id is not None
+            and (tenant_user_id is None or tenant_user_id == access_user_id)
+        ):
             if tenant_user_id is None:
                 await set_tenant_context(session, access_user_id)
             session.add(
@@ -619,6 +623,7 @@ async def logout(
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
 async def change_password(
     request: Request,
+    response: Response,
     payload: ChangePasswordRequest,
     user: User = Depends(get_current_user),  # noqa: B008
     session: AsyncSession = Depends(get_session),  # noqa: B008
@@ -660,10 +665,12 @@ async def change_password(
         .values(revoked_at=now)
     )
     await session.commit()
+    _clear_session_cookies(response)
 
 
 @router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
 async def logout_all(
+    response: Response,
     user: User = Depends(get_current_user),  # noqa: B008
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> None:
@@ -677,3 +684,4 @@ async def logout_all(
         .values(revoked_at=datetime.now(UTC))
     )
     await session.commit()
+    _clear_session_cookies(response)

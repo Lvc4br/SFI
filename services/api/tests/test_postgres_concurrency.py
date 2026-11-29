@@ -225,6 +225,21 @@ def test_postgres_concurrent_shopping_completion_creates_one_expense(postgres_te
 
 def test_postgres_rls_isolates_tenant_rows_without_api_filters(postgres_test_runner):
     async def scenario(client, session_factory):
+        async with session_factory() as session:
+            role_state = (
+                await session.execute(
+                    text(
+                        """
+                        SELECT current_user AS runtime_user, role.rolbypassrls
+                        FROM pg_roles AS role
+                        WHERE role.rolname = current_user
+                        """
+                    )
+                )
+            ).one()
+            assert role_state.runtime_user == "sfi_runtime"
+            assert role_state.rolbypassrls is False
+
         owner = await register(client, "pg-rls-owner@example.com")
         other = await register(client, "pg-rls-other@example.com")
         owner_id = owner["user"]["id"]

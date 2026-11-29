@@ -5,7 +5,7 @@ type ApiTokenResponse = {
   user: { id: string; email: string; is_active: boolean; created_at: string };
 };
 
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+const API_URL = import.meta.env.VITE_API_URL ?? "";
 const API = API_URL + "/api/v1";
 function browserTimezone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"}catch{return "UTC"}}
 export function token(key:string){try{return sessionStorage.getItem("sfi-"+key)}catch{return null}}

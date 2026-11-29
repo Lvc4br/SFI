@@ -19,6 +19,7 @@ TENANT_TABLES = (
     "budgets",
     "recurrences",
     "revoked_access_tokens",
+    "refresh_tokens",
     "shopping_lists",
     "shopping_list_items",
     "transfer_reversals",
@@ -29,15 +30,20 @@ def upgrade() -> None:
     for table in TENANT_TABLES:
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
         op.execute(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
+        if table == "refresh_tokens":
+            policy = """
+                user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
+                OR token_hash = NULLIF(current_setting('app.refresh_token_hash', true), '')
+            """
+        else:
+            policy = """
+                user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
+            """
         op.execute(
             f"""
             CREATE POLICY sfi_user_isolation ON {table}
-            USING (
-                user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
-            )
-            WITH CHECK (
-                user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
-            )
+            USING ({policy})
+            WITH CHECK ({policy})
             """
         )
 

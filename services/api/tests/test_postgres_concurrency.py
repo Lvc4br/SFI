@@ -341,3 +341,31 @@ def test_postgres_refresh_token_rotation_works_with_rls(postgres_test_runner):
         assert current.status_code == 401
 
     postgres_test_runner(scenario)
+
+
+
+def test_postgres_refresh_token_rotation_works_under_rls(postgres_test_runner):
+    async def scenario(client, session_factory):
+        session = await register(client, "pg-refresh-rls@example.com")
+        first_refresh = session["refresh_token"]
+
+        rotated = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": first_refresh},
+        )
+        assert rotated.status_code == 200
+        second_refresh = rotated.json()["refresh_token"]
+
+        rotated_again = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": second_refresh},
+        )
+        assert rotated_again.status_code == 200
+
+        reused = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": first_refresh},
+        )
+        assert reused.status_code == 401
+
+    postgres_test_runner(scenario)

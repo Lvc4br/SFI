@@ -83,6 +83,7 @@ def postgres_test_runner(monkeypatch):
         "budgets",
         "recurrences",
         "revoked_access_tokens",
+        "refresh_tokens",
         "shopping_lists",
         "shopping_list_items",
         "transfer_reversals",
@@ -136,16 +137,22 @@ def postgres_test_runner(monkeypatch):
                         await connection.execute(
                             text(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
                         )
+                        policy = (
+                            """
+                            user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
+                            OR token_hash = NULLIF(
+                                current_setting('app.refresh_token_hash', true), ''
+                            )
+                            """
+                            if table == "refresh_tokens"
+                            else "user_id = NULLIF(current_setting('app.user_id', true), '')::uuid"
+                        )
                         await connection.execute(
                             text(
                                 f"""
                                 CREATE POLICY sfi_user_isolation ON {table}
-                                USING (
-                                    user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
-                                )
-                                WITH CHECK (
-                                    user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
-                                )
+                                USING ({policy})
+                                WITH CHECK ({policy})
                                 """
                             )
                         )

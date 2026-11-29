@@ -1,13 +1,20 @@
 import asyncio
+import hashlib
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 
-from sfi_api.database import check_database
+from sfi_api.database import (
+    check_database,
+    set_password_reset_context,
+    set_tenant_context,
+)
 from sfi_api.models.finance import Account
+from sfi_api.models.password_reset_token import PasswordResetToken
 from sfi_api.models.user import User
 
 
@@ -298,6 +305,29 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(
             session.info["user_id"] = owner_id
             users = await session.scalars(select(User))
             assert [str(row.id) for row in users.all()] == [owner_id]
+
+        reset_hash = hashlib.sha256(b"postgres-password-reset-token").hexdigest()
+        async with session_factory() as session:
+            await set_tenant_context(session, owner_id)
+            await set_password_reset_context(session, reset_hash)
+            session.add(
+                PasswordResetToken(
+                    user_id=uuid.UUID(owner_id),
+                    token_hash=reset_hash,
+                    expires_at=datetime.now(UTC) + timedelta(minutes=30),
+                )
+            )
+            await session.commit()
+
+        async with session_factory() as session:
+            session.info["user_id"] = other_id
+            rows = await session.scalars(select(PasswordResetToken))
+            assert rows.all() == []
+
+        async with session_factory() as session:
+            await set_password_reset_context(session, reset_hash)
+            rows = await session.scalars(select(PasswordResetToken))
+            assert len(rows.all()) == 1
 
         async with session_factory() as session:
             session.info["user_id"] = owner_id

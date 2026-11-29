@@ -419,7 +419,6 @@ def test_postgres_refresh_token_rotation_works_under_rls(postgres_test_runner):
     postgres_test_runner(scenario)
 
 
-
 def test_postgres_concurrent_login_rate_limit_is_atomic(postgres_test_runner):
     async def scenario(client, session_factory):
         payload = {

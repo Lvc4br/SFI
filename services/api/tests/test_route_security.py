@@ -28,10 +28,10 @@ def test_all_personal_finance_routes_require_authentication():
 
 def test_sensitive_auth_routes_require_an_authenticated_user():
     sensitive_paths = {
-        "/me",
-        "/logout",
-        "/change-password",
-        "/logout-all",
+        "/auth/me",
+        "/auth/logout",
+        "/auth/change-password",
+        "/auth/logout-all",
     }
     routes = {
         route.path: route

@@ -1,6 +1,6 @@
 import re
 from functools import lru_cache
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -28,9 +28,21 @@ class Settings(BaseSettings):
             return self
         if not self.database_url:
             raise ValueError("SFI_DATABASE_URL é obrigatória em produção.")
-        database_scheme = urlsplit(self.database_url).scheme
-        if database_scheme not in {"postgres", "postgresql", "postgresql+asyncpg"}:
-            raise ValueError("SFI_DATABASE_URL deve usar PostgreSQL em produção.")
+        database = urlsplit(self.database_url)
+        if (
+            database.scheme not in {"postgres", "postgresql", "postgresql+asyncpg"}
+            or not database.hostname
+        ):
+            raise ValueError("SFI_DATABASE_URL deve apontar para um servidor PostgreSQL.")
+        database_options = parse_qs(database.query)
+        sslmode = database_options.get("sslmode", [""])[0].lower()
+        ssl = database_options.get("ssl", [""])[0].lower()
+        if sslmode not in {"require", "verify-ca", "verify-full"} and ssl not in {
+            "true",
+            "1",
+            "require",
+        }:
+            raise ValueError("SFI_DATABASE_URL deve exigir TLS para PostgreSQL em produção.")
         if self.database_runtime_role != "sfi_runtime":
             raise ValueError("SFI_DATABASE_RUNTIME_ROLE deve ser sfi_runtime em produção.")
         if not self.jwt_secret_key or len(self.jwt_secret_key.encode("utf-8")) < 32:

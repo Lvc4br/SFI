@@ -11,11 +11,11 @@ def client(test_client):
 def test_transaction_filters_combine_and_keep_user_scope(client):
     owner = client.post(
         "/api/v1/auth/register",
-        json={"email": "filters-owner@example.com", "password": "senha-forte-teste-123"},
+        json={"email": "filters-owner@example.com", "password": "SenhaTeste123"},
     )
     other = client.post(
         "/api/v1/auth/register",
-        json={"email": "filters-other@example.com", "password": "senha-forte-teste-123"},
+        json={"email": "filters-other@example.com", "password": "SenhaTeste123"},
     )
     headers = {"Authorization": f"Bearer {owner.json()['access_token']}"}
     other_headers = {"Authorization": f"Bearer {other.json()['access_token']}"}
@@ -106,7 +106,7 @@ def test_transaction_filters_combine_and_keep_user_scope(client):
 def test_transaction_filters_reject_invalid_ranges_and_naive_datetimes(client):
     registered = client.post(
         "/api/v1/auth/register",
-        json={"email": "filters-validation@example.com", "password": "senha-forte-teste-123"},
+        json={"email": "filters-validation@example.com", "password": "SenhaTeste123"},
     )
     headers = {"Authorization": f"Bearer {registered.json()['access_token']}"}
 

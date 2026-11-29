@@ -1,4 +1,4 @@
-type ApiTokenResponse = {
+type ApiApiTokenResponse = {
   access_token: string;
   refresh_token: string;
   expires_in: number;
@@ -7,16 +7,9 @@ type ApiTokenResponse = {
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const API = API_URL + "/api/v1";
-const navigation: { id: Section; label: string; icon: string }[] = [
-  { id: "inicio", label: "Início", icon: "⌂" }, { id: "movimentacoes", label: "Movimentações", icon: "↕" },
-  { id: "planejar", label: "Planejar", icon: "▤" }, { id: "perfil", label: "Perfil", icon: "◎" },
-];
-import { formatMoney as money, parseMoney } from "./finance-utils.js";
-const dateLabel = (value:string) => new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(value));
-function readTheme(): Theme { try { const saved=localStorage.getItem("sfi-theme"); if(saved==="light"||saved==="dark")return saved; return matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"; } catch { return "light"; } }
 function browserTimezone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"}catch{return "UTC"}}
 export function token(key:string){try{return sessionStorage.getItem("sfi-"+key)}catch{return null}}
-export function saveTokens(data:TokenResponse){try{sessionStorage.setItem("sfi-access",data.access_token);sessionStorage.setItem("sfi-refresh",data.refresh_token)}catch{}}
+export function saveTokens(data:ApiTokenResponse){try{sessionStorage.setItem("sfi-access",data.access_token);sessionStorage.setItem("sfi-refresh",data.refresh_token)}catch{}}
 export function clearTokens(){try{sessionStorage.removeItem("sfi-access");sessionStorage.removeItem("sfi-refresh")}catch{}}
 let refreshInFlight:Promise<boolean>|null=null;
 async function refreshAccessToken():Promise<boolean>{
@@ -27,7 +20,7 @@ async function refreshAccessToken():Promise<boolean>{
       try{
         const response=await fetch(API+"/auth/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refresh_token:refresh})});
         if(!response.ok){clearTokens();return false}
-        const data=await response.json() as TokenResponse;saveTokens(data);return true;
+        const data=await response.json() as ApiTokenResponse;saveTokens(data);return true;
       }catch{clearTokens();return false}
       finally{refreshInFlight=null}
     })();

@@ -259,3 +259,10 @@ Este arquivo é a referência única para design e roadmap. Atualizar o conteúd
 - Padronizada a política de senha entre 8 e 15 caracteres na interface e nos schemas da API para cadastro, login e nova senha.
 - Campos da interface aplicam `minLength=8` e `maxLength=15`; a API valida os mesmos limites.
 - Testes de autenticação atualizados e adicionados para rejeitar senhas abaixo de 8 ou acima de 15 caracteres.
+
+
+### Correção da regressão de senha — 29/11/2026
+- A primeira CI após a política 8–15 falhou porque fixtures de oito módulos de teste ainda usavam a senha antiga com 21 caracteres; isso causou 30 falhas em cascata no cadastro e nos testes dependentes de autenticação.
+- Fixtures atualizadas para senhas dentro da política. Foram adicionados testes de fronteira aceitando exatamente 8 e 15 caracteres, além de rejeitar valores abaixo e acima dos limites no cadastro/login.
+- Interface e API mantêm a mesma regra para cadastro, login, senha atual e nova senha. Nenhuma migration de banco é necessária, pois a política é validada no contrato de entrada e hashes existentes não são alterados.
+- CI da correção em andamento; não considerar o gate aprovado até ambos os jobs terminarem com sucesso.

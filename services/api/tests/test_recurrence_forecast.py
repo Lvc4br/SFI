@@ -153,3 +153,80 @@ def test_recurrence_creation_returns_original_for_idempotent_retry(client):
         json={**payload, "amount": "90.00"},
     )
     assert conflicting.status_code == 409
+
+def test_forecast_enforces_global_occurrence_limit(client, monkeypatch):
+    monkeypatch.setattr(
+        "sfi_api.routers.recurrence.MAX_FORECAST_OCCURRENCES", 2
+    )
+    token_response = client.post(
+        "/api/v1/auth/register",
+        json={"email": "recurrence-cap@example.com", "password": "SenhaTeste123"},
+    )
+    headers = {"Authorization": f"Bearer {token_response.json()['access_token']}"}
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta", "account_type": "checking"},
+    )
+    recurrence = client.post(
+        "/api/v1/finance/recurrences",
+        headers=headers,
+        json={
+            "account_id": account.json()["id"],
+            "transaction_type": "expense",
+            "amount": "10.00",
+            "description": "Recorrência semanal",
+            "idempotency_key": "recurrence-global-cap-001",
+            "frequency": "weekly",
+            "start_date": "2027-01-01",
+        },
+    )
+    assert recurrence.status_code == 201
+
+    forecast = client.get(
+        "/api/v1/finance/cash-flow/forecast"
+        "?start_date=2027-01-01&end_date=2027-01-15",
+        headers=headers,
+    )
+    assert forecast.status_code == 422
+    assert forecast.json()["detail"] == "A projeção excede o limite de ocorrências."
+
+
+def test_forecast_limits_active_recurrence_count(client, monkeypatch):
+    monkeypatch.setattr(
+        "sfi_api.routers.recurrence.MAX_ACTIVE_FORECAST_RECURRENCES", 1
+    )
+    token_response = client.post(
+        "/api/v1/auth/register",
+        json={"email": "recurrence-count-cap@example.com", "password": "SenhaTeste123"},
+    )
+    headers = {"Authorization": f"Bearer {token_response.json()['access_token']}"}
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta", "account_type": "checking"},
+    )
+    for key in ("recurrence-active-cap-001", "recurrence-active-cap-002"):
+        created = client.post(
+            "/api/v1/finance/recurrences",
+            headers=headers,
+            json={
+                "account_id": account.json()["id"],
+                "transaction_type": "expense",
+                "amount": "10.00",
+                "description": "Recorrência mensal",
+                "idempotency_key": key,
+                "frequency": "monthly",
+                "start_date": "2027-01-01",
+            },
+        )
+        assert created.status_code == 201
+
+    forecast = client.get(
+        "/api/v1/finance/cash-flow/forecast"
+        "?start_date=2027-01-01&end_date=2027-01-31",
+        headers=headers,
+    )
+    assert forecast.status_code == 422
+    assert "limite de recorrências ativas" in forecast.json()["detail"]
+

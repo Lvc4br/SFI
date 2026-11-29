@@ -66,7 +66,7 @@ function App(){
   const [user,setUser]=useState<User|null>(null); const [authReady,setAuthReady]=useState(false);
   const [authMode,setAuthMode]=useState<"login"|"register">("login"); const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
   const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState(""); const [showAuthPassword,setShowAuthPassword]=useState(false);
-  const [summary,setSummary]=useState<Summary|null>(null); const [transactions,setTransactions]=useState<Transaction[]>([]); const [budgets,setBudgets]=useState<Budget[]>([]);
+  const [summary,setSummary]=useState<Summary|null>(null); const [reportingBasis,setReportingBasis]=useState<"historical"|"adjusted">("historical"); const [transactions,setTransactions]=useState<Transaction[]>([]); const [budgets,setBudgets]=useState<Budget[]>([]);
   const [accounts,setAccounts]=useState<Account[]>([]); const [categories,setCategories]=useState<Category[]>([]); const [transfers,setTransfers]=useState<TransferHistory[]>([]); const [recurrences,setRecurrences]=useState<Recurrence[]>([]); const [forecast,setForecast]=useState<Forecast|null>(null);
   const [dataBusy,setDataBusy]=useState(false); const [dataError,setDataError]=useState("");
   const [showBalance,setShowBalance]=useState(true);
@@ -126,7 +126,7 @@ function App(){
       const period=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
       const forecastEnd=new Date(now);forecastEnd.setDate(forecastEnd.getDate()+30);
       const [s,t,a,c,b,r,f,tr,sl]=await Promise.all([
-        request<Summary>("/finance/summary?start_date="+date(start)+"&end_date="+date(now)),
+        request<Summary>("/finance/summary?start_date="+date(start)+"&end_date="+date(now)+"&basis="+reportingBasis),
         request<TransactionPage>("/finance/transactions/page?limit=200&offset=0"),
         request<Account[]>("/finance/accounts"),request<Category[]>("/finance/categories"),
         request<Budget[]>("/finance/budgets?period="+period),
@@ -138,7 +138,7 @@ function App(){
       setSummary(s);setTransactions(t.items);setTransactionTotal(t.total);setActiveTransactionFilters("");setHasMore(t.offset+t.items.length<t.total);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingLists(sl);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
     }catch(error){setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.")}
     finally{setDataBusy(false)}
-  },[]);
+  },[reportingBasis]);
   useEffect(()=>{
     const access=token("access");
     if(!access){setAuthReady(true);return}
@@ -438,7 +438,7 @@ function App(){
           <section className="balance-panel"><div className="balance-copy"><span className="panel-label">SALDO DISPONÍVEL · CONTAS EM R$</span>
             <div className="balance-line"><h2>{showBalance?money(totalBalance):"R$ ••••••"}</h2><button className="balance-toggle" aria-label={showBalance?"Ocultar saldo":"Mostrar saldo"} onClick={()=>setShowBalance(v=>!v)}>{showBalance?"◉":"◎"}</button></div>
             <p>Saldo calculado a partir das suas contas e movimentações registradas.</p></div><div className="balance-art" aria-hidden="true"><span>R$</span><i>＋</i><b>−</b></div></section>
-          <section className="metric-grid"><article><span>Entradas no mês</span><strong className="positive">{totals?money(totals.income_total):money(0)}</strong></article><article><span>Saídas no mês</span><strong className="negative">{totals?money(totals.expense_total):money(0)}</strong></article><article><span>Resultado do mês</span><strong>{totals?money(totals.net_flow):money(0)}</strong></article></section>
+          <div className="section-heading"><div><span className="eyebrow">CRITÉRIO DO RELATÓRIO</span><h2>Como considerar os estornos</h2></div><div className="quick-actions" role="group" aria-label="Critério do relatório"><button type="button" className={reportingBasis==="historical"?"secondary-button":"text-action"} aria-pressed={reportingBasis==="historical"} onClick={()=>setReportingBasis("historical")}>Histórico</button><button type="button" className={reportingBasis==="adjusted"?"secondary-button":"text-action"} aria-pressed={reportingBasis==="adjusted"} onClick={()=>setReportingBasis("adjusted")}>Ajustado</button></div></div><p className="muted">{reportingBasis==="historical"?"Mostra cada movimentação no período em que aconteceu, inclusive o estorno.":"Recalcula o histórico removendo a movimentação original e seu estorno dos relatórios."}</p><section className="metric-grid"><article><span>Entradas no mês</span><strong className="positive">{totals?money(totals.income_total):money(0)}</strong></article><article><span>Saídas no mês</span><strong className="negative">{totals?money(totals.expense_total):money(0)}</strong></article><article><span>Resultado do mês</span><strong>{totals?money(totals.net_flow):money(0)}</strong></article></section>
           <div className="section-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h2>Movimentações recentes</h2></div><button className="text-action" onClick={()=>setSection("movimentacoes")}>Ver todas →</button></div>
           <TransactionList items={transactions.slice(0,6)} allItems={transactions} accounts={accounts} categories={categories} busy={dataBusy} onReverse={reverseTransaction} onDetail={openTransactionDetails}/>
           <div className="quick-actions"><button className="primary-button" onClick={()=>{setFormType("expense");setFormOpen(true)}}>＋ Adicionar movimentação</button><button className="secondary-button" onClick={()=>setSection("planejar")}>Planejar meu mês</button></div>

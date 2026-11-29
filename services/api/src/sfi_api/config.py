@@ -17,6 +17,14 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 20
     refresh_token_days: int = 30
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str | None = None
+    smtp_use_ssl: bool = False
+    smtp_starttls: bool = True
+    frontend_base_url: str | None = None
 
     @model_validator(mode="after")
     def validate_production_settings(self):
@@ -49,6 +57,28 @@ class Settings(BaseSettings):
             raise ValueError("SFI_JWT_SECRET_KEY deve ter pelo menos 32 bytes em produção.")
         if self.jwt_algorithm != "HS256":
             raise ValueError("SFI_JWT_ALGORITHM deve ser HS256 em produção.")
+        if not all(
+            (
+                self.smtp_host,
+                self.smtp_username,
+                self.smtp_password,
+                self.smtp_from_email,
+                self.frontend_base_url,
+            )
+        ):
+            raise ValueError("Configuração SMTP e URL do frontend são obrigatórias em produção.")
+        frontend = urlsplit(self.frontend_base_url or "")
+        if (
+            frontend.scheme != "https"
+            or not frontend.netloc
+            or frontend.query
+            or frontend.fragment
+        ):
+            raise ValueError("SFI_FRONTEND_BASE_URL deve ser uma URL HTTPS em produção.")
+        if not 1 <= self.smtp_port <= 65535:
+            raise ValueError("SFI_SMTP_PORT deve estar entre 1 e 65535.")
+        if self.smtp_use_ssl and self.smtp_starttls:
+            raise ValueError("Escolha SMTP SSL ou STARTTLS, não ambos.")
         origins = self.parsed_cors_origins
         if not origins or "*" in origins:
             raise ValueError("SFI_CORS_ORIGINS deve listar origens HTTPS explícitas em produção.")

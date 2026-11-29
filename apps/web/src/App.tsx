@@ -19,7 +19,16 @@ type Budget = {id:string;category_id:string;category_name:string;period:string;c
 type ShoppingItem = {id:string;shopping_list_id:string;category_id:string|null;name:string;quantity:string;estimated_unit_price:string|null;actual_total:string|null;is_completed:boolean;expense_transaction_id:string|null;completed_at:string|null;created_at:string};
 type ShoppingList = {id:string;name:string;created_at:string;estimated_total:string;actual_total:string;completed_items:number;items:ShoppingItem[]};
 type TransactionPage = {items:Transaction[];total:number;limit:number;offset:number};
+import { formatMoney as money, parseMoney } from "./finance-utils.js";
+
 type ManagementTarget = {kind:"account"|"category"|"budget";id:string;title:string;label:string;value:string};
+
+const navigation: { id: Section; label: string; icon: string }[] = [
+  { id: "inicio", label: "Início", icon: "⌂" }, { id: "movimentacoes", label: "Movimentações", icon: "↕" },
+  { id: "planejar", label: "Planejar", icon: "▤" }, { id: "perfil", label: "Perfil", icon: "◎" },
+];
+const dateLabel = (value:string) => new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(value));
+function readTheme(): Theme { try { const saved=localStorage.getItem("sfi-theme"); if(saved==="light"||saved==="dark")return saved; return matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"; } catch { return "light"; } }
 
 function App(){
   const [theme,setTheme]=useState<Theme>(readTheme); const [section,setSection]=useState<Section>("inicio");

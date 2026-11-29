@@ -1,10 +1,9 @@
 name: Browser Session E2E
 
 on:
-  push:
-    branches: ["feat/**"]
   pull_request:
     branches: [main, "feat/**", "fix/**"]
+  workflow_dispatch:
 
 jobs:
   browser-session:

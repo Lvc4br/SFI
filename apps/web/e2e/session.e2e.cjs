@@ -126,6 +126,23 @@ async function waitForAuthenticated(page) {
     assert.notEqual(refreshedRefresh.value, refreshBeforeConcurrent.value, "refresh token must rotate");
     assert.equal(refreshCalls.length, 1, "Web Locks should serialize concurrent refreshes across tabs");
 
+    // Exercise the documented same-tab fallback in a browser context without Web Locks.
+    refreshSucceeded = false;
+    const fallbackPage = await context.newPage();
+    await fallbackPage.addInitScript(() => {
+      Object.defineProperty(window.navigator, "locks", {
+        configurable: true,
+        value: undefined,
+      });
+    });
+    const fallbackLockAvailable = await fallbackPage.evaluate(
+      () => typeof navigator.locks?.request === "function",
+    );
+    assert.equal(fallbackLockAvailable, false, "fallback test must disable Web Locks");
+    await fallbackPage.goto(FRONTEND_URL, { waitUntil: "domcontentloaded" });
+    await waitForAuthenticated(fallbackPage);
+    assert.equal(refreshCalls.length, 2, "same-tab fallback must refresh without Web Locks");
+
     const logoutResponsePromise = secondPage.waitForResponse((response) =>
       response.url().includes("/api/v1/auth/session/logout") &&
       response.request().method() === "POST",

@@ -47,7 +47,7 @@ def test_trusted_proxy_chain_returns_first_untrusted_hop(monkeypatch):
     assert request_client_identifier(request) == "198.51.100.7"
 
 
-def test_untrusted_client_cannot_spoof_ip_through_forwarded_header(monkeypatch):
+def test_client_supplied_forwarded_prefix_does_not_override_edge_peer(monkeypatch):
     monkeypatch.setattr(
         "sfi_api.rate_limit.get_settings",
         lambda: Settings(trusted_proxy_ips="10.0.0.0/8"),
@@ -80,3 +80,13 @@ def test_missing_client_returns_unknown(monkeypatch):
 def test_invalid_trusted_proxy_network_is_rejected():
     with pytest.raises(ValueError):
         Settings(trusted_proxy_ips="not-a-network")
+
+
+def test_globally_trusted_proxy_network_is_rejected():
+    with pytest.raises(ValueError):
+        Settings(trusted_proxy_ips="0.0.0.0/0")
+
+
+def test_globally_trusted_ipv6_network_is_rejected():
+    with pytest.raises(ValueError):
+        Settings(trusted_proxy_ips="::/0")

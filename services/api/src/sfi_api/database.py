@@ -153,7 +153,7 @@ async def check_database() -> bool:
                                  'transfers', 'budgets', 'recurrences',
                                  'revoked_access_tokens', 'refresh_tokens',
                                  'shopping_lists', 'shopping_list_items',
-                                 'transfer_reversals'
+                                 'transfer_reversals', 'password_reset_tokens'
                              )
                              AND c.relrowsecurity
                              AND c.relforcerowsecurity

@@ -359,3 +359,29 @@ def test_password_reset_rejects_unknown_token(client):
         json={"token": "x" * 64, "new_password": "NovaSenha456"},
     )
     assert response.status_code == 400
+
+
+
+def test_login_rate_limit_blocks_repeated_attempts(client):
+    payload = {
+        "email": "rate-limit-login@example.com",
+        "password": "SenhaIncorreta123",
+    }
+    for _ in range(10):
+        response = client.post("/api/v1/auth/login", json=payload)
+        assert response.status_code == 401
+
+    blocked = client.post("/api/v1/auth/login", json=payload)
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0
+
+
+def test_password_recovery_rate_limit_is_generic_and_bounded(client):
+    payload = {"email": "rate-limit-recovery@example.com"}
+    for _ in range(3):
+        response = client.post("/api/v1/auth/password/forgot", json=payload)
+        assert response.status_code == 202
+        assert "não" in response.json()["message"].lower() or "solicitação" in response.json()["message"].lower()
+
+    blocked = client.post("/api/v1/auth/password/forgot", json=payload)
+    assert blocked.status_code == 429

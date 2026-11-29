@@ -26,15 +26,15 @@ from sfi_api.models import (
 router = APIRouter(prefix="/privacy", tags=["privacy"])
 
 
+def _serialize_value(value):
+    return format(value, "f") if isinstance(value, Decimal) else value
+
+
 def _serialize_rows(rows) -> list[dict]:
     excluded_fields = {"idempotency_key"}
     return [
         {
-            column.name: (
-                format(value := getattr(row, column.name), "f")
-                if isinstance(value, Decimal)
-                else value
-            )
+            column.name: _serialize_value(getattr(row, column.name))
             for column in row.__table__.columns
             if column.name not in excluded_fields
         }

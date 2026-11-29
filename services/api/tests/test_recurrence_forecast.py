@@ -118,3 +118,38 @@ def test_recurrence_pause_excludes_it_from_forecast(client):
     )
     assert forecast.status_code == 200
     assert forecast.json()["occurrences"] == []
+
+
+
+def test_recurrence_creation_returns_original_for_idempotent_retry(client):
+    token_response = client.post(
+        "/api/v1/auth/register",
+        json={"email": "recurrence-idempotency@example.com", "password": "SenhaTeste123"},
+    )
+    headers = {"Authorization": f"Bearer {token_response.json()['access_token']}"}
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta", "account_type": "checking"},
+    )
+    payload = {
+        "account_id": account.json()["id"],
+        "transaction_type": "expense",
+        "amount": "75.00",
+        "description": "Assinatura",
+        "idempotency_key": "recurrence-idempotency-001",
+        "frequency": "monthly",
+        "start_date": "2027-01-10",
+    }
+    first = client.post("/api/v1/finance/recurrences", headers=headers, json=payload)
+    retry = client.post("/api/v1/finance/recurrences", headers=headers, json=payload)
+    assert first.status_code == 201
+    assert retry.status_code == 200
+    assert retry.json()["id"] == first.json()["id"]
+
+    conflicting = client.post(
+        "/api/v1/finance/recurrences",
+        headers=headers,
+        json={**payload, "amount": "90.00"},
+    )
+    assert conflicting.status_code == 409

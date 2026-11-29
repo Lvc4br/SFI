@@ -33,7 +33,7 @@ Gateway, RAG educacional, ferramentas tipadas, simulações, revisão e avaliaç
 Web PWA, Desktop Tauri, Mobile Expo, armazenamento local, fila, conflitos e notificações. **Saída:** sincronização idempotente sem perda silenciosa.
 
 ## Fase 10 — Beta e lançamento
-Carga, revisão de segurança, backup/restauração, acessibilidade, documentação, instaladores assinados, publicação e suporte. **Bloqueios atuais:** provisionamento/ativação do papel runtime e RLS no ambiente Neon, rate limiting, recuperação de senha, exportação/exclusão, endurecimento de sessões, CSP do frontend e restauração de backup comprovada. **Saída:** critérios globais cumpridos.
+Carga, revisão de segurança, backup/restauração, acessibilidade, documentação, instaladores assinados, publicação e suporte. **Bloqueios atuais:** provisionamento/ativação do papel runtime e RLS no ambiente Neon, rate limiting, recuperação de senha, exclusão/retention de dados (exportação JSON já implementada), endurecimento de sessões, CSP do frontend e restauração de backup comprovada. **Saída:** critérios globais cumpridos.
 
 ## Prioridades
 P0: autenticação, isolamento, transações, backup, cálculos e integridade. P1: orçamento, educação, dívidas, metas e relatórios. P2: documentos fiscais, listas, estoque e comparação. P3: investimentos, indicadores e IA ampla. P4: integrações bancárias e automações futuras.

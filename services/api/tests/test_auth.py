@@ -31,6 +31,21 @@ def test_register_login_and_authenticated_profile(client):
     assert profile.json()["email"] == "luca@example.com"
 
 
+@pytest.mark.parametrize("password", ["12345678", "123456789012345"])
+def test_registration_accepts_password_length_boundaries(client, password):
+    email = f"boundary-{len(password)}@example.com"
+    response = client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": password},
+    )
+    assert response.status_code == 201
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": password},
+    )
+    assert login.status_code == 200
+
+
 def test_duplicate_email_is_rejected(client):
     payload = {"email": "luca@example.com", "password": "SenhaForte123"}
     assert client.post("/api/v1/auth/register", json=payload).status_code == 201

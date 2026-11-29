@@ -222,8 +222,11 @@ def test_postgres_concurrent_shopping_completion_creates_one_expense(postgres_te
     postgres_test_runner(scenario)
 
 
-def test_postgres_rls_isolates_tenant_rows_without_api_filters(postgres_test_runner):
+def test_postgres_rls_isolates_tenant_rows_without_api_filters(
+    postgres_test_runner, monkeypatch
+):
     async def scenario(client, session_factory):
+        monkeypatch.setattr("sfi_api.database._session_factory", session_factory)
         assert await check_database() is True
         async with session_factory() as session:
             role_state = (

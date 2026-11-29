@@ -76,6 +76,7 @@ def postgres_test_runner(monkeypatch):
     )
 
     tenant_tables = (
+        "users",
         "accounts",
         "categories",
         "transactions",
@@ -137,16 +138,22 @@ def postgres_test_runner(monkeypatch):
                         await connection.execute(
                             text(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
                         )
-                        policy = (
+                        if table == "users":
+                            policy = """
+                                id = NULLIF(current_setting('app.user_id', true), '')::uuid
+                                OR email = NULLIF(current_setting('app.auth_email', true), '')
                             """
-                            user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
-                            OR token_hash = NULLIF(
-                                current_setting('app.refresh_token_hash', true), ''
+                        elif table == "refresh_tokens":
+                            policy = """
+                                user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
+                                OR token_hash = NULLIF(
+                                    current_setting('app.refresh_token_hash', true), ''
+                                )
+                            """
+                        else:
+                            policy = (
+                                "user_id = NULLIF(current_setting('app.user_id', true), '')::uuid"
                             )
-                            """
-                            if table == "refresh_tokens"
-                            else "user_id = NULLIF(current_setting('app.user_id', true), '')::uuid"
-                        )
                         await connection.execute(
                             text(
                                 f"""

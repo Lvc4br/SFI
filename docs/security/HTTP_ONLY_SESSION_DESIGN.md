@@ -4,6 +4,12 @@
 
 Remover access e refresh tokens do JavaScript e do `sessionStorage` no navegador. O navegador deve enviar cookies `HttpOnly` automaticamente; a API continua aceitando Bearer tokens para clientes não-browser durante a migração.
 
+## Status da implementação — 29/11/2026
+
+A migração foi implementada na branch `feat/http-only-cookie-sessions` (PR #43, ainda em Draft). A execução CI #2434 passou com 112 testes de API, Ruff, migrations PostgreSQL, provisionamento da role de runtime, verificação RLS e testes/build web. Foram acrescentados testes para configuração de cookies seguros e fixtures determinísticos; a execução CI #2438 está validando esse incremento.
+
+Ainda não há validação de navegador real para múltiplas abas, nem configuração de hospedagem/domínios confirmada. A PR não deve ser liberada para produção até essas etapas serem concluídas. Nenhuma alteração foi feita no Neon ou em produção.
+
 ## Contrato de sessão para o navegador
 
 Rotas específicas, sem alterar o contrato legado:

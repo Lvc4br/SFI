@@ -387,3 +387,33 @@ def test_password_recovery_rate_limit_is_generic_and_bounded(client):
 
     blocked = client.post("/api/v1/auth/password/forgot", json=payload)
     assert blocked.status_code == 429
+
+
+
+def test_change_password_rate_limit_blocks_repeated_password_guesses(client):
+    registered = client.post(
+        "/api/v1/auth/register",
+        json={"email": "rate-limit-change@example.com", "password": "SenhaAtual123"},
+    )
+    assert registered.status_code == 201
+    headers = {"Authorization": f"Bearer {registered.json()['access_token']}"}
+    payload = {
+        "current_password": "SenhaErrada123",
+        "new_password": "NovaSenha456",
+    }
+
+    for _ in range(5):
+        response = client.post(
+            "/api/v1/auth/change-password",
+            headers=headers,
+            json=payload,
+        )
+        assert response.status_code == 401
+
+    blocked = client.post(
+        "/api/v1/auth/change-password",
+        headers=headers,
+        json=payload,
+    )
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0

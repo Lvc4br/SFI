@@ -62,7 +62,7 @@ Este documento separa controles encontrados no código de controles apenas plane
 ### 5. Hospedagem e operação
 
 - Confirmar na hospedagem web CSP, HSTS e headers; os headers básicos da API já são aplicados pelo middleware.
-- Dependabot semanal para pip, npm e GitHub Actions configurado; workflow CodeQL para Python e TypeScript adicionado. Falta validar a primeira execução e confirmar secret scanning no GitHub.
+- Dependabot semanal para pip, npm e GitHub Actions configurado; workflow CodeQL para Python e TypeScript executado com sucesso. Falta revisar os alertas gerados no painel Security e confirmar secret scanning no GitHub.
 - Definir backups, retenção, RPO/RTO e executar restauração em ambiente isolado.
 - Definir logs redigidos, monitoramento, resposta a incidentes e alertas.
 

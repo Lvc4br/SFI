@@ -148,6 +148,7 @@ class CategorySpending(BaseModel):
 class FinanceSummaryResponse(BaseModel):
     start_date: date
     end_date: date
+    reporting_basis: Literal["historical", "adjusted"]
     totals_by_currency: list[CurrencyTotals]
     account_balances: list[AccountBalanceResponse]
     spending_by_category: list[CategorySpending]

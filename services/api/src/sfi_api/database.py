@@ -146,8 +146,8 @@ async def check_database() -> bool:
                     f"""
                     SELECT COUNT(*)
                     FROM pg_class AS relation
-                    JOIN pg_namespace AS schema ON schema.oid = relation.relnamespace
-                    WHERE schema.nspname = 'public'
+                    JOIN pg_namespace AS nsp ON nsp.oid = relation.relnamespace
+                    WHERE nsp.nspname = 'public'
                       AND relation.relname IN ({table_names})
                       AND relation.relrowsecurity
                       AND relation.relforcerowsecurity
@@ -168,7 +168,9 @@ async def check_database() -> bool:
             if secured_tables != len(RLS_REQUIRED_TABLES) or policy_tables != len(
                 RLS_REQUIRED_TABLES
             ):
-                raise RuntimeError("As políticas RLS obrigatórias não estão ativas em todas as tabelas.")
+                raise RuntimeError(
+                    "As políticas RLS obrigatórias não estão ativas em todas as tabelas."
+                )
     return True
 
 

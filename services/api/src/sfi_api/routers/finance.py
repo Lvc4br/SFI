@@ -710,8 +710,9 @@ async def create_transfer(
         occurred_at=payload.occurred_at,
     )
     session.add(transfer)
-    await session.flush()
-    session.add_all([
+    try:
+        await session.flush()
+        session.add_all([
         Transaction(
             user_id=user.id,
             account_id=source.id,
@@ -736,8 +737,7 @@ async def create_transfer(
             idempotency_key=f"transfer:{transfer.id}:in",
             occurred_at=payload.occurred_at,
         ),
-    ])
-    try:
+        ])
         await session.commit()
         await session.refresh(transfer)
     except IntegrityError:
@@ -836,38 +836,39 @@ async def reverse_transfer(
         occurred_at=occurred_at,
     )
     session.add(reversal)
-    await session.flush()
-
-    source_compensation = Transaction(
-        user_id=user.id,
-        account_id=transfer.source_account_id,
-        category_id=None,
-        transfer_reversal_id=reversal.id,
-        transaction_type="income",
-        amount=transfer.amount,
-        currency=transfer.currency,
-        description=f"Estorno de transferência recebida: {transfer.description}",
-        idempotency_key=f"transfer-reversal:{reversal.id}:source",
-        occurred_at=occurred_at,
-    )
-    destination_compensation = Transaction(
-        user_id=user.id,
-        account_id=transfer.destination_account_id,
-        category_id=None,
-        transfer_reversal_id=reversal.id,
-        transaction_type="expense",
-        amount=transfer.amount,
-        currency=transfer.currency,
-        description=f"Estorno de transferência enviada: {transfer.description}",
-        idempotency_key=f"transfer-reversal:{reversal.id}:destination",
-        occurred_at=occurred_at,
-    )
-    session.add_all([source_compensation, destination_compensation])
     try:
-        await session.commit()
-        await session.refresh(reversal)
-        await session.refresh(source_compensation)
-        await session.refresh(destination_compensation)
+        await session.flush()
+
+        source_compensation = Transaction(
+            user_id=user.id,
+            account_id=transfer.source_account_id,
+            category_id=None,
+            transfer_reversal_id=reversal.id,
+            transaction_type="income",
+            amount=transfer.amount,
+            currency=transfer.currency,
+            description=f"Estorno de transferência recebida: {transfer.description}",
+            idempotency_key=f"transfer-reversal:{reversal.id}:source",
+            occurred_at=occurred_at,
+        )
+        destination_compensation = Transaction(
+            user_id=user.id,
+            account_id=transfer.destination_account_id,
+            category_id=None,
+            transfer_reversal_id=reversal.id,
+            transaction_type="expense",
+            amount=transfer.amount,
+            currency=transfer.currency,
+            description=f"Estorno de transferência enviada: {transfer.description}",
+            idempotency_key=f"transfer-reversal:{reversal.id}:destination",
+            occurred_at=occurred_at,
+        )
+        session.add_all([source_compensation, destination_compensation])
+        try:
+            await session.commit()
+            await session.refresh(reversal)
+            await session.refresh(source_compensation)
+            await session.refresh(destination_compensation)
     except IntegrityError:
         await session.rollback()
         existing_reversal = await session.scalar(

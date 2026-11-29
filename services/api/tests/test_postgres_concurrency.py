@@ -21,6 +21,15 @@ async def parallel_posts(
     )
 
 
+async def parallel_posts_with_params(
+    client: httpx.AsyncClient, path: str, headers: dict, params: dict
+):
+    return await asyncio.gather(
+        client.post(path, headers=headers, params=params),
+        client.post(path, headers=headers, params=params),
+    )
+
+
 def test_postgres_concurrent_transaction_retries_create_one_row(postgres_test_runner):
     async def scenario(client):
         session = await register(client, "pg-transaction-retry@example.com")
@@ -76,7 +85,7 @@ def test_postgres_concurrent_transaction_reversals_create_one_compensation(
         path = f"/api/v1/finance/transactions/{original.json()['id']}/reverse"
         payload = {"idempotency_key": "postgres-concurrent-reversal-001"}
 
-        responses = await parallel_posts(client, path, headers, payload)
+        responses = await parallel_posts_with_params(client, path, headers, payload)
 
         assert sorted(response.status_code for response in responses) == [200, 201]
         assert len({response.json()["reversal_transaction"]["id"] for response in responses}) == 1

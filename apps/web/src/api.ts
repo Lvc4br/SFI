@@ -1,17 +1,20 @@
 import { formatMoney as money, parseMoney } from "./finance-utils.js";
+export { money, parseMoney };
+type Theme = "light" | "dark";
+type Section = "inicio" | "movimentacoes" | "planejar" | "perfil";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const API = API_URL + "/api/v1";
-const navigation: { id: Section; label: string; icon: string }[] = [
+export const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "inicio", label: "Início", icon: "⌂" },
   { id: "movimentacoes", label: "Movimentações", icon: "↕" },
   { id: "planejar", label: "Planejar", icon: "▤" },
   { id: "perfil", label: "Perfil", icon: "◎" },
 ];
-const dateLabel = (value: string) =>
+export const dateLabel = (value: string) =>
   new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
 
-function readTheme(): Theme {
+export function readTheme(): Theme {
   try {
     const saved = localStorage.getItem("sfi-theme");
     if (saved === "light" || saved === "dark") return saved;

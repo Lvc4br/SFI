@@ -6,7 +6,7 @@ Remover access e refresh tokens do JavaScript e do `sessionStorage` no navegador
 
 ## Status da implementação — 29/11/2026
 
-A migração foi implementada na branch `feat/http-only-cookie-sessions` (PR #43, ainda em Draft). A execução CI #2434 passou com 112 testes de API, Ruff, migrations PostgreSQL, provisionamento da role de runtime, verificação RLS e testes/build web. Foram acrescentados testes para configuração de cookies seguros e fixtures determinísticos; a execução CI #2438 está validando esse incremento.
+A migração foi implementada na branch `feat/http-only-cookie-sessions` (PR #43, ainda em Draft). A execução CI #2442 passou no HEAD atual com 115 testes de API, Ruff, migrations PostgreSQL, provisionamento da role de runtime, verificação RLS e testes/build web. Os testes também cobrem configuração de cookies seguros e fixtures determinísticos.
 
 Ainda não há validação de navegador real para múltiplas abas, nem configuração de hospedagem/domínios confirmada. A PR não deve ser liberada para produção até essas etapas serem concluídas. Nenhuma alteração foi feita no Neon ou em produção.
 

@@ -21,7 +21,11 @@ async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),  # noqa: B008
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> User:
-    token = credentials.credentials if credentials is not None else request.cookies.get("sfi_access")
+    token = (
+        credentials.credentials
+        if credentials is not None
+        else request.cookies.get("sfi_access")
+    )
     if credentials is None and request.method.upper() not in {"GET", "HEAD", "OPTIONS"}:
         settings = get_settings()
         origin = request.headers.get("origin")

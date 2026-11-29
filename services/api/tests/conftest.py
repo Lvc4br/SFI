@@ -80,6 +80,7 @@ def postgres_test_runner(monkeypatch):
         "recurrences",
         "revoked_access_tokens",
         "refresh_tokens",
+        "password_reset_tokens",
         "shopping_lists",
         "shopping_list_items",
         "transfer_reversals",

@@ -23,9 +23,7 @@ async def enforce_rate_limit(
     if limit < 1 or window_seconds < 1:
         raise ValueError("Limite e janela de rate limiting devem ser positivos.")
 
-    secret = get_settings().jwt_secret_key
-    if not secret:
-        raise RuntimeError("JWT secret é obrigatório para gerar chaves de rate limiting.")
+    secret = get_settings().jwt_secret_key or "sfi-development-rate-limit-key"
 
     digest = hmac.new(
         secret.encode("utf-8"),

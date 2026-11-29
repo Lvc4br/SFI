@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_settings(self):
         # The field validator parses trusted proxy networks in every environment.
+        if self.session_cookie_samesite == "none" and not self.session_cookie_secure:
+            raise ValueError("SameSite=None exige cookies Secure.")
         if self.database_runtime_role and not re.fullmatch(
             r"[a-z_][a-z0-9_]*", self.database_runtime_role
         ):
@@ -92,8 +94,6 @@ class Settings(BaseSettings):
             raise ValueError("SFI_DATABASE_URL deve exigir TLS para PostgreSQL em produção.")
         if not self.session_cookie_secure:
             raise ValueError("SFI_SESSION_COOKIE_SECURE deve ser true em produção.")
-        if self.session_cookie_samesite == "none" and not self.session_cookie_secure:
-            raise ValueError("SameSite=None exige cookies Secure.")
         if self.database_runtime_role != "sfi_runtime":
             raise ValueError("SFI_DATABASE_RUNTIME_ROLE deve ser sfi_runtime em produção.")
         if not self.jwt_secret_key or len(self.jwt_secret_key.encode("utf-8")) < 32:

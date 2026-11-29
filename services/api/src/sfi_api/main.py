@@ -103,7 +103,8 @@ async def readiness() -> dict[str, str | bool]:
         }
 
     try:
-        await check_database()
+        if not await check_database():
+            raise RuntimeError("O banco de dados não está configurado para a API.")
     except Exception as exc:
         raise HTTPException(
             status_code=503,

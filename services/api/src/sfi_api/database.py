@@ -164,7 +164,9 @@ async def check_database() -> bool:
                                    AND p.tablename = c.relname
                                    AND p.policyname = 'sfi_user_isolation'
                              )
-                       ) AS rls_table_count
+                       ) AS rls_table_count,
+                       to_regclass('public.rate_limit_buckets') IS NOT NULL
+                           AS rate_limit_table_exists
                 """
             )
         )
@@ -173,6 +175,7 @@ async def check_database() -> bool:
             row.runtime_user != settings.database_runtime_role
             or row.bypasses_rls
             or row.rls_table_count != len(RLS_REQUIRED_TABLES)
+            or not row.rate_limit_table_exists
         ):
             raise RuntimeError(
                 "A conexão não está usando o papel de runtime seguro ou faltam políticas RLS."

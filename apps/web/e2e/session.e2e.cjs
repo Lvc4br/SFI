@@ -19,7 +19,7 @@ async function waitForAuthenticated(page) {
   const page = await context.newPage();
 
   try {
-    await page.goto(FRONTEND_URL, { waitUntil: "networkidle" });
+    await page.goto(FRONTEND_URL, { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "Criar conta", exact: true }).click();
     await page.getByLabel("E-mail").fill(EMAIL);
     await page.getByLabel("Senha").fill(PASSWORD);

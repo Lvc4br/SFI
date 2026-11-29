@@ -103,7 +103,7 @@ button,a{touch-action:manipulation}
   --text:#343a32;
   --muted:#66685f;
   --border:#d4cec0;
-  --primary:#5e6d47;
+  --primary:#586841;
   --primary-hover:#53623f;
   --primary-soft:#e5e8d9;
   --shadow:0 8px 28px rgba(65,58,42,.07);
@@ -124,9 +124,9 @@ button,a{touch-action:manipulation}
 :root:not([data-theme=dark]) .balance-art:after{border-color:#ffffff2b}
 :root:not([data-theme=dark]) .balance-art i,
 :root:not([data-theme=dark]) .balance-art b{background:#e5e8d9;color:#4f6041}
-:root:not([data-theme=dark]) .positive{color:#4f6c42!important}
-:root:not([data-theme=dark]) .negative{color:#9b4f44!important}
-:root:not([data-theme=dark]) .transaction-icon.expense{background:#eee1d9;color:#9b4f44}
+:root:not([data-theme=dark]) .positive{color:#4d6940!important}
+:root:not([data-theme=dark]) .negative{color:#944a40!important}
+:root:not([data-theme=dark]) .transaction-icon.expense{background:#eee1d9;color:#944a40}
 :root:not([data-theme=dark]) .notice.error{border-color:#ddc2b5;background:#f1e5dc;color:#855044}
 :root:not([data-theme=dark]) .form-success{border-color:#c3cbb0;background:#e8eadf;color:#53623f}
 :root:not([data-theme=dark]) .budget-status.over{background:#eee1d9;color:#925446}

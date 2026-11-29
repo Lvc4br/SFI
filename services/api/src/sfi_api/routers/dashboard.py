@@ -1,5 +1,6 @@
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,6 +11,7 @@ from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
 from sfi_api.models.finance import Account, Category, Transaction
 from sfi_api.models.user import User
+from sfi_api.timezone import get_request_timezone
 from sfi_api.schemas.finance import (
     AccountBalanceResponse,
     CategorySpending,
@@ -20,9 +22,13 @@ from sfi_api.schemas.finance import (
 router = APIRouter(prefix="/finance", tags=["finance"])
 
 
-def _period_bounds(start_date: date, end_date: date) -> tuple[datetime, datetime]:
-    start = datetime.combine(start_date, time.min, tzinfo=UTC)
-    end = datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=UTC)
+def _period_bounds(
+    start_date: date, end_date: date, timezone: ZoneInfo
+) -> tuple[datetime, datetime]:
+    start = datetime.combine(start_date, time.min, tzinfo=timezone).astimezone(UTC)
+    end = datetime.combine(
+        end_date + timedelta(days=1), time.min, tzinfo=timezone
+    ).astimezone(UTC)
     return start, end
 
 
@@ -96,15 +102,16 @@ async def get_finance_summary(
     end_date: date | None = None,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
+    timezone: ZoneInfo = Depends(get_request_timezone),  # noqa: B008
 ) -> FinanceSummaryResponse:
-    end_date = end_date or date.today()
+    end_date = end_date or datetime.now(timezone).date()
     start_date = start_date or end_date.replace(day=1)
     if end_date < start_date:
         raise HTTPException(status_code=422, detail="A data final não pode ser anterior à inicial.")
     if (end_date - start_date).days > 366:
         raise HTTPException(status_code=422, detail="O período máximo permitido é de 367 dias.")
 
-    start, end = _period_bounds(start_date, end_date)
+    start, end = _period_bounds(start_date, end_date, timezone)
     income = func.coalesce(
         func.sum(
             case(

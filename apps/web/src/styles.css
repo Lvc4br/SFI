@@ -138,3 +138,11 @@ button,a{touch-action:manipulation}
 :root:not([data-theme=dark]) .nav-item.active,
 :root:not([data-theme=dark]) .mobile-nav-item.active{background:#e5e8d9;color:#586b43}
 
+
+
+/* Campo de senha com controle acessível de visibilidade. */
+.password-field{position:relative;display:flex;align-items:center;width:100%}
+.password-field input{width:100%;padding-right:82px}
+.password-toggle{position:absolute;right:8px;min-width:64px;min-height:36px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--primary);font:600 12px inherit;cursor:pointer}
+.password-toggle:hover{background:var(--primary-soft)}
+.password-toggle:focus-visible{outline:3px solid var(--focus-ring,#71834f);outline-offset:2px}

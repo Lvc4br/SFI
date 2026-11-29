@@ -6,7 +6,7 @@ from sfi_api.config import Settings
 def test_production_settings_accept_explicit_https_origins():
     settings = Settings(
         environment="production",
-        database_url="postgresql+asyncpg://user:pass@db.example.com/sfi",
+        database_url="postgresql+asyncpg://user:pass@db.example.com/sfi?sslmode=require",
         database_runtime_role="sfi_runtime",
         jwt_secret_key="production-secret-key-with-more-than-32-bytes",
         cors_origins="https://sfi.example.com,https://app.example.com",
@@ -31,7 +31,11 @@ def test_production_settings_accept_explicit_https_origins():
         ),
         (
             {"database_url": "sqlite:///sfi.db"},
-            "SFI_DATABASE_URL deve usar PostgreSQL em produção",
+            "SFI_DATABASE_URL deve apontar para um servidor PostgreSQL",
+        ),
+        (
+            {"database_url": "postgresql+asyncpg://user:pass@db.example.com/sfi"},
+            "SFI_DATABASE_URL deve exigir TLS",
         ),
         (
             {"database_runtime_role": "sfi_runtime;DROP"},

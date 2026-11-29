@@ -29,6 +29,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
 import { formatMoney as money, parseMoney } from "./finance-utils.js";
 const dateLabel = (value:string) => new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(value));
 function readTheme(): Theme { try { const saved=localStorage.getItem("sfi-theme"); if(saved==="light"||saved==="dark")return saved; return matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"; } catch { return "light"; } }
+function browserTimezone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"}catch{return "UTC"}}
 function token(key:string){try{return sessionStorage.getItem("sfi-"+key)}catch{return null}}
 function saveTokens(data:TokenResponse){try{sessionStorage.setItem("sfi-access",data.access_token);sessionStorage.setItem("sfi-refresh",data.refresh_token)}catch{}}
 function clearTokens(){try{sessionStorage.removeItem("sfi-access");sessionStorage.removeItem("sfi-refresh")}catch{}}
@@ -50,7 +51,7 @@ async function refreshAccessToken():Promise<boolean>{
 }
 async function request<T>(path:string, options:RequestInit={}, authenticated=true):Promise<T>{
   const execute=()=>{
-    const headers=new Headers(options.headers);headers.set("Content-Type","application/json");
+    const headers=new Headers(options.headers);headers.set("Content-Type","application/json");headers.set("X-Timezone",browserTimezone());
     if(authenticated){const access=token("access");if(access)headers.set("Authorization","Bearer "+access)}
     return fetch(API+path,{...options,headers});
   };

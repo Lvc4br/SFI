@@ -656,9 +656,10 @@ async def create_transfer(
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> TransferResponse:
+    user_id = user.id
     existing = await session.scalar(
         select(Transfer).where(
-            Transfer.user_id == user.id,
+            Transfer.user_id == user_id,
             Transfer.idempotency_key == payload.idempotency_key,
         )
     )
@@ -679,7 +680,7 @@ async def create_transfer(
 
     accounts = await session.scalars(
         select(Account).where(
-            Account.user_id == user.id,
+            Account.user_id == user_id,
             Account.id.in_([payload.source_account_id, payload.destination_account_id]),
         )
     )
@@ -700,7 +701,7 @@ async def create_transfer(
         )
 
     transfer = Transfer(
-        user_id=user.id,
+        user_id=user_id,
         source_account_id=source.id,
         destination_account_id=destination.id,
         amount=payload.amount,

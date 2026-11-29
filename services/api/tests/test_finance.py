@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -573,7 +573,9 @@ def test_summary_keeps_historical_reversals_and_offers_adjusted_view(client):
     ]
 
     adjusted = client.get(
-        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30&basis=adjusted",
+        "/api/v1/finance/summary"
+        f"?start_date={current_month_start.isoformat()}"
+        f"&end_date={today.isoformat()}&basis=adjusted",
         headers=headers,
     )
     assert adjusted.status_code == 200
@@ -689,7 +691,7 @@ def test_reversal_is_reported_in_the_period_when_it_occurs(client):
             "transaction_type": "expense",
             "amount": "250.00",
             "description": "Despesa de outubro",
-            "occurred_at": "2026-10-15T12:00:00+00:00",
+            "occurred_at": original_occurred_at,
             "idempotency_key": "historical-reversal-original-001",
         },
     )
@@ -716,7 +718,9 @@ def test_reversal_is_reported_in_the_period_when_it_occurs(client):
     assert october.json()["spending_by_category"][0]["amount"] == "250.00"
     assert november.json()["spending_by_category"] == []
     adjusted_october = client.get(
-        "/api/v1/finance/summary?start_date=2026-10-01&end_date=2026-10-31&basis=adjusted",
+        "/api/v1/finance/summary"
+        f"?start_date={previous_month_start.isoformat()}"
+        f"&end_date={previous_month_end.isoformat()}&basis=adjusted",
         headers=headers,
     )
     adjusted_november = client.get(
@@ -888,6 +892,14 @@ def test_summary_rejects_unknown_iana_timezone(client):
 def test_summary_preserves_historical_and_adjusted_reversal_views(client):
     token = register(client, "summary-reversal-basis@example.com")
     headers = {"Authorization": f"Bearer {token}"}
+    today = datetime.now(UTC).date()
+    current_month_start = today.replace(day=1)
+    previous_month_end = current_month_start - timedelta(days=1)
+    previous_month_start = previous_month_end.replace(day=1)
+    original_date = previous_month_start.replace(day=15)
+    original_occurred_at = datetime.combine(
+        original_date, time(12, 0), tzinfo=UTC
+    ).isoformat()
     account = client.post(
         "/api/v1/finance/accounts",
         headers=headers,
@@ -920,7 +932,9 @@ def test_summary_preserves_historical_and_adjusted_reversal_views(client):
     assert reversal.status_code == 201
 
     october_historical = client.get(
-        "/api/v1/finance/summary?start_date=2026-10-01&end_date=2026-10-31&basis=historical",
+        "/api/v1/finance/summary"
+        f"?start_date={previous_month_start.isoformat()}"
+        f"&end_date={previous_month_end.isoformat()}&basis=historical",
         headers=headers,
     )
     october_adjusted = client.get(
@@ -928,7 +942,9 @@ def test_summary_preserves_historical_and_adjusted_reversal_views(client):
         headers=headers,
     )
     november_historical = client.get(
-        "/api/v1/finance/summary?start_date=2026-11-01&end_date=2026-11-30&basis=historical",
+        "/api/v1/finance/summary"
+        f"?start_date={current_month_start.isoformat()}"
+        f"&end_date={today.isoformat()}&basis=historical",
         headers=headers,
     )
     november_adjusted = client.get(

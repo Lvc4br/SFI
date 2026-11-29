@@ -57,7 +57,7 @@ Revise toda migration gerada antes de aplicá-la em qualquer banco compartilhado
 
 ## Papel de runtime e RLS
 
-A migration `0011_tenant_rls` aplica políticas RLS às tabelas multiusuário. A API define o usuário autenticado por transação e, quando `SFI_DATABASE_RUNTIME_ROLE=sfi_runtime`, executa `SET LOCAL ROLE sfi_runtime` em cada transação para que o papel `BYPASSRLS` do login de migrations não seja usado nas consultas da aplicação.
+A migration `0011_tenant_rls` aplica políticas RLS às tabelas multiusuário, incluindo `users` e `refresh_tokens`. A API define o usuário autenticado por transação, usa o e-mail apenas durante a consulta de login e o hash apenas durante a validação do refresh token. Quando `SFI_DATABASE_RUNTIME_ROLE=sfi_runtime`, executa `SET LOCAL ROLE sfi_runtime` em cada transação para que o papel `BYPASSRLS` do login de migrations não seja usado nas consultas da aplicação. O health check de prontidão verifica o papel efetivo e a presença das políticas obrigatórias.
 
 Em uma branch Neon isolada, aplique as migrations como owner, execute `scripts/provision-runtime-role.sql` e configure `SFI_DATABASE_RUNTIME_ROLE=sfi_runtime`. Consulte `scripts/README.md` para a sequência e os testes. Não habilite em produção sem ensaio de isolamento e plano de rollback.
 

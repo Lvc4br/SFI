@@ -19,7 +19,7 @@ Este documento separa controles encontrados no código de controles apenas plane
 | Proteção RLS | Implementada na branch; ambiente ainda pendente | Migration `0011_tenant_rls` ativa políticas em tabelas multiusuário, incluindo `users` (acesso por ID autenticado ou e-mail de login) e `refresh_tokens` (hash apresentado ou usuário autenticado); contexto de tenant, e-mail e hash é limitado à transação. foram adicionados testes PostgreSQL de leitura/escrita cruzada e rotação, além de verificação automatizada da migration. O head atual ainda aguarda CI; a migration não foi aplicada ao Neon de desenvolvimento |
 | Papel de runtime com menor privilégio | Implementado na branch; provisionamento pendente | Script `services/api/scripts/provision-runtime-role.sql`, troca local de papel por transação, configuração obrigatória em produção e readiness que verifica o papel efetivo e as políticas RLS. No Neon de desenvolvimento, a conexão atual ainda usa `sfi_owner` com `rolbypassrls=true` |
 | Rate limiting da API | Não comprovado | Não foi identificado limitador explícito nos endpoints de autenticação; proteção externa de hospedagem ainda não foi verificada |
-| Recuperação de senha | Pendente | Fluxo de recuperação por e-mail não encontrado na API revisada |
+| Recuperação de senha | Parcial | Endpoints de solicitação e redefinição implementados; token aleatório armazenado como hash, uso único, validade de 30 minutos e revogação de sessões. Falta configurar e testar entrega SMTP no ambiente real |
 | Exportação e exclusão de dados | Parcial | `GET /api/v1/privacy/export` entrega JSON autenticado e limitado ao usuário; exclusão de conta e retenção ainda pendentes |
 | Armazenamento de tokens no navegador | Risco conhecido | Access e refresh tokens ficam em `sessionStorage`; coordenação de renovação entre abas ainda precisa de solução e teste |
 | Cabeçalhos de segurança | Parcial | API envia nosniff, frame protection, referrer e permissions policy; em produção também CSP restritiva e HSTS. CSP do frontend e headers do host ainda precisam ser verificados |
@@ -54,8 +54,8 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 ### 4. Recuperação e direitos do titular
 
-- Criar recuperação de senha com token de uso único, armazenado como hash, validade curta e proteção contra enumeração.
-- Definir o provedor de envio de e-mail e segredos fora do repositório.
+- Fluxo de recuperação com token de uso único, hash, validade curta, resposta genérica e revogação de sessões já implementado.
+- Configurar o provedor SMTP transacional e validar entrega, reputação, SPF/DKIM/DMARC e monitoramento fora da CI.
 - Exportação JSON autenticada já implementada, sem hashes de senha, tokens ou chaves internas.
 - Implementar exclusão com regras de retenção, auditoria e tratamento de registros financeiros que precisem ser preservados.
 

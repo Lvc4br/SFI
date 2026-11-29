@@ -656,7 +656,7 @@ async def create_transfer(
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> TransferResponse:
-    user_id = user_id
+    user_id = user.id
     existing = await session.scalar(
         select(Transfer).where(
             Transfer.user_id == user_id,

@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -36,6 +36,7 @@ from sfi_api.schemas.auth import (
     TokenResponse,
     UserResponse,
 )
+from sfi_api.rate_limit import enforce_rate_limit, request_client_identifier
 from sfi_api.security import (
     create_access_token,
     decode_access_token,
@@ -88,12 +89,27 @@ async def _token_response(
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 async def register(
+    request: Request,
     payload: RegisterRequest,
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> TokenResponse:
     if not jwt_is_configured():
         raise HTTPException(status_code=503, detail="Autenticação não configurada.")
 
+    await enforce_rate_limit(
+        session,
+        scope="register_email",
+        identifier=payload.email,
+        limit=5,
+        window_seconds=3600,
+    )
+    await enforce_rate_limit(
+        session,
+        scope="register_ip",
+        identifier=request_client_identifier(request),
+        limit=20,
+        window_seconds=3600,
+    )
     user = User(
         id=uuid.uuid4(),
         email=payload.email,
@@ -115,12 +131,27 @@ async def register(
 
 @router.post("/login", response_model=TokenResponse)
 async def login(
+    request: Request,
     payload: LoginRequest,
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> TokenResponse:
     if not jwt_is_configured():
         raise HTTPException(status_code=503, detail="Autenticação não configurada.")
 
+    await enforce_rate_limit(
+        session,
+        scope="login_email",
+        identifier=payload.email,
+        limit=10,
+        window_seconds=900,
+    )
+    await enforce_rate_limit(
+        session,
+        scope="login_ip",
+        identifier=request_client_identifier(request),
+        limit=30,
+        window_seconds=900,
+    )
     await set_auth_email_context(session, payload.email)
     result = await session.execute(select(User).where(User.email == payload.email))
     user = result.scalar_one_or_none()
@@ -137,10 +168,25 @@ async def login(
 
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh(
+    request: Request,
     payload: RefreshRequest,
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> TokenResponse:
     token_hash = _hash_refresh_token(payload.refresh_token)
+    await enforce_rate_limit(
+        session,
+        scope="refresh_token",
+        identifier=token_hash,
+        limit=30,
+        window_seconds=60,
+    )
+    await enforce_rate_limit(
+        session,
+        scope="refresh_ip",
+        identifier=request_client_identifier(request),
+        limit=60,
+        window_seconds=60,
+    )
     await set_refresh_token_context(session, token_hash)
     result = await session.execute(
         select(RefreshToken)
@@ -207,10 +253,25 @@ async def _send_password_reset_email_safely(to_email: str, reset_url: str) -> No
 
 @router.post("/password/forgot", status_code=status.HTTP_202_ACCEPTED)
 async def forgot_password(
+    request: Request,
     payload: PasswordForgotRequest,
     background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> dict[str, str]:
+    await enforce_rate_limit(
+        session,
+        scope="password_forgot_email",
+        identifier=payload.email,
+        limit=3,
+        window_seconds=3600,
+    )
+    await enforce_rate_limit(
+        session,
+        scope="password_forgot_ip",
+        identifier=request_client_identifier(request),
+        limit=10,
+        window_seconds=3600,
+    )
     await set_auth_email_context(session, payload.email)
     result = await session.execute(select(User).where(User.email == payload.email))
     user = result.scalar_one_or_none()
@@ -266,9 +327,17 @@ async def forgot_password(
 
 @router.post("/password/reset")
 async def reset_password(
+    request: Request,
     payload: PasswordResetRequest,
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> dict[str, str]:
+    await enforce_rate_limit(
+        session,
+        scope="password_reset_ip",
+        identifier=request_client_identifier(request),
+        limit=10,
+        window_seconds=3600,
+    )
     token_hash = _hash_refresh_token(payload.token)
     await set_password_reset_context(session, token_hash)
     result = await session.execute(

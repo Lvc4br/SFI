@@ -216,7 +216,7 @@ class CreditCard(Base):
     credit_limit: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
     closing_day: Mapped[int] = mapped_column(nullable=False)
     due_day: Mapped[int] = mapped_column(nullable=False)
-    timezone: Mapped[str] = mapped_column(String(64), default="America/Sao_Paulo", nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), default="America/Sao_Paulo", server_default="America/Sao_Paulo", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
@@ -315,6 +315,7 @@ class CreditCardInvoicePayment(Base):
             name="fk_credit_card_invoice_payments_transfer_owner", ondelete="RESTRICT"
         ),
         CheckConstraint("amount > 0", name="ck_credit_card_invoice_payment_amount"),
+        Index("ix_credit_card_invoice_payments_invoice", "user_id", "invoice_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)

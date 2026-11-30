@@ -18,6 +18,8 @@ from sfi_api.schemas.fiscal_inventory import (
     FiscalDocumentItemResponse,
     FiscalDocumentResponse,
     InventoryProductResponse,
+    InventoryConsumptionCreate,
+    InventoryMovementResponse,
 )
 
 router = APIRouter(tags=["fiscal-inventory"])
@@ -216,3 +218,63 @@ async def list_inventory_products(
         select(InventoryProduct).where(InventoryProduct.user_id == user.id).order_by(InventoryProduct.name)
     )
     return [InventoryProductResponse.model_validate(product) for product in products.all()]
+
+
+
+@router.post(
+    "/inventory/products/{product_id}/consumption",
+    response_model=InventoryMovementResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def consume_inventory(
+    product_id: uuid.UUID,
+    payload: InventoryConsumptionCreate,
+    response: Response,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> InventoryMovementResponse:
+    product = await session.scalar(
+        select(InventoryProduct).where(
+            InventoryProduct.id == product_id,
+            InventoryProduct.user_id == user.id,
+        ).with_for_update()
+    )
+    if product is None:
+        raise HTTPException(status_code=404, detail="Produto não encontrado.")
+    existing = await session.scalar(
+        select(InventoryMovement).where(
+            InventoryMovement.user_id == user.id,
+            InventoryMovement.idempotency_key == payload.idempotency_key,
+        )
+    )
+    if existing is not None:
+        if (
+            existing.product_id != product_id
+            or existing.movement_type != "consumption"
+            or existing.quantity != payload.quantity
+        ):
+            raise HTTPException(status_code=409, detail="Chave de idempotência reutilizada com outros dados.")
+        response.status_code = status.HTTP_200_OK
+        return InventoryMovementResponse.model_validate(existing)
+    if product.on_hand_quantity < payload.quantity:
+        raise HTTPException(status_code=422, detail="Estoque insuficiente para esta saída.")
+    movement = InventoryMovement(
+        user_id=user.id,
+        product_id=product.id,
+        document_item_id=None,
+        movement_type="consumption",
+        quantity=payload.quantity,
+        unit_cost=product.average_unit_cost,
+        occurred_at=payload.occurred_at,
+        idempotency_key=payload.idempotency_key,
+    )
+    product.on_hand_quantity -= payload.quantity
+    product.updated_at = datetime.now(UTC)
+    session.add(movement)
+    try:
+        await session.commit()
+        await session.refresh(movement)
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Conflito ao registrar a saída de estoque.") from None
+    return InventoryMovementResponse.model_validate(movement)

@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -354,7 +354,7 @@ async def match_reconciliation_item(
         raise HTTPException(status_code=404, detail="Lançamento financeiro não encontrado nesta conta.")
     if transaction.transaction_type != item.transaction_type or transaction.amount != item.amount:
         raise HTTPException(status_code=422, detail="Tipo ou valor do lançamento não corresponde ao extrato.")
-    if abs((_utc(transaction.occurred_at).date() - item.occurred_at.date()).days) > 1:
+    if abs((_utc(transaction.occurred_at).date() - item.occurred_at.date()).days) > 7:
         raise HTTPException(status_code=422, detail="A data do lançamento não corresponde ao extrato.")
     already_used = await session.scalar(
         select(ReconciliationItem.id).where(
@@ -409,8 +409,10 @@ async def complete_reconciliation(
         select(Transaction).where(
             Transaction.user_id == user.id,
             Transaction.account_id == reconciliation.account_id,
-            Transaction.occurred_at >= start,
-            Transaction.occurred_at <= end,
+            or_(
+                (Transaction.occurred_at >= start) & (Transaction.occurred_at <= end),
+                Transaction.id.in_(matched_ids),
+            ),
         )
     )
     book_transactions = list(book_rows.all())
@@ -451,8 +453,10 @@ async def _reconciliation_summary(
         select(Transaction).where(
             Transaction.user_id == user_id,
             Transaction.account_id == reconciliation.account_id,
-            Transaction.occurred_at >= start,
-            Transaction.occurred_at <= end,
+            or_(
+                (Transaction.occurred_at >= start) & (Transaction.occurred_at <= end),
+                Transaction.id.in_(matched_ids),
+            ),
         )
     )
     book_values = list(book.all())

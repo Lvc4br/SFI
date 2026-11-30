@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from sfi_api.config import get_settings
 from sfi_api.database import check_database, dispose_database
+from sfi_api.routers.ai import router as ai_router
 from sfi_api.routers.auth import router as auth_router
 from sfi_api.routers.credit_cards import router as credit_cards_router
 from sfi_api.routers.dashboard import router as dashboard_router
@@ -75,6 +76,7 @@ async def security_headers(request, call_next):
 
 
 app.include_router(auth_router, prefix=settings.api_prefix)
+app.include_router(ai_router, prefix=settings.api_prefix)
 app.include_router(finance_router, prefix=settings.api_prefix)
 app.include_router(credit_cards_router, prefix=settings.api_prefix)
 app.include_router(transfer_history_router, prefix=settings.api_prefix)

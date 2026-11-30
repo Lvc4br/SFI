@@ -95,6 +95,12 @@ def parse_nfe_xml(content: bytes) -> dict[str, Any]:
         raise FiscalXmlError("O valor total da NF-e deve ser maior que zero.")
     items = []
     for detail in (item for item in info if _local_name(item.tag) == "det"):
+        try:
+            item_number = int(detail.attrib.get("nItem", len(items) + 1))
+        except ValueError as exc:
+            raise FiscalXmlError("Número do item inválido na NF-e.") from exc
+        if item_number < 1 or item_number > 32767:
+            raise FiscalXmlError("Número do item fora do intervalo permitido.")
         product = _child(detail, "prod")
         if product is None:
             raise FiscalXmlError("Item da NF-e sem bloco de produto.")
@@ -107,7 +113,7 @@ def parse_nfe_xml(content: bytes) -> dict[str, Any]:
         if not barcode or barcode.strip().upper() in {"SEM GTIN", "SEMGTIN"} or set(barcode) == {"0"}:
             barcode = None
         items.append({
-            "item_number": int(detail.attrib.get("nItem", len(items) + 1)),
+            "item_number": item_number,
             "supplier_code": _text(product, "cProd"),
             "barcode": barcode,
             "description": _text(product, "xProd", required=True),

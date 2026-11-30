@@ -55,6 +55,7 @@ def upgrade() -> None:
         sa.UniqueConstraint("id", "user_id", name="uq_credit_card_invoices_id_user"),
         sa.UniqueConstraint("user_id", "credit_card_id", "period", name="uq_credit_card_invoice_period"),
         sa.ForeignKeyConstraint(["credit_card_id", "user_id"], ["credit_cards.id", "credit_cards.user_id"], name="fk_credit_card_invoices_card_owner", ondelete="RESTRICT"),
+        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="RESTRICT"),
         sa.CheckConstraint("status IN ('open','closed','partially_paid','paid')", name="ck_credit_card_invoice_status"),
     )
     op.create_table(
@@ -75,6 +76,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["credit_card_id", "user_id"], ["credit_cards.id", "credit_cards.user_id"], name="fk_credit_card_purchases_card_owner", ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["invoice_id", "user_id"], ["credit_card_invoices.id", "credit_card_invoices.user_id"], name="fk_credit_card_purchases_invoice_owner", ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["category_id", "user_id"], ["categories.id", "categories.user_id"], name="fk_credit_card_purchases_category_owner", ondelete="RESTRICT"),
+        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="RESTRICT"),
         sa.CheckConstraint("total_amount > 0", name="ck_credit_card_purchase_amount_positive"),
         sa.CheckConstraint("installment_count BETWEEN 1 AND 60", name="ck_credit_card_purchase_installments"),
     )
@@ -89,6 +91,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.ForeignKeyConstraint(["purchase_id", "user_id"], ["credit_card_purchases.id", "credit_card_purchases.user_id"], name="fk_credit_card_installments_purchase_owner", ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["invoice_id", "user_id"], ["credit_card_invoices.id", "credit_card_invoices.user_id"], name="fk_credit_card_installments_invoice_owner", ondelete="RESTRICT"),
+        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="RESTRICT"),
         sa.UniqueConstraint("user_id", "purchase_id", "installment_number", name="uq_credit_card_installment_number"),
         sa.CheckConstraint("installment_number BETWEEN 1 AND 60", name="ck_credit_card_installment_number"),
         sa.CheckConstraint("amount > 0", name="ck_credit_card_installment_amount_positive"),
@@ -107,6 +110,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["invoice_id", "user_id"], ["credit_card_invoices.id", "credit_card_invoices.user_id"], name="fk_credit_card_payments_invoice_owner", ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["source_account_id", "user_id"], ["accounts.id", "accounts.user_id"], name="fk_credit_card_payments_source_owner", ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["transfer_id", "user_id"], ["transfers.id", "transfers.user_id"], name="fk_credit_card_payments_transfer_owner", ondelete="RESTRICT"),
+        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="RESTRICT"),
         sa.UniqueConstraint("user_id", "idempotency_key", name="uq_credit_card_payment_idempotency"),
         sa.CheckConstraint("amount > 0", name="ck_credit_card_payment_amount_positive"),
     )

@@ -165,6 +165,20 @@ def test_invoice_partial_payment_is_a_transfer_not_a_second_expense(client):
     )
     assert retry.status_code == 200
 
+    reversed_payment = client.post(
+        f"/api/v1/finance/transfers/{payment.json()['transfer_id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-payment-reversal-001"},
+    )
+    assert reversed_payment.status_code == 201
+    refreshed_invoices = client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices",
+        headers=headers,
+    )
+    refreshed_invoice = next(item for item in refreshed_invoices.json() if item["id"] == invoice["id"])
+    assert refreshed_invoice["paid_amount"] == "0.00"
+    assert refreshed_invoice["outstanding_amount"] == "120.00"
+
 
 def test_credit_card_and_invoice_data_are_isolated_between_users(client):
     owner_headers = _register(client, "credit-card-private@example.com")

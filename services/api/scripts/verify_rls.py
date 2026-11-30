@@ -30,6 +30,10 @@ TENANT_TABLES = (
     "savings_goals",
     "goal_contributions",
     "patrimony_items",
+    "fiscal_documents",
+    "inventory_products",
+    "fiscal_document_items",
+    "inventory_movements",
 )
 
 

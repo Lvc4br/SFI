@@ -13,6 +13,7 @@ from sfi_api.routers.planning import router as planning_router
 from sfi_api.routers.privacy import router as privacy_router
 from sfi_api.routers.recurrence import router as recurrence_router
 from sfi_api.routers.transfer_history import router as transfer_history_router
+from sfi_api.routers.wealth import router as wealth_router
 
 settings = get_settings()
 docs_enabled = settings.environment.strip().lower() != "production"
@@ -79,6 +80,7 @@ app.include_router(recurrence_router, prefix=settings.api_prefix)
 app.include_router(planning_router, prefix=settings.api_prefix)
 app.include_router(privacy_router, prefix=settings.api_prefix)
 app.include_router(dashboard_router, prefix=settings.api_prefix)
+app.include_router(wealth_router, prefix=settings.api_prefix)
 
 
 @app.get("/", tags=["system"])

@@ -99,6 +99,8 @@ class CreditCardInvoicePayment(Base):
         ForeignKeyConstraint(["source_account_id", "user_id"], ["accounts.id", "accounts.user_id"], name="fk_credit_card_payments_source_owner", ondelete="RESTRICT"),
         ForeignKeyConstraint(["transfer_id", "user_id"], ["transfers.id", "transfers.user_id"], name="fk_credit_card_payments_transfer_owner", ondelete="RESTRICT"),
         UniqueConstraint("user_id", "idempotency_key", name="uq_credit_card_payment_idempotency"),
+        UniqueConstraint("user_id", "reversal_idempotency_key", name="uq_credit_card_payment_reversal_idempotency"),
+        ForeignKeyConstraint(["reversal_transfer_id", "user_id"], ["transfers.id", "transfers.user_id"], name="fk_credit_card_payment_reversal_transfer_owner", ondelete="RESTRICT"),
         CheckConstraint("amount > 0", name="ck_credit_card_payment_amount_positive"),
     )
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -109,4 +111,7 @@ class CreditCardInvoicePayment(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
     idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
     paid_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    reversed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reversal_idempotency_key: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    reversal_transfer_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

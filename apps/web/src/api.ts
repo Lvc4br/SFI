@@ -1,7 +1,7 @@
 import { formatMoney as money, parseMoney } from "./finance-utils.js";
 export { money, parseMoney };
 type Theme = "light" | "dark";
-type Section = "inicio" | "movimentacoes" | "planejar" | "cartoes" | "patrimonio" | "compras" | "perfil";
+type Section = "inicio" | "movimentacoes" | "planejar" | "cartoes" | "patrimonio" | "compras" | "investimentos" | "perfil";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "";
 const API = API_URL + "/api/v1";
@@ -12,6 +12,7 @@ export const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "cartoes", label: "Cartões", icon: "▣" },
   { id: "patrimonio", label: "Dívidas e metas", icon: "◈" },
   { id: "compras", label: "Compras e estoque", icon: "▦" },
+  { id: "investimentos", label: "Investimentos", icon: "↗" },
   { id: "perfil", label: "Perfil", icon: "◎" },
 ];
 export const dateLabel = (value: string) =>

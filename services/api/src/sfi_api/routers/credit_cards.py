@@ -293,8 +293,12 @@ async def create_credit_card_purchase(
             )
             session.add(invoice)
             await session.flush()
-        elif invoice.status != "open" or invoice.closing_at <= datetime.now(UTC):
-            raise HTTPException(status_code=409, detail="A fatura de destino já foi fechada.")
+        else:
+            invoice_closing_at = invoice.closing_at
+            if invoice_closing_at.tzinfo is None:
+                invoice_closing_at = invoice_closing_at.replace(tzinfo=UTC)
+            if invoice.status != "open" or invoice_closing_at <= datetime.now(UTC):
+                raise HTTPException(status_code=409, detail="A fatura de destino já foi fechada.")
         invoices.append(invoice)
 
     purchase = CreditCardPurchase(

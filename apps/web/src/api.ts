@@ -54,7 +54,9 @@ async function ensureCsrf(): Promise<string> {
 }
 
 async function refreshAccessToken(): Promise<boolean> {
+  if (lastRefreshSucceeded && Date.now() - lastRefreshAt < 1500) return true;
   if (!refreshInFlight) {
+    lastRefreshSucceeded = false;
     refreshInFlight = (async () => {
       const rotate = async (): Promise<boolean> => {
         try {

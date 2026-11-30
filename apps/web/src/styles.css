@@ -175,3 +175,38 @@ button,a{touch-action:manipulation}
   .insight-heading{margin-bottom:17px}
 }
 
+
+
+/* Credit cards and invoice workspace */
+.credit-cards-page{display:grid;gap:22px}
+.credit-card-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.credit-card-form{display:grid;gap:12px}
+.credit-card-form label,.invoice-payment-form label{display:grid;gap:6px;color:var(--muted);font-size:.86rem}
+.credit-card-form input,.credit-card-form select,.invoice-payment-form input,.invoice-payment-form select{width:100%;min-width:0;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);padding:11px 12px;font:inherit}
+.credit-card-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.credit-card-selector{display:grid;gap:10px}
+.credit-card-option{display:grid;grid-template-columns:1fr auto;gap:5px 12px;text-align:left;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);cursor:pointer}
+.credit-card-option small{grid-column:1/-1;color:var(--muted)}
+.credit-card-option.selected{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 16%,transparent)}
+.credit-purchase-panel{margin-top:2px}
+.credit-purchase-form{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+.credit-purchase-form .primary-button{min-height:44px}
+.invoice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.invoice-card{display:grid;gap:12px;padding:18px;border:1px solid var(--border);border-radius:18px;background:var(--surface)}
+.invoice-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.invoice-heading h3{margin:5px 0 0}
+.invoice-status{display:inline-flex;padding:6px 9px;border-radius:999px;background:var(--surface-muted);font-size:.75rem;font-weight:650}
+.invoice-status.paid{color:var(--positive)}
+.invoice-status.overdue{color:var(--negative)}
+.invoice-status.partially_paid{color:var(--accent)}
+.invoice-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.invoice-totals div{display:grid;gap:5px}
+.invoice-totals span{font-size:.78rem;color:var(--muted)}
+.invoice-payment-form{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;padding-top:12px;border-top:1px solid var(--border)}
+.success-message{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--positive) 10%,var(--surface));color:var(--positive)}
+@media(max-width:760px){
+ .credit-card-layout,.invoice-grid{grid-template-columns:1fr}
+ .credit-purchase-form{grid-template-columns:1fr 1fr}
+ .invoice-payment-form{grid-template-columns:1fr}
+}
+@media(max-width:480px){.credit-purchase-form{grid-template-columns:1fr}}

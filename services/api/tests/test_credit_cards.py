@@ -280,3 +280,40 @@ def test_card_purchase_cannot_use_generic_transaction_reversal(client):
         params={"idempotency_key": "card-reversal-guard-reverse-001"},
     )
     assert reversal.status_code == 409
+
+
+def test_credit_card_available_limit_includes_opening_balance(client):
+    headers = _register(client, "credit-card-opening-balance@example.com")
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={
+            "name": "Cartão com saldo anterior",
+            "account_type": "credit",
+            "opening_balance": "4900.00",
+        },
+    )
+    assert account.status_code == 201
+    card = client.post(
+        "/api/v1/credit-cards",
+        headers=headers,
+        json={
+            "account_id": account.json()["id"],
+            "name": "Cartão com saldo anterior",
+            "credit_limit": "5000.00",
+            "closing_day": 25,
+            "due_day": 5,
+        },
+    )
+    assert card.status_code == 201
+    rejected = client.post(
+        f"/api/v1/credit-cards/{card.json()['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra que excede limite disponível",
+            "amount": "101.00",
+            "installments_count": 1,
+            "idempotency_key": "card-opening-balance-limit-001",
+        },
+    )
+    assert rejected.status_code == 422

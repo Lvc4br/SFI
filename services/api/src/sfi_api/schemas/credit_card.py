@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -62,6 +62,13 @@ class CreditCardPurchaseCreate(BaseModel):
     installment_count: int = Field(default=1, ge=1, le=60)
     occurred_at: datetime
     idempotency_key: str = Field(min_length=16, max_length=100)
+
+    @field_validator("occurred_at")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("A data da compra precisa conter fuso horário.")
+        return value.astimezone(UTC)
 
     @field_validator("description")
     @classmethod

@@ -14,6 +14,12 @@ from sfi_api.models.debt_goal_patrimony import (
     SavingsGoal,
 )
 from sfi_api.models.fiscal_inventory import FiscalDocument, FiscalDocumentItem, InventoryMovement, InventoryProduct
+from sfi_api.models.fiscal_inventory import (
+    FiscalDocument,
+    FiscalDocumentItem,
+    InventoryMovement,
+    InventoryProduct,
+)
 from sfi_api.models.finance import Account, Budget, Category, Transaction, Transfer
 from sfi_api.models.password_reset_token import PasswordResetToken
 from sfi_api.models.rate_limit_bucket import RateLimitBucket
@@ -39,6 +45,10 @@ __all__ = [
     "GoalContribution",
     "PatrimonyItem",
     "SavingsGoal",
+    "FiscalDocument",
+    "FiscalDocumentItem",
+    "InventoryMovement",
+    "InventoryProduct",
     "FiscalDocument",
     "FiscalDocumentItem",
     "InventoryMovement",

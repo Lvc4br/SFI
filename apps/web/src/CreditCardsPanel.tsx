@@ -6,12 +6,15 @@ type Account = { id: string; name: string; account_type: string; currency: strin
 type Category = { id: string; name: string; category_type: string };
 type CreditCard = { id: string; account_id: string; name: string; credit_limit: string; closing_day: number; due_day: number; timezone: string };
 type Invoice = { id: string; credit_card_id: string; period_start: string; period_end: string; due_date: string; total_amount: string; paid_amount: string; outstanding_amount: string; status: "open"|"closed"|"partially_paid"|"paid"|"overdue" };
+type InvoiceLine = { id: string; purchase_id: string; installment_number: number; amount: string; description: string; purchased_at: string; category_id: string | null };
 const dateText = (value: string) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
 
 export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts: Account[]; categories: Category[]; onRefresh: () => Promise<void> }) {
   const [cards,setCards]=useState<CreditCard[]>([]);
   const [selectedId,setSelectedId]=useState("");
   const [invoices,setInvoices]=useState<Invoice[]>([]);
+  const [expandedInvoiceId,setExpandedInvoiceId]=useState("");
+  const [invoiceLines,setInvoiceLines]=useState<Record<string,InvoiceLine[]>>({});
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [message,setMessage]=useState("");
@@ -42,6 +45,15 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
   useEffect(()=>{void loadCards().catch(e=>setError(e instanceof Error?e.message:"Não foi possível carregar os cartões."));},[loadCards]);
   useEffect(()=>{void loadInvoices(selectedId).catch(e=>setError(e instanceof Error?e.message:"Não foi possível carregar as faturas."));},[loadInvoices,selectedId]);
 
+  async function toggleInvoiceDetails(invoiceId:string){
+    if(expandedInvoiceId===invoiceId){setExpandedInvoiceId("");return;}
+    setExpandedInvoiceId(invoiceId);
+    if(invoiceLines[invoiceId])return;
+    try{
+      const lines=await request<InvoiceLine[]>("/credit-cards/"+selectedId+"/invoices/"+invoiceId+"/installments");
+      setInvoiceLines(current=>({...current,[invoiceId]:lines}));
+    }catch(e){setError(e instanceof Error?e.message:"Não foi possível carregar os itens da fatura.");}
+  }
   async function createCard(event:FormEvent){
     event.preventDefault();setBusy(true);setError("");setMessage("");
     try{
@@ -127,6 +139,8 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
       <section className="invoice-grid">{invoices.map(invoice=><article className="invoice-card" key={invoice.id}>
         <div className="invoice-heading"><div><span className="eyebrow">VENCIMENTO</span><h3>{dateText(invoice.due_date)}</h3></div><span className={"invoice-status "+invoice.status}>{statusLabel[invoice.status]}</span></div>
         <p className="muted">Período: {dateText(invoice.period_start)} — {dateText(invoice.period_end)}</p>
+        <button className="text-action invoice-details-toggle" type="button" onClick={()=>void toggleInvoiceDetails(invoice.id)}>{expandedInvoiceId===invoice.id?"Ocultar itens":"Ver itens da fatura"}</button>
+        {expandedInvoiceId===invoice.id&&<div className="invoice-lines">{(invoiceLines[invoice.id]||[]).map(item=><div className="invoice-line" key={item.id}><span>{item.description}<small>{item.installment_number}ª parcela · {dateText(item.purchased_at)}</small></span><strong>{money(item.amount)}</strong></div>)}</div>}
         <div className="invoice-totals"><div><span>Total</span><strong>{money(invoice.total_amount)}</strong></div><div><span>Pago</span><strong>{money(invoice.paid_amount)}</strong></div><div><span>Pendente</span><strong>{money(invoice.outstanding_amount)}</strong></div></div>
         {Number(invoice.outstanding_amount)>0&&<form className="invoice-payment-form" onSubmit={e=>void payInvoice(e,invoice)}>
           <label>Conta para pagamento<select required value={paymentSources[invoice.id]||""} onChange={e=>setPaymentSources(current=>({...current,[invoice.id]:e.target.value}))}><option value="">Selecione</option>{cashAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>

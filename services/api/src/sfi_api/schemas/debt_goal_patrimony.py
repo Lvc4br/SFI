@@ -75,6 +75,14 @@ class SavingsGoalCreate(BaseModel):
     target_date: date | None = None
     target_account_id: uuid.UUID | None = None
 
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Informe o nome da meta.")
+        return value
+
 
 class SavingsGoalResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -119,6 +127,14 @@ class PatrimonyItemCreate(BaseModel):
     currency: str = Field(default="BRL", pattern=r"^[A-Z]{3}$")
     valuation_date: date
     notes: str | None = Field(default=None, max_length=500)
+
+    @field_validator("name", "category")
+    @classmethod
+    def clean_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Preencha os campos obrigatórios.")
+        return value
 
 
 class PatrimonyItemResponse(BaseModel):

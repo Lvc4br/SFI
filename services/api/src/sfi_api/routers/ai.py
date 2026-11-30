@@ -88,7 +88,10 @@ async def create_budget_insight(
         raise HTTPException(status_code=503, detail="A análise por IA ainda não está configurada no servidor.")
 
     now = datetime.now(UTC)
-    if preference.last_insight_at is not None and preference.last_insight_at > now - timedelta(minutes=1):
+    last_insight_at = preference.last_insight_at
+    if last_insight_at is not None and last_insight_at.tzinfo is None:
+        last_insight_at = last_insight_at.replace(tzinfo=UTC)
+    if last_insight_at is not None and last_insight_at > now - timedelta(minutes=1):
         raise HTTPException(status_code=429, detail="Aguarde um minuto antes de gerar outra análise.")
     preference.last_insight_at = now
     await session.commit()

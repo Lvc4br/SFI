@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 import uuid
 from collections import defaultdict
-from datetime import UTC, date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -124,6 +124,7 @@ async def pay_debt(
     )
     session.add(payment)
     debt.current_balance -= payload.amount
+    debt.updated_at = datetime.now(UTC)
     if debt.current_balance == 0:
         debt.status = "paid"
     try:
@@ -198,6 +199,8 @@ async def contribute_to_goal(
             raise HTTPException(status_code=409, detail="Chave de idempotência reutilizada com outros dados.")
         response.status_code = status.HTTP_200_OK
         return GoalContributionResponse.model_validate(existing)
+    if goal.status != "active":
+        raise HTTPException(status_code=409, detail="Esta meta não está mais ativa.")
     contribution = GoalContribution(
         user_id=user.id,
         goal_id=goal_id,
@@ -205,6 +208,7 @@ async def contribute_to_goal(
     )
     session.add(contribution)
     goal.current_amount += payload.amount
+    goal.updated_at = datetime.now(UTC)
     if goal.current_amount >= goal.target_amount:
         goal.status = "completed"
     try:

@@ -88,4 +88,4 @@ Nomes e detalhes finais podem mudar na implementação após verificar o esquema
 7. Criar interface web responsiva para cartão, ciclo atual, limite usado/disponível, faturas, parcelas e pagamento parcial/total.
 8. Atualizar documentação, OpenAPI e roadmap.
 
-A fase só será considerada concluída quando as invariantes acima estiverem cobertas por testes e os fluxos completos forem aprovados no CI. Esta especificação não representa uma implementação funcional ainda.
+A implementação inicial está em andamento na PR #70. Ela inclui migration 0014, modelos SQLAlchemy, RLS, endpoints de cartão/compra/fatura/pagamento e testes API. Permanecem fora deste primeiro corte: interface Web, estornos de compra/pagamento, ajustes auditáveis de fatura fechada e integração automática de extratos. A fase só será considerada concluída quando as invariantes acima estiverem cobertas por testes, a interface estiver integrada e os fluxos completos forem aprovados no CI.

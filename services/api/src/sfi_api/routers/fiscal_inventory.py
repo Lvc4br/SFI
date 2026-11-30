@@ -140,10 +140,11 @@ async def import_nfe_xml(
             await session.flush()
         previous_quantity = product.on_hand_quantity
         new_quantity = previous_quantity + item["quantity"]
+        item_unit_cost = item["total_price"] / item["quantity"]
         if new_quantity > 0:
             product.average_unit_cost = (
                 previous_quantity * product.average_unit_cost
-                + item["quantity"] * item["unit_price"]
+                + item["quantity"] * item_unit_cost
             ) / new_quantity
         product.on_hand_quantity = new_quantity
         product.updated_at = datetime.now(UTC)
@@ -163,7 +164,7 @@ async def import_nfe_xml(
                 document_item_id=document_item.id,
                 movement_type="purchase",
                 quantity=item["quantity"],
-                unit_cost=item["unit_price"],
+                unit_cost=item_unit_cost,
                 occurred_at=parsed["issued_at"],
                 idempotency_key=f"nfe-item-{document.id.hex}-{item['item_number']}",
             )

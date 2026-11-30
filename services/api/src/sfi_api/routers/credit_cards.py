@@ -1,11 +1,12 @@
 import calendar
+import hashlib
 import uuid
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,12 +16,15 @@ from sfi_api.models.credit_card import (
     CreditCard,
     CreditCardInstallment,
     CreditCardInvoice,
+    CreditCardInvoicePayment,
     CreditCardPurchase,
 )
-from sfi_api.models.finance import Account, Category, Transaction
+from sfi_api.models.finance import Account, Category, Transaction, Transfer
 from sfi_api.models.user import User
 from sfi_api.schemas.credit_card import (
     CreditCardCreate,
+    CreditCardInvoicePaymentCreate,
+    CreditCardInvoicePaymentResponse,
     CreditCardInvoiceResponse,
     CreditCardPurchaseCreate,
     CreditCardPurchaseResponse,
@@ -272,3 +276,145 @@ async def create_credit_card_purchase(
         **{key: getattr(purchase, key) for key in ("id", "credit_card_id", "description", "total_amount", "installment_count", "occurred_at")},
         installments=installment_rows,
     )
+
+
+
+@router.post(
+    "/{card_id}/invoices/{invoice_id}/payments",
+    response_model=CreditCardInvoicePaymentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def pay_credit_card_invoice(
+    card_id: uuid.UUID,
+    invoice_id: uuid.UUID,
+    payload: CreditCardInvoicePaymentCreate,
+    response: Response,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> CreditCardInvoicePaymentResponse:
+    invoice = await session.scalar(
+        select(CreditCardInvoice).where(
+            CreditCardInvoice.id == invoice_id,
+            CreditCardInvoice.credit_card_id == card_id,
+            CreditCardInvoice.user_id == user.id,
+        )
+    )
+    if invoice is None:
+        raise HTTPException(status_code=404, detail="Fatura não encontrada.")
+
+    existing = await session.scalar(
+        select(CreditCardInvoicePayment).where(
+            CreditCardInvoicePayment.user_id == user.id,
+            CreditCardInvoicePayment.idempotency_key == payload.idempotency_key,
+        )
+    )
+    if existing is not None:
+        if (
+            existing.invoice_id != invoice_id
+            or existing.source_account_id != payload.source_account_id
+            or existing.amount != payload.amount
+        ):
+            raise HTTPException(status_code=409, detail="Chave de idempotência reutilizada com outros dados.")
+        response.status_code = status.HTTP_200_OK
+        return CreditCardInvoicePaymentResponse.model_validate(existing)
+
+    card = await session.scalar(
+        select(CreditCard).where(CreditCard.id == card_id, CreditCard.user_id == user.id)
+    )
+    destination = await session.scalar(
+        select(Account).where(Account.id == card.account_id, Account.user_id == user.id)
+    )
+    source = await session.scalar(
+        select(Account).where(
+            Account.id == payload.source_account_id,
+            Account.user_id == user.id,
+        )
+    )
+    if source is None:
+        raise HTTPException(status_code=404, detail="Conta de pagamento não encontrada.")
+    if destination is None or source.account_type == "credit":
+        raise HTTPException(status_code=422, detail="O pagamento deve sair de uma conta bancária, não de outro cartão.")
+    if source.id == destination.id:
+        raise HTTPException(status_code=422, detail="A conta de pagamento não pode ser a própria conta do cartão.")
+    if source.currency != destination.currency:
+        raise HTTPException(status_code=422, detail="A moeda da conta não corresponde à moeda da fatura.")
+
+    invoice_total = await session.scalar(
+        select(func.coalesce(func.sum(CreditCardInstallment.amount), 0)).where(
+            CreditCardInstallment.invoice_id == invoice_id,
+            CreditCardInstallment.user_id == user.id,
+        )
+    )
+    paid_total = await session.scalar(
+        select(func.coalesce(func.sum(CreditCardInvoicePayment.amount), 0)).where(
+            CreditCardInvoicePayment.invoice_id == invoice_id,
+            CreditCardInvoicePayment.user_id == user.id,
+        )
+    )
+    outstanding = Decimal(invoice_total) - Decimal(paid_total)
+    if outstanding <= 0 or invoice.status == "paid":
+        raise HTTPException(status_code=409, detail="Esta fatura já está quitada.")
+    if payload.amount > outstanding:
+        raise HTTPException(status_code=422, detail="O pagamento excede o saldo pendente da fatura.")
+
+    payment_id = uuid.uuid4()
+    transfer_id = uuid.uuid4()
+    occurred_at = payload.paid_at
+    transfer = Transfer(
+        id=transfer_id,
+        user_id=user.id,
+        source_account_id=source.id,
+        destination_account_id=destination.id,
+        amount=payload.amount,
+        currency=source.currency,
+        description=f"Pagamento fatura {invoice.period}",
+        idempotency_key="ccpay-" + hashlib.sha256(payload.idempotency_key.encode()).hexdigest(),
+        occurred_at=occurred_at,
+    )
+    payment = CreditCardInvoicePayment(
+        id=payment_id,
+        user_id=user.id,
+        invoice_id=invoice_id,
+        source_account_id=source.id,
+        transfer_id=transfer_id,
+        amount=payload.amount,
+        idempotency_key=payload.idempotency_key,
+        paid_at=occurred_at,
+    )
+    session.add_all([
+        transfer,
+        payment,
+        Transaction(
+            user_id=user.id,
+            account_id=source.id,
+            category_id=None,
+            transfer_id=transfer_id,
+            transaction_type="expense",
+            amount=payload.amount,
+            currency=source.currency,
+            description=f"Pagamento fatura {invoice.period}",
+            idempotency_key=f"ccpay-{transfer_id.hex}-out",
+            occurred_at=occurred_at,
+        ),
+        Transaction(
+            user_id=user.id,
+            account_id=destination.id,
+            category_id=None,
+            transfer_id=transfer_id,
+            transaction_type="income",
+            amount=payload.amount,
+            currency=destination.currency,
+            description=f"Pagamento fatura {invoice.period}",
+            idempotency_key=f"ccpay-{transfer_id.hex}-in",
+            occurred_at=occurred_at,
+        ),
+    ])
+    new_paid_total = Decimal(paid_total) + payload.amount
+    invoice.status = "paid" if new_paid_total == Decimal(invoice_total) else "partially_paid"
+    try:
+        await session.commit()
+        await session.refresh(payment)
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Conflito ao registrar o pagamento. Atualize a fatura e tente novamente.") from None
+    return CreditCardInvoicePaymentResponse.model_validate(payment)

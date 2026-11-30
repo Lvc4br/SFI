@@ -23,7 +23,8 @@ async def generate_budget_insight(
             "Analise somente os totais agregados fornecidos, sem inferir dados ausentes. "
             "Responda em português brasileiro com: resumo, até três observações objetivas "
             "e até três ações práticas de orçamento. Não recomende compra ou venda de ativos, "
-            "não prometa retornos, não invente valores e deixe claro quando a amostra for limitada. "
+            "não prometa retornos, não invente valores e deixe claro "
+            "quando a amostra for limitada. "
             "Os dados não incluem necessariamente todas as contas ou despesas do usuário."
         ),
         "input": json.dumps(

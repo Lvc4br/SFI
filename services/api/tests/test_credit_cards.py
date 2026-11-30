@@ -189,3 +189,20 @@ def test_credit_card_rejects_non_credit_account_and_income_category(client):
         },
     )
     assert invalid_purchase.status_code == 422
+
+
+def test_credit_card_rejects_purchase_above_available_limit(client):
+    headers = _register(client, "credit-card-limit@example.com")
+    _, card = _create_card(client, headers)
+    rejected = client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra acima do limite",
+            "amount": "5000.01",
+            "installments_count": 1,
+            "idempotency_key": "card-over-limit-purchase-001",
+        },
+    )
+    assert rejected.status_code == 422
+    assert "limite disponível" in rejected.json()["detail"]

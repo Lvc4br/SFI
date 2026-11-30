@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,7 @@ from sfi_api.models.finance import (
     CreditCardInvoicePayment, CreditCardPurchase, Transaction, Transfer,
 )
 from sfi_api.models.user import User
+from sfi_api.schemas.credit_card_invoice_line import CreditCardInvoiceLineResponse
 from sfi_api.schemas.credit_cards import (
     CreditCardCreate, CreditCardInvoicePaymentCreate, CreditCardInvoicePaymentResponse,
     CreditCardInvoiceResponse, CreditCardPurchaseCreate, CreditCardPurchaseResponse,
@@ -262,6 +263,52 @@ async def list_card_invoices(
     return [
         _invoice_response(invoice, await _invoice_totals(session, user.id, invoice))
         for invoice in invoices.all()
+    ]
+
+
+@router.get("/{card_id}/invoices/{invoice_id}/installments", response_model=list[CreditCardInvoiceLineResponse])
+async def list_invoice_installments(
+    card_id: uuid.UUID,
+    invoice_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+):
+    card = await session.scalar(select(CreditCard).where(
+        CreditCard.id == card_id, CreditCard.user_id == user.id,
+    ))
+    if card is None:
+        raise HTTPException(status_code=404, detail="Cartão não encontrado.")
+    invoice = await session.scalar(select(CreditCardInvoice).where(
+        CreditCardInvoice.id == invoice_id,
+        CreditCardInvoice.credit_card_id == card.id,
+        CreditCardInvoice.user_id == user.id,
+    ))
+    if invoice is None:
+        raise HTTPException(status_code=404, detail="Fatura não encontrada.")
+    result = await session.execute(
+        select(CreditCardInstallment, CreditCardPurchase)
+        .join(CreditCardPurchase, CreditCardPurchase.id == CreditCardInstallment.purchase_id)
+        .where(
+            CreditCardInstallment.user_id == user.id,
+            CreditCardInstallment.invoice_id == invoice.id,
+            CreditCardPurchase.credit_card_id == card.id,
+        )
+        .order_by(
+            CreditCardInstallment.installment_number.asc(),
+            CreditCardPurchase.purchased_at.asc(),
+        )
+    )
+    return [
+        CreditCardInvoiceLineResponse(
+            id=installment.id,
+            purchase_id=purchase.id,
+            installment_number=installment.installment_number,
+            amount=installment.amount,
+            description=purchase.description,
+            purchased_at=purchase.purchased_at,
+            category_id=purchase.category_id,
+        )
+        for installment, purchase in result.all()
     ]
 
 

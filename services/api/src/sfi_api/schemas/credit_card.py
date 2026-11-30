@@ -129,3 +129,14 @@ class CreditCardInvoicePaymentResponse(BaseModel):
     transfer_id: uuid.UUID
     amount: Decimal
     paid_at: datetime
+
+
+
+class CreditCardInvoicePaymentReversalCreate(BaseModel):
+    idempotency_key: str = Field(min_length=16, max_length=100)
+
+
+class CreditCardInvoicePaymentReversalResponse(BaseModel):
+    payment: CreditCardInvoicePaymentResponse
+    reversal_transfer_id: uuid.UUID
+    reversed_at: datetime

@@ -113,6 +113,7 @@ def upgrade() -> None:
             sa.Column("transfer_id", postgresql.UUID(as_uuid=True), nullable=False),
             sa.Column("amount", sa.Numeric(18, 2), nullable=False),
             sa.Column("paid_at", sa.DateTime(timezone=True), nullable=False),
+            sa.Column("reversed_at", sa.DateTime(timezone=True), nullable=True),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         ],
         constraints=[

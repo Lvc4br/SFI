@@ -1,6 +1,6 @@
 # SFI — prontidão de segurança
 
-**Última verificação:** 30/11/2026 — auditoria do Neon `sfi-development/development` após autorização explícita para aplicar migrations e provisionar runtime. PRs #41–#44 mantêm validações CI/E2E descritas abaixo.  
+**Última verificação:** 30/11/2026 — auditoria do Neon `sfi-development/development` após autorização explícita para aplicar migrations e provisionar runtime. PRs #41–#45 e #48 mantêm validações CI/E2E descritas abaixo.  
 **Escopo:** desenvolvimento exclusivamente; produção não foi alterada.
 
 Este documento separa controles encontrados no código de controles apenas planejados. A existência de uma diretriz arquitetural não significa que ela esteja implantada.
@@ -17,8 +17,8 @@ Este documento separa controles encontrados no código de controles apenas plane
 | Autorização por proprietário | Implementada no núcleo revisado | Consultas de contas, categorias, movimentações, transferências, orçamentos, recorrências e listas filtram pelo usuário |
 | Integridade financeira concorrente | Testada em PostgreSQL | Criação e estornos concorrentes cobertos pela CI |
 | Proteção RLS | Aplicada e verificada no Neon de desenvolvimento | Alembic `0013_rate_limit_buckets`; 13/13 tabelas com RLS habilitado e forçado e 13 políticas `sfi_user_isolation`. `password_reset_tokens` também está protegida. |
-| Papel de runtime com menor privilégio | Provisionado no Neon de desenvolvimento | `sfi_runtime` existe com NOLOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOINHERIT e NOBYPASSRLS. DML concedido; role membership para `sfi_owner` permite SET ROLE. Ainda falta comprovar execução da API efetivamente usando esse role. |
-| Rate limiting da API | Tabela provisionada; comportamento ainda por validar | `rate_limit_buckets` existe no Neon de desenvolvimento; privileges DML verificados. Testes de abuso/concor­rência e identificação do IP real ainda pendentes. |
+| Papel de runtime com menor privilégio | Provisionado no Neon de desenvolvimento | `sfi_runtime` existe com NOLOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOINHERIT e NOBYPASSRLS. DML concedido; role membership para `sfi_owner` permite SET ROLE. A CI executa os testes PostgreSQL com `sfi_runtime`; falta comprovar a execução da API hospedada usando esse role no Neon. |
+| Rate limiting da API | Implementado e testado em CI; configuração de hospedagem pendente | `rate_limit_buckets` existe no Neon de desenvolvimento; testes PostgreSQL concorrentes aprovados (12 tentativas: 10 respostas 401 e 2 respostas 429 com `Retry-After`). Falta validar IP real e edge no provedor final. |
 | IP atrás de proxy | Implementado na branch; provedor pendente | PR #42 valida IP/CIDR confiável e ignora `X-Forwarded-For` quando o peer não é confiável. Falta configurar e testar os CIDRs reais da hospedagem. |
 | Recuperação de senha | Parcial | Token aleatório armazenado como hash, uso único, validade de 30 minutos e revogação de sessões. Falta configurar e testar entrega SMTP real. |
 | Exportação e exclusão de dados | Parcial | `GET /api/v1/privacy/export` entrega JSON autenticado e limitado ao usuário; exclusão de conta e retenção ainda pendentes. |
@@ -35,14 +35,14 @@ Este documento separa controles encontrados no código de controles apenas plane
 - RLS verificado nas 13 tabelas multiusuário: habilitado, forçado e com policy presente.
 - `sfi_runtime` provisionado, não-login e sem BYPASSRLS; privilégios DML verificados.
 - Tabela rate-limit existe e acessível.
-- **Ainda pendente:** executar a aplicação real com runtime role e comprovar isolamento entre usuários, fluxo de login/refresh/reset e readiness no Neon.
+- **Ainda pendente:** executar a API hospedada com runtime role e comprovar readiness, isolamento e fluxos de login/refresh/reset no Neon. A CI PostgreSQL descartável já valida `sfi_runtime`, dois tenants e negação por padrão; a PR #48 também testa a mesma `AsyncSession` alternando A → B → A após commit/rollback (API, web e Browser Session E2E aprovados).
 
 **Critério de aceite:** uma consulta executada com o papel de runtime não pode ler ou alterar dados de outro usuário, mesmo quando uma condição de proprietário for esquecida em uma consulta da aplicação. A CI verifica esse comportamento em PostgreSQL descartável; a validação de runtime e isolamento de usuários no Neon ainda continua pendente.
 
 ### 2. Limitação de abuso
 
 - Os limites de cadastro, login, refresh e recuperação estão implementados com buckets compartilhados no PostgreSQL; os testes concorrentes passaram na CI.
-- Tabela de buckets criada no Neon de desenvolvimento; validar a identificação de IP atrás do proxy/edge e testar requisições concorrentes.
+- Tabela de buckets criada no Neon de desenvolvimento; testes concorrentes PostgreSQL aprovados na CI. Falta validar a identificação do IP real atrás do proxy/edge.
 - Confirmar a configuração de rate limiting no proxy/edge da hospedagem.
 
 **Critério de aceite:** rajadas de tentativas são limitadas e retornam respostas controladas sem bloquear indevidamente usuários legítimos.
@@ -71,4 +71,4 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 ## Regra de liberação
 
-O SFI não deve ser declarado pronto para beta público enquanto os bloqueios acima não tiverem evidências de implementação, testes e configuração de ambiente. As PRs #41–#44 têm execuções automatizadas aprovadas, mas a CI verde não substitui implantação controlada no Neon de desenvolvimento, auditoria de segurança nem ensaio operacional.
+O SFI não deve ser declarado pronto para beta público enquanto os bloqueios acima não tiverem evidências de implementação, testes e configuração de ambiente. As PRs #41–#45 e #48 têm execuções automatizadas aprovadas, mas a CI verde não substitui implantação controlada da API com `sfi_runtime`, validação do proxy real, auditoria de segurança nem ensaio operacional.

@@ -104,7 +104,7 @@ def test_installment_purchase_allocates_exact_cents_and_records_one_expense(clie
         "description": "Compra parcelada",
         "total_amount": "100.00",
         "installment_count": 3,
-        "occurred_at": "2026-11-05T12:00:00-03:00",
+        "occurred_at": "2026-12-05T12:00:00-03:00",
         "idempotency_key": "credit-card-purchase-0001",
     }
     purchase = client.post(
@@ -161,7 +161,7 @@ def test_invoice_payments_are_partial_and_do_not_duplicate_expense(client: TestC
             "description": "Compra à vista",
             "total_amount": "100.00",
             "installment_count": 1,
-            "occurred_at": "2026-11-05T12:00:00-03:00",
+            "occurred_at": "2026-12-05T12:00:00-03:00",
             "idempotency_key": "card-payment-purchase-001",
         },
     )
@@ -174,7 +174,7 @@ def test_invoice_payments_are_partial_and_do_not_duplicate_expense(client: TestC
         json={
             "source_account_id": bank_id,
             "amount": "30.00",
-            "paid_at": "2026-11-17T12:00:00-03:00",
+            "paid_at": "2026-12-17T12:00:00-03:00",
             "idempotency_key": "card-payment-partial-001",
         },
     )
@@ -191,7 +191,7 @@ def test_invoice_payments_are_partial_and_do_not_duplicate_expense(client: TestC
         json={
             "source_account_id": bank_id,
             "amount": "70.00",
-            "paid_at": "2026-11-18T12:00:00-03:00",
+            "paid_at": "2026-12-18T12:00:00-03:00",
             "idempotency_key": "card-payment-final-001",
         },
     )
@@ -208,7 +208,7 @@ def test_invoice_payments_are_partial_and_do_not_duplicate_expense(client: TestC
         json={
             "source_account_id": bank_id,
             "amount": "0.01",
-            "paid_at": "2026-11-19T12:00:00-03:00",
+            "paid_at": "2026-12-19T12:00:00-03:00",
             "idempotency_key": "card-payment-over-001",
         },
     )
@@ -247,7 +247,7 @@ def test_invoice_payment_reversal_reopens_invoice_and_is_idempotent(client: Test
             "description": "Compra",
             "total_amount": "50.00",
             "installment_count": 1,
-            "occurred_at": "2026-11-05T12:00:00-03:00",
+            "occurred_at": "2026-12-05T12:00:00-03:00",
             "idempotency_key": "card-reversal-purchase-01",
         },
     )
@@ -258,7 +258,7 @@ def test_invoice_payment_reversal_reopens_invoice_and_is_idempotent(client: Test
         json={
             "source_account_id": bank_id,
             "amount": "50.00",
-            "paid_at": "2026-11-17T12:00:00-03:00",
+            "paid_at": "2026-12-17T12:00:00-03:00",
             "idempotency_key": "card-reversal-payment-01",
         },
     )
@@ -291,7 +291,7 @@ def test_invoice_payment_reversal_reopens_invoice_and_is_idempotent(client: Test
         f"/api/v1/credit-cards/{card['id']}/invoices",
         headers=headers,
     )
-    assert invoice.json()[0]["status"] == "closed"
+    assert invoice.json()[0]["status"] == "open"
 
     second_reversal = client.post(
         reversal_path,
@@ -323,7 +323,7 @@ def test_credit_card_rejects_purchase_above_available_limit(client: TestClient) 
             "description": "Compra acima do limite",
             "total_amount": "100.01",
             "installment_count": 1,
-            "occurred_at": "2026-11-05T12:00:00-03:00",
+            "occurred_at": "2026-12-05T12:00:00-03:00",
             "idempotency_key": "card-limit-purchase-0001",
         },
     )

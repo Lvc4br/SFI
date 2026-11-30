@@ -14,6 +14,7 @@ from sfi_api.routers.fiscal_inventory import router as fiscal_inventory_router
 from sfi_api.routers.investments import router as investments_router
 from sfi_api.routers.planning import router as planning_router
 from sfi_api.routers.privacy import router as privacy_router
+from sfi_api.routers.reconciliation import router as reconciliation_router
 from sfi_api.routers.recurrence import router as recurrence_router
 from sfi_api.routers.transfer_history import router as transfer_history_router
 from sfi_api.routers.wealth import router as wealth_router
@@ -78,6 +79,7 @@ async def security_headers(request, call_next):
 app.include_router(auth_router, prefix=settings.api_prefix)
 app.include_router(ai_router, prefix=settings.api_prefix)
 app.include_router(finance_router, prefix=settings.api_prefix)
+app.include_router(reconciliation_router, prefix=settings.api_prefix)
 app.include_router(credit_cards_router, prefix=settings.api_prefix)
 app.include_router(transfer_history_router, prefix=settings.api_prefix)
 app.include_router(recurrence_router, prefix=settings.api_prefix)

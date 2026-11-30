@@ -91,6 +91,20 @@ def postgres_test_runner(monkeypatch):
         "shopping_lists",
         "shopping_list_items",
         "transfer_reversals",
+        "credit_cards",
+        "credit_card_purchases",
+        "credit_card_installments",
+        "credit_card_invoices",
+        "credit_card_invoice_payments",
+        "debts",
+        "debt_payments",
+        "savings_goals",
+        "goal_contributions",
+        "patrimony_items",
+        "fiscal_documents",
+        "inventory_products",
+        "fiscal_document_items",
+        "inventory_movements",
     )
 
     def run_scenario(scenario):

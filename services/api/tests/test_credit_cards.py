@@ -299,3 +299,32 @@ def test_invoice_payment_reversal_reopens_invoice_and_is_idempotent(client: Test
         json={"idempotency_key": "card-reversal-key-0002"},
     )
     assert second_reversal.status_code == 409
+
+
+
+def test_credit_card_rejects_purchase_above_available_limit(client: TestClient) -> None:
+    headers = register(client, "card-limit@example.com")
+    credit_id = create_account(client, headers, "Cartão", "credit")
+    card = client.post(
+        "/api/v1/credit-cards",
+        headers=headers,
+        json={
+            "account_id": credit_id,
+            "name": "Limite baixo",
+            "credit_limit": "100.00",
+            "closing_day": 10,
+            "due_day": 17,
+        },
+    ).json()
+    rejected = client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra acima do limite",
+            "total_amount": "100.01",
+            "installment_count": 1,
+            "occurred_at": "2026-11-05T12:00:00-03:00",
+            "idempotency_key": "card-limit-purchase-0001",
+        },
+    )
+    assert rejected.status_code == 422

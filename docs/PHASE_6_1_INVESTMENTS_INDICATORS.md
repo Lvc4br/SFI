@@ -29,3 +29,7 @@
 - ENABLE + FORCE RLS e policy sfi_user_isolation nas quatro tabelas.
 - Tabelas adicionadas à readiness e ao verificador RLS.
 - Nenhuma migration aplicada no Neon.
+
+## Precisão do livro
+- Fluxos financeiros de compra/venda são arredondados para centavos antes de gravar no livro contábil.
+- Quantidade e preço médio mantêm precisão de até oito casas; taxas integram custo e resultado realizado.

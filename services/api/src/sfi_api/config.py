@@ -1,8 +1,9 @@
+import ipaddress
 import re
 from functools import lru_cache
 from urllib.parse import parse_qs, urlsplit
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,9 +26,36 @@ class Settings(BaseSettings):
     smtp_use_ssl: bool = False
     smtp_starttls: bool = True
     frontend_base_url: str | None = None
+    trusted_proxy_ips: str = ""
+
+    @field_validator("trusted_proxy_ips")
+    @classmethod
+    def validate_trusted_proxy_ips(cls, value: str) -> str:
+        for item in value.split(","):
+            network_value = item.strip()
+            if network_value:
+                network = ipaddress.ip_network(network_value, strict=False)
+                if network.prefixlen == 0:
+                    raise ValueError(
+                        "SFI_TRUSTED_PROXY_IPS não pode confiar em toda a internet."
+                    )
+        return value
+
+    @property
+    def parsed_trusted_proxy_networks(self) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+        networks = []
+        for item in self.trusted_proxy_ips.split(","):
+            value = item.strip()
+            if value:
+                network = ipaddress.ip_network(value, strict=False)
+                if network.prefixlen == 0:
+                    raise ValueError("SFI_TRUSTED_PROXY_IPS não pode confiar em toda a internet.")
+                networks.append(network)
+        return networks
 
     @model_validator(mode="after")
     def validate_production_settings(self):
+        # The field validator parses trusted proxy networks in every environment.
         if self.database_runtime_role and not re.fullmatch(
             r"[a-z_][a-z0-9_]*", self.database_runtime_role
         ):

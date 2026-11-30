@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { clearTokens, request, saveTokens, token } from "./api";
+import { dateLabel, money, navigation, parseMoney, readTheme, request } from "./api";
 
 type Theme = "light" | "dark";
 type Section = "inicio" | "movimentacoes" | "planejar" | "perfil";
 type User = { id: string; email: string; is_active: boolean; created_at: string };
-type TokenResponse = { access_token: string; refresh_token: string; expires_in: number; user: User };
+type BrowserSessionResponse = { expires_in: number; user: User };
 type AccountBalance = { account_id: string; name: string; account_type: string; currency: string; opening_balance: string; income_total: string; expense_total: string; balance: string; balance_kind: string };
 type CurrencyTotal = { currency: string; income_total: string; expense_total: string; net_flow: string };
 type Summary = { start_date: string; end_date: string; reporting_basis: "historical"|"adjusted"; totals_by_currency: CurrencyTotal[]; account_balances: AccountBalance[]; spending_by_category: {category_id:string;category_name:string;currency:string;amount:string}[] };
@@ -105,15 +105,13 @@ function App(){
     finally{setDataBusy(false)}
   },[reportingBasis]);
   useEffect(()=>{
-    const access=token("access");
-    if(!access){setAuthReady(true);return}
-    request<User>("/auth/me").then(setUser).catch(()=>{clearTokens();setUser(null)}).finally(()=>setAuthReady(true));
+    request<User>("/auth/me").then(setUser).catch(()=>setUser(null)).finally(()=>setAuthReady(true));
   },[]);
   useEffect(()=>{if(user)void loadData()},[user,loadData]);
 
   async function submitAuth(event:FormEvent){
     event.preventDefault();setAuthBusy(true);setAuthError("");setAuthMessage("");
-    try{const data=await request<TokenResponse>("/auth/"+(authMode==="login"?"login":"register"),{method:"POST",body:JSON.stringify({email,password})},false);saveTokens(data);setUser(data.user);setPassword("")}
+    try{const data=await request<BrowserSessionResponse>("/auth/session/"+(authMode==="login"?"login":"register"),{method:"POST",body:JSON.stringify({email,password})},false);setUser(data.user);setPassword("")}
     catch(error){setAuthError(error instanceof Error?error.message:"Não foi possível entrar.")}
     finally{setAuthBusy(false)}
   }
@@ -132,14 +130,14 @@ function App(){
     setRecoveryBusy(true);
     try{
       const result=await request<{message:string}>("/auth/password/reset",{method:"POST",body:JSON.stringify({token:resetToken,new_password:resetPassword})},false);
-      clearTokens();setUser(null);setSummary(null);setTransactions([]);
+      setUser(null);setSummary(null);setTransactions([]);
       setPassword("");setResetPassword("");setResetPasswordConfirm("");setResetToken("");
       setAuthMode("login");setAuthPanel("credentials");setAuthMessage(result.message);setRecoveryMessage("");
       if(typeof window!=="undefined")window.history.replaceState({},"",window.location.pathname);
     }catch(error){setRecoveryError(error instanceof Error?error.message:"Não foi possível redefinir a senha.")}
     finally{setRecoveryBusy(false)}
   }
-  async function logout(){try{await request<void>("/auth/logout",{method:"POST",body:JSON.stringify({refresh_token:token("refresh")})})}catch{}clearTokens();setUser(null);setSummary(null);setTransactions([])}
+  async function logout(){try{await request<void>("/auth/session/logout",{method:"POST"},false)}catch{}setUser(null);setSummary(null);setTransactions([])}
   async function submitAccount(event:FormEvent){
     event.preventDefault();setAccountError("");setAccountSaving(true);
     const opening=Number(openingBalance.replace(/\./g,"").replace(",","."));
@@ -337,7 +335,7 @@ function App(){
     setPasswordSaving(true);
     try{
       await request<void>("/auth/change-password",{method:"POST",body:JSON.stringify({current_password:currentPassword,new_password:newPassword})});
-      clearTokens();setUser(null);setPasswordOpen(false);setCurrentPassword("");setNewPassword("");setAuthMode("login");setAuthMessage("Senha atualizada. Entre novamente com sua nova senha.");
+      setUser(null);setPasswordOpen(false);setCurrentPassword("");setNewPassword("");setAuthMode("login");setAuthMessage("Senha atualizada. Entre novamente com sua nova senha.");
     }catch(error){setPasswordError(error instanceof Error?error.message:"Não foi possível alterar a senha.")}
     finally{setPasswordSaving(false)}
   }

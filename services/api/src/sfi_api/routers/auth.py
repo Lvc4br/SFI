@@ -5,7 +5,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+import jwt
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -44,6 +45,7 @@ from sfi_api.security import (
     jwt_is_configured,
     verify_password,
 )
+from sfi_api.session_security import create_csrf_token, verify_csrf_token
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 logger = logging.getLogger(__name__)
@@ -253,6 +255,189 @@ async def _send_password_reset_email_safely(to_email: str, reset_url: str) -> No
         logger.exception("Falha ao enviar e-mail de recuperação de senha.")
 
 
+
+_SESSION_ACCESS_COOKIE = "sfi_access"
+_SESSION_REFRESH_COOKIE = "sfi_refresh"
+_SESSION_CSRF_COOKIE = "sfi_csrf"
+_SESSION_ACCESS_PATH = "/api/v1"
+_SESSION_REFRESH_PATH = "/api/v1/auth/session"
+
+
+def _session_cookie_options() -> dict:
+    settings = get_settings()
+    return {
+        "secure": settings.session_cookie_secure,
+        "samesite": settings.session_cookie_samesite,
+        "domain": settings.session_cookie_domain,
+    }
+
+
+def _set_session_cookies(
+    response: Response, tokens: TokenResponse, csrf_token: str | None = None
+) -> None:
+    options = _session_cookie_options()
+    response.set_cookie(
+        _SESSION_ACCESS_COOKIE, tokens.access_token,
+        httponly=True, path=_SESSION_ACCESS_PATH,
+        max_age=tokens.expires_in, **options,
+    )
+    response.set_cookie(
+        _SESSION_REFRESH_COOKIE, tokens.refresh_token,
+        httponly=True, path=_SESSION_REFRESH_PATH,
+        max_age=get_settings().refresh_token_days * 86400, **options,
+    )
+    csrf = csrf_token if verify_csrf_token(csrf_token, csrf_token) else create_csrf_token()
+    response.set_cookie(
+        _SESSION_CSRF_COOKIE, csrf, httponly=False,
+        path=_SESSION_ACCESS_PATH, max_age=86400, **options,
+    )
+
+
+def _clear_session_cookies(response: Response) -> None:
+    options = _session_cookie_options()
+    response.delete_cookie(_SESSION_ACCESS_COOKIE, path=_SESSION_ACCESS_PATH, **options)
+    response.delete_cookie(_SESSION_REFRESH_COOKIE, path=_SESSION_REFRESH_PATH, **options)
+    # The CSRF cookie is not an authentication credential; retain it so the
+    # browser can log in again without a second bootstrap request.
+
+
+def _require_session_csrf(request: Request) -> None:
+    settings = get_settings()
+    origin = request.headers.get("origin")
+    if not origin or origin not in settings.parsed_cors_origins:
+        raise HTTPException(status_code=403, detail="Origem não autorizada.")
+    if not verify_csrf_token(
+        request.cookies.get(_SESSION_CSRF_COOKIE),
+        request.headers.get("X-CSRF-Token"),
+    ):
+        raise HTTPException(status_code=403, detail="Validação CSRF inválida.")
+
+
+@router.get("/session/csrf")
+async def session_csrf(request: Request, response: Response) -> dict[str, str]:
+    origin = request.headers.get("origin")
+    if origin and origin not in get_settings().parsed_cors_origins:
+        raise HTTPException(status_code=403, detail="Origem não autorizada.")
+    existing_token = request.cookies.get(_SESSION_CSRF_COOKIE)
+    token = (
+        existing_token
+        if verify_csrf_token(existing_token, existing_token)
+        else create_csrf_token()
+    )
+    settings = get_settings()
+    response.set_cookie(
+        _SESSION_CSRF_COOKIE,
+        token,
+        httponly=False,
+        secure=settings.session_cookie_secure,
+        samesite=settings.session_cookie_samesite,
+        domain=settings.session_cookie_domain,
+        path=_SESSION_ACCESS_PATH,
+        max_age=86400,
+    )
+    return {"csrf_token": token}
+
+
+@router.post("/session/register", status_code=status.HTTP_201_CREATED)
+async def session_register(
+    request: Request,
+    response: Response,
+    payload: RegisterRequest,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> dict:
+    _require_session_csrf(request)
+    tokens = await register(request, payload, session)
+    _set_session_cookies(response, tokens, request.cookies.get(_SESSION_CSRF_COOKIE))
+    return {"user": tokens.user.model_dump(mode="json"), "expires_in": tokens.expires_in}
+
+
+@router.post("/session/login")
+async def session_login(
+    request: Request,
+    response: Response,
+    payload: LoginRequest,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> dict:
+    _require_session_csrf(request)
+    tokens = await login(request, payload, session)
+    _set_session_cookies(response, tokens, request.cookies.get(_SESSION_CSRF_COOKIE))
+    return {"user": tokens.user.model_dump(mode="json"), "expires_in": tokens.expires_in}
+
+
+@router.post("/session/refresh")
+async def session_refresh(
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> dict:
+    _require_session_csrf(request)
+    refresh_token = request.cookies.get(_SESSION_REFRESH_COOKIE)
+    if not refresh_token:
+        raise HTTPException(status_code=401, detail="Sessão expirada.")
+    tokens = await refresh(request, RefreshRequest(refresh_token=refresh_token), session)
+    _set_session_cookies(response, tokens, request.cookies.get(_SESSION_CSRF_COOKIE))
+    return {"user": tokens.user.model_dump(mode="json"), "expires_in": tokens.expires_in}
+
+
+@router.post("/session/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def session_logout(
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> None:
+    _require_session_csrf(request)
+    refresh_token = request.cookies.get(_SESSION_REFRESH_COOKIE)
+    tenant_user_id: uuid.UUID | None = None
+    if refresh_token:
+        token_hash = _hash_refresh_token(refresh_token)
+        await set_refresh_token_context(session, token_hash)
+        result = await session.execute(
+            select(RefreshToken)
+            .where(RefreshToken.token_hash == token_hash)
+            .with_for_update()
+        )
+        stored = result.scalar_one_or_none()
+        if stored is not None:
+            tenant_user_id = stored.user_id
+            await set_tenant_context(session, stored.user_id)
+            await session.execute(
+                update(RefreshToken)
+                .where(
+                    RefreshToken.family_id == stored.family_id,
+                    RefreshToken.user_id == stored.user_id,
+                    RefreshToken.revoked_at.is_(None),
+                )
+                .values(revoked_at=datetime.now(UTC))
+            )
+
+    access_token = request.cookies.get(_SESSION_ACCESS_COOKIE)
+    if access_token:
+        try:
+            access_payload = decode_access_token(access_token)
+            access_user_id = uuid.UUID(access_payload["sub"])
+        except (jwt.PyJWTError, ValueError, KeyError):
+            access_payload = None
+            access_user_id = None
+        if (
+            access_payload is not None
+            and access_user_id is not None
+            and (tenant_user_id is None or tenant_user_id == access_user_id)
+        ):
+            if tenant_user_id is None:
+                await set_tenant_context(session, access_user_id)
+            session.add(
+                RevokedAccessToken(
+                    user_id=access_user_id,
+                    jti=access_payload["jti"],
+                    expires_at=datetime.fromtimestamp(access_payload["exp"], UTC),
+                )
+            )
+
+    if tenant_user_id is not None or access_token:
+        await session.commit()
+    _clear_session_cookies(response)
+
+
 @router.post("/password/forgot", status_code=status.HTTP_202_ACCEPTED)
 async def forgot_password(
     request: Request,
@@ -443,6 +628,7 @@ async def logout(
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
 async def change_password(
     request: Request,
+    response: Response,
     payload: ChangePasswordRequest,
     user: User = Depends(get_current_user),  # noqa: B008
     session: AsyncSession = Depends(get_session),  # noqa: B008
@@ -484,10 +670,12 @@ async def change_password(
         .values(revoked_at=now)
     )
     await session.commit()
+    _clear_session_cookies(response)
 
 
 @router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
 async def logout_all(
+    response: Response,
     user: User = Depends(get_current_user),  # noqa: B008
     session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> None:
@@ -501,3 +689,4 @@ async def logout_all(
         .values(revoked_at=datetime.now(UTC))
     )
     await session.commit()
+    _clear_session_cookies(response)

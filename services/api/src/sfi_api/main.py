@@ -6,9 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from sfi_api.config import get_settings
 from sfi_api.database import check_database, dispose_database
 from sfi_api.routers.auth import router as auth_router
+from sfi_api.routers.credit_cards import router as credit_cards_router
 from sfi_api.routers.dashboard import router as dashboard_router
 from sfi_api.routers.finance import router as finance_router
-from sfi_api.routers.credit_cards import router as credit_cards_router
 from sfi_api.routers.planning import router as planning_router
 from sfi_api.routers.privacy import router as privacy_router
 from sfi_api.routers.recurrence import router as recurrence_router

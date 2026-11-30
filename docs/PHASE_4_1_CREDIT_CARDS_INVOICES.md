@@ -1,0 +1,91 @@
+# Fase 4.1 — Cartões de crédito, faturas e parcelamentos
+
+## Objetivo
+
+Adicionar um domínio de cartão de crédito integrado ao livro financeiro existente, preservando isolamento multiusuário, idempotência, histórico imutável e consistência de saldos. Esta especificação precede as migrations para evitar que compras, faturas e pagamentos sejam contabilizados duas vezes.
+
+## Decisões de domínio
+
+### Cartão
+
+- Um cartão é uma configuração vinculada a exatamente uma `Account` cujo `account_type` seja `credit`.
+- A conta continua sendo a fonte do saldo utilizado. Não criar um segundo saldo independente para o mesmo cartão.
+- Configurações: limite total, dia de fechamento (1–31), dia de vencimento (1–31), nome/apelido e estado ativo.
+- O dia 31 significa último dia do mês quando o mês não possui esse dia.
+- Fechamento e vencimento são calculados no fuso IANA do usuário. Datas persistidas como instantes UTC e períodos como datas locais.
+- Um cartão pertence ao usuário proprietário da conta; constraints compostas impedem referências cross-tenant.
+
+### Compra e parcelas
+
+- Uma compra representa o evento comercial original e mantém valor total, data da compra, descrição, categoria e número de parcelas.
+- As parcelas são registros individuais com número, valor, vencimento e referência à compra.
+- O total das parcelas deve ser exatamente igual ao valor original em centavos. Diferenças de divisão são distribuídas nas primeiras parcelas, sem perda ou criação de centavos.
+- Uma compra à vista gera uma parcela.
+- A data de competência da despesa é a data da compra; a parcela determina em qual fatura o valor será cobrado.
+- As parcelas não criam novas despesas no livro contábil. Cada compra gera exatamente uma movimentação de despesa na conta de crédito; as parcelas apenas distribuem a obrigação entre faturas. O valor utilizado do cartão vem dessa movimentação única.
+- Cancelamentos/estornos são eventos compensatórios vinculados à compra/parcela, nunca edição destrutiva de histórico.
+- Não permitir excluir compra que já tenha fatura fechada ou pagamento associado.
+
+### Faturas
+
+- A fatura representa o ciclo de cobrança de um cartão e tem período de competência, fechamento, vencimento e estado derivado/gerenciado.
+- Estados: `open`, `closed`, `partially_paid`, `paid`, `overdue`. `overdue` é derivado da data de vencimento e saldo pendente; não é uma transição manual.
+- Uma parcela pertence a uma única fatura. Parcela comprada até o fechamento entra no ciclo atual; após o fechamento entra no próximo.
+- Faturas abertas podem receber novas parcelas. Faturas fechadas preservam seu conjunto de parcelas; correções posteriores entram como ajustes/estornos explícitos.
+- O total da fatura é a soma de parcelas e ajustes, não uma nova despesa no resultado financeiro.
+- O saldo pendente é total da fatura menos pagamentos e créditos/estornos aplicados, nunca menor que zero.
+
+### Pagamento e conciliação
+
+- Pagar uma fatura é uma transferência entre uma conta de pagamento (checking/savings/cash) e a conta de crédito do cartão, com vínculo único à fatura.
+- Pagamento não cria uma segunda despesa: a despesa foi reconhecida na compra. O pagamento reduz o passivo/limite utilizado e movimenta o caixa.
+- Pagamento parcial é permitido; impedir pagamento maior que o saldo pendente, salvo crédito excedente explicitamente modelado.
+- Pagamentos têm chave de idempotência e unicidade por origem, evitando duplicação por retry.
+- Reversão de pagamento é compensatória, vinculada ao pagamento original, e restaura o saldo da fatura sem apagar auditoria.
+- A conta de origem deve pertencer ao usuário, não pode ser a própria conta de crédito e deve usar a mesma moeda do cartão.
+
+## Modelo persistente proposto
+
+1. `credit_cards`: `id`, `user_id`, `account_id`, `credit_limit`, `closing_day`, `due_day`, `is_active`, timestamps; unique por conta e FKs compostas de propriedade.
+2. `credit_card_purchases`: `id`, `user_id`, `card_id`, `transaction_id`, `description`, `total_amount`, `purchase_date`, `installment_count`, `category_id`, `idempotency_key`; uma movimentação de despesa vinculada.
+3. `credit_card_installments`: `id`, `user_id`, `purchase_id`, `invoice_id`, `installment_number`, `amount`, `due_date`, status; unique por compra e número.
+4. `credit_card_invoices`: `id`, `user_id`, `card_id`, `period_start`, `period_end`, `closing_date`, `due_date`, moeda e timestamps; unique por cartão e ciclo.
+5. `credit_card_invoice_payments`: `id`, `user_id`, `invoice_id`, `transfer_id`, `amount`, `idempotency_key`, timestamps; vínculo único com transferência e FKs compostas.
+
+Nomes e detalhes finais podem mudar na implementação após verificar o esquema real das reversões e transferências. Todas as tabelas de propriedade do usuário devem receber RLS ENABLE + FORCE e policy `sfi_user_isolation` na mesma migration, além de entrar no verificador de readiness (`RLS_REQUIRED_TABLES`) e nos testes PostgreSQL.
+
+## Invariantes obrigatórios
+
+- Não permitir cartão associado a conta não-credit ou de outro usuário.
+- Não permitir valores nulos, zero ou negativos para limite, compra, parcela ou pagamento.
+- Dias de fechamento/vencimento entre 1 e 31; quantidade de parcelas limitada e documentada.
+- Soma das parcelas = total da compra, exata em centavos.
+- Cada compra tem uma única transação contábil; fatura e pagamento não duplicam despesa.
+- Não permitir alterar parcela de fatura fechada sem ajuste auditável.
+- Não permitir pagamento acima do saldo em aberto nem moeda divergente.
+- Idempotência concorrente protegida por constraint única no banco.
+- RLS testada com dois usuários e com reutilização de sessão (A→B→A).
+- Todas as datas de corte testadas em fevereiro, meses de 30/31 dias, ano bissexto e fuso com mudança de offset.
+
+## API planejada
+
+- `POST/GET/PATCH /finance/credit-cards`
+- `GET /finance/credit-cards/{card_id}/invoices`
+- `GET /finance/credit-cards/{card_id}/invoices/{invoice_id}`
+- `POST /finance/credit-cards/{card_id}/purchases`
+- `POST /finance/credit-cards/{card_id}/invoices/{invoice_id}/payments`
+- `POST /finance/credit-card-purchases/{purchase_id}/reverse`
+- `POST /finance/credit-card-invoice-payments/{payment_id}/reverse`
+
+## Plano de implementação e saída
+
+1. Criar migration Alembic encadeada após `0013_rate_limit_buckets`, constraints, índices e RLS.
+2. Criar modelos SQLAlchemy e registrar todos em `models/__init__.py`.
+3. Criar schemas Pydantic com validação de datas, moeda e precisão Decimal.
+4. Implementar serviços de calendário de fatura e rateio de parcelas como funções puras testáveis.
+5. Implementar operações transacionais e idempotentes; reutilizar transferências/reversões existentes sem duplicar eventos contábeis.
+6. Criar testes unitários de calendário/rateio, testes API, isolamento multiusuário, retries concorrentes e PostgreSQL migrations.
+7. Criar interface web responsiva para cartão, ciclo atual, limite usado/disponível, faturas, parcelas e pagamento parcial/total.
+8. Atualizar documentação, OpenAPI e roadmap.
+
+A fase só será considerada concluída quando as invariantes acima estiverem cobertas por testes e os fluxos completos forem aprovados no CI. Esta especificação não representa uma implementação funcional ainda.

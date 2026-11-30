@@ -63,3 +63,14 @@ class InventoryConsumptionCreate(BaseModel):
             raise ValueError("A data da movimentação precisa conter fuso horário.")
         return value.astimezone(UTC)
 
+
+
+
+class InventoryMovementResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    product_id: uuid.UUID
+    movement_type: str
+    quantity: Decimal
+    unit_cost: Decimal
+    occurred_at: datetime

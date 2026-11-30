@@ -44,6 +44,7 @@ app.add_middleware(
         "Idempotency-Key",
         "If-Match",
         "X-Timezone",
+        "X-CSRF-Token",
     ],
 )
 

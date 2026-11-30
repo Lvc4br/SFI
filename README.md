@@ -147,7 +147,7 @@ pnpm install
 pnpm dev:web
 ```
 
-Abra [http://localhost:5173](http://localhost:5173). Com `VITE_API_URL` vazio, o Vite encaminha `/api` para a API local em `127.0.0.1:8000`; isso também permite abrir a interface pelo IP da rede local sem apontar o navegador para o próprio `localhost`. Se já existir `apps/web/.env.local` de uma configuração anterior, deixe `VITE_API_URL=` vazio e reinicie o Vite. Em hospedagem separada, configure `VITE_API_URL` com a origem HTTPS da API. Não coloque segredos, tokens ou a URL do banco no arquivo do frontend.
+Abra [http://localhost:5173](http://localhost:5173). O frontend usa `VITE_API_URL` para localizar a API; o valor padrão do exemplo é `http://localhost:8000`. Não coloque segredos, tokens ou a URL do banco no arquivo do frontend.
 
 ### 3. Verificar a API
 
@@ -173,7 +173,7 @@ As migrations PostgreSQL são verificadas na CI com um banco efêmero; não exec
 
 ## Status
 
-**Fase 2 — núcleo financeiro em evolução.** A fundação Web/API, autenticação com rotação e revogação de sessões, contas, categorias, movimentações, saldos, resumo financeiro, orçamentos mensais, transferências, histórico paginado, estornos auditáveis, recorrências, previsão de fluxo de caixa e listas de compras estão implementados no núcleo. A branch de desenvolvimento acrescenta limites de calendário por fuso IANA, visões histórica/ajustada do ledger, idempotência, rate limiting, RLS em 13 tabelas, papel runtime de menor privilégio, recuperação de senha e exportação JSON. CI #2355 aprovou 96 testes, migrations até `0013_rate_limit_buckets`, provisionamento do papel runtime e verificação RLS em PostgreSQL 16; frontend e CodeQL também passaram. No Neon de desenvolvimento, as migrations continuam aplicadas somente até `0010_shopping_lists`; a nova cadeia ainda não foi aplicada nesse ambiente, e produção permanece separada e intocada. Permanecem pendentes, entre outros, conciliação, importação de extratos, importação CSV/XLSX, leitura fiscal XML/OCR, cartões/faturas, gráficos completos do dashboard, exclusão/retention de dados, hardening final de sessões, validação operacional de backup, auditoria visual e clientes Desktop/Mobile. O produto ainda não está pronto para beta público nem produção.
+**Fase 2 — núcleo financeiro em evolução.** A fundação Web/API, autenticação com rotação e revogação de sessões, contas, categorias, movimentações, saldos, resumo financeiro, orçamentos mensais, transferências, histórico paginado, estornos auditáveis, recorrências, projeções de fluxo de caixa e filtros avançados no histórico foram integrados após CI aprovado. No ambiente Neon de desenvolvimento isolado, as migrations foram aplicadas até `0010_shopping_lists`; o banco de produção permanece separado e não deve ser usado em testes. Permanecem pendentes, entre outros, conciliação, importação de extratos, importação CSV/XLSX, leitura fiscal XML/OCR, regras completas de cartão, gráficos do dashboard e clientes Desktop/Mobile. O produto ainda não está pronto para produção.
 
 
 ### Preservação funcional e estado do desenvolvimento

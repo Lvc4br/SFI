@@ -1,0 +1,92 @@
+import pytest
+from fastapi import Request
+
+from sfi_api.config import Settings
+from sfi_api.rate_limit import request_client_identifier
+
+
+def make_request(peer: str, forwarded_for: str | None = None) -> Request:
+    headers = []
+    if forwarded_for is not None:
+        headers.append((b"x-forwarded-for", forwarded_for.encode("ascii")))
+    return Request(
+        {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "GET",
+            "scheme": "http",
+            "path": "/",
+            "raw_path": b"/",
+            "query_string": b"",
+            "headers": headers,
+            "client": (peer, 12345),
+            "server": ("api", 8000),
+        }
+    )
+
+
+def test_forwarded_header_is_ignored_when_peer_is_not_trusted(monkeypatch):
+    monkeypatch.setattr(
+        "sfi_api.rate_limit.get_settings",
+        lambda: Settings(trusted_proxy_ips="10.0.0.0/8"),
+    )
+    request = make_request("203.0.113.8", "198.51.100.9")
+    assert request_client_identifier(request) == "203.0.113.8"
+
+
+def test_trusted_proxy_chain_returns_first_untrusted_hop(monkeypatch):
+    monkeypatch.setattr(
+        "sfi_api.rate_limit.get_settings",
+        lambda: Settings(trusted_proxy_ips="10.0.0.0/8,2001:db8:abcd::/48"),
+    )
+    request = make_request(
+        "10.0.0.10",
+        "198.51.100.7, 10.0.0.20",
+    )
+    assert request_client_identifier(request) == "198.51.100.7"
+
+
+def test_client_supplied_forwarded_prefix_does_not_override_edge_peer(monkeypatch):
+    monkeypatch.setattr(
+        "sfi_api.rate_limit.get_settings",
+        lambda: Settings(trusted_proxy_ips="10.0.0.0/8"),
+    )
+    request = make_request("10.0.0.10", "192.0.2.55, 198.51.100.44")
+    # The edge proxy appends the real peer to the right of any client-supplied prefix.
+    # Walking from the right skips trusted proxies and selects the nearest untrusted hop.
+    assert request_client_identifier(request) == "198.51.100.44"
+
+
+def test_malformed_forwarded_header_falls_back_to_trusted_peer(monkeypatch):
+    monkeypatch.setattr(
+        "sfi_api.rate_limit.get_settings",
+        lambda: Settings(trusted_proxy_ips="10.0.0.0/8"),
+    )
+    request = make_request("10.0.0.10", "not-an-ip")
+    assert request_client_identifier(request) == "10.0.0.10"
+
+
+def test_missing_client_returns_unknown(monkeypatch):
+    monkeypatch.setattr(
+        "sfi_api.rate_limit.get_settings",
+        lambda: Settings(trusted_proxy_ips="10.0.0.0/8"),
+    )
+    request = make_request("10.0.0.10")
+    request.scope["client"] = None
+    assert request_client_identifier(request) == "unknown"
+
+
+def test_invalid_trusted_proxy_network_is_rejected():
+    with pytest.raises(ValueError):
+        Settings(trusted_proxy_ips="not-a-network")
+
+
+def test_globally_trusted_proxy_network_is_rejected():
+    with pytest.raises(ValueError):
+        Settings(trusted_proxy_ips="0.0.0.0/0")
+
+
+def test_globally_trusted_ipv6_network_is_rejected():
+    with pytest.raises(ValueError):
+        Settings(trusted_proxy_ips="::/0")

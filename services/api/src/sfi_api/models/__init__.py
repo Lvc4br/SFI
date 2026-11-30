@@ -1,5 +1,5 @@
 from sfi_api.models.base import Base
-from sfi_api.models.finance import Account, Budget, Category, Transaction, Transfer
+from sfi_api.models.credit_card import (\n    CreditCard,\n    CreditCardInstallment,\n    CreditCardInvoice,\n    CreditCardInvoicePayment,\n    CreditCardPurchase,\n)\nfrom sfi_api.models.finance import Account, Budget, Category, Transaction, Transfer
 from sfi_api.models.password_reset_token import PasswordResetToken
 from sfi_api.models.rate_limit_bucket import RateLimitBucket
 from sfi_api.models.recurrence import Recurrence
@@ -14,6 +14,11 @@ __all__ = [
     "Base",
     "Budget",
     "Category",
+    "CreditCard",
+    "CreditCardInstallment",
+    "CreditCardInvoice",
+    "CreditCardInvoicePayment",
+    "CreditCardPurchase",
     "RateLimitBucket",
     "Recurrence",
     "PasswordResetToken",

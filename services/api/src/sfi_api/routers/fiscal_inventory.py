@@ -37,7 +37,12 @@ async def import_nfe_xml(
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> FiscalDocumentResponse:
-    content = await request.body()
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > 2 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="O XML deve ter no máximo 2 MiB.")
+    content = bytes(body)
     try:
         parsed = parse_nfe_xml(content)
     except FiscalXmlError as exc:

@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     session_cookie_secure: bool = False
     session_cookie_samesite: str = "lax"
     session_cookie_domain: str | None = None
+    ai_enabled: bool = False
+    ai_api_key: str | None = None
+    ai_model: str | None = None
+    ai_base_url: str = "https://api.openai.com/v1/responses"
 
     @field_validator("session_cookie_samesite")
     @classmethod

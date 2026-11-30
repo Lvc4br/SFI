@@ -112,6 +112,8 @@ async def create_investment_transaction(
     gross_amount = payload.quantity * payload.unit_price
     if payload.transaction_type == "buy":
         total_amount = (gross_amount + payload.fees).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if total_amount <= 0:
+            raise HTTPException(status_code=422, detail="O valor da compra precisa ser de pelo menos R$ 0,01.")
         new_quantity = asset.quantity + payload.quantity
         asset.average_cost = (
             asset.quantity * asset.average_cost + gross_amount + payload.fees

@@ -65,11 +65,15 @@ def _valid_access_key(value: str) -> bool:
 def parse_nfe_xml(content: bytes) -> dict[str, Any]:
     if not content or len(content) > 2 * 1024 * 1024:
         raise FiscalXmlError("O XML deve ter conteúdo e no máximo 2 MiB.")
-    upper = content.upper()
-    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
+    try:
+        decoded = content.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise FiscalXmlError("O XML precisa usar UTF-8.") from exc
+    upper = decoded.upper()
+    if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
         raise FiscalXmlError("Declarações DTD e entidades não são aceitas.")
     try:
-        root = ET.fromstring(content)
+        root = ET.fromstring(decoded)
     except ET.ParseError as exc:
         raise FiscalXmlError("XML inválido.") from exc
     info = next((item for item in root.iter() if _local_name(item.tag) == "infNFe"), None)

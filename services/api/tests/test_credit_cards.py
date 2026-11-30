@@ -59,6 +59,20 @@ def test_credit_card_purchase_splits_exact_cents_and_creates_invoices(client):
     )
     assert purchase.status_code == 201
     assert purchase.json()["amount"] == "100.00"
+    retry_purchase = client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "category_id": category.json()["id"],
+            "description": "Notebook",
+            "amount": "100.00",
+            "installments_count": 3,
+            "purchased_at": "2026-11-26T12:00:00-03:00",
+            "idempotency_key": "card-purchase-idem-0001",
+        },
+    )
+    assert retry_purchase.status_code == 200
+    assert retry_purchase.json()["id"] == purchase.json()["id"]
 
     invoices = client.get(
         f"/api/v1/credit-cards/{card['id']}/invoices",
@@ -112,6 +126,17 @@ def test_invoice_partial_payment_is_a_transfer_not_a_second_expense(client):
     assert payment.status_code == 201
     assert payment.json()["outstanding_amount"] == "80.00"
     assert payment.json()["status"] == "partially_paid"
+    overpayment = client.post(
+        f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/payments",
+        headers=headers,
+        json={
+            "source_account_id": bank.json()["id"],
+            "amount": "100.00",
+            "paid_at": datetime.now(UTC).isoformat(),
+            "idempotency_key": "card-invoice-overpayment-001",
+        },
+    )
+    assert overpayment.status_code == 422
 
     transactions = client.get("/api/v1/finance/transactions", headers=headers)
     assert transactions.status_code == 200

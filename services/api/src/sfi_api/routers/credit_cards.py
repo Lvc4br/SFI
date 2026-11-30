@@ -1,7 +1,7 @@
 import uuid
 import calendar
 from datetime import UTC, date, datetime, time
-from decimal import Decimal, ROUND_DOWN
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, status

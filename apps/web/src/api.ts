@@ -1,5 +1,5 @@
-import { formatMoney as money, parseMoney } from "./finance-utils.js";
-export { money, parseMoney };
+import { formatMoney as money, parseDecimal, parseMoney } from "./finance-utils.js";
+export { money, parseDecimal, parseMoney };
 type Theme = "light" | "dark";
 type Section = "inicio" | "movimentacoes" | "planejar" | "cartoes" | "patrimonio" | "compras" | "investimentos" | "perfil";
 

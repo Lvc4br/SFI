@@ -97,3 +97,28 @@ class CreditCardPurchaseResponse(BaseModel):
     installment_count: int
     occurred_at: datetime
     installments: list[CreditCardInstallmentResponse]
+
+
+
+class CreditCardInvoicePaymentCreate(BaseModel):
+    source_account_id: uuid.UUID
+    amount: Decimal = Field(gt=0, max_digits=18, decimal_places=2)
+    paid_at: datetime
+    idempotency_key: str = Field(min_length=16, max_length=100)
+
+    @field_validator("paid_at")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("A data do pagamento precisa conter fuso horário.")
+        return value.astimezone(UTC)
+
+
+class CreditCardInvoicePaymentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    invoice_id: uuid.UUID
+    source_account_id: uuid.UUID
+    transfer_id: uuid.UUID
+    amount: Decimal
+    paid_at: datetime

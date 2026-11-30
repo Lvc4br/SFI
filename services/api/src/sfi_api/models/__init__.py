@@ -19,6 +19,7 @@ from sfi_api.models.fiscal_inventory import (
     InventoryMovement,
     InventoryProduct,
 )
+from sfi_api.models.investments import EconomicIndicator, InvestmentAsset, InvestmentTransaction, MarketQuote
 from sfi_api.models.finance import Account, Budget, Category, Transaction, Transfer
 from sfi_api.models.password_reset_token import PasswordResetToken
 from sfi_api.models.rate_limit_bucket import RateLimitBucket
@@ -48,6 +49,10 @@ __all__ = [
     "FiscalDocumentItem",
     "InventoryMovement",
     "InventoryProduct",
+    "EconomicIndicator",
+    "InvestmentAsset",
+    "InvestmentTransaction",
+    "MarketQuote",
     "RateLimitBucket",
     "Recurrence",
     "PasswordResetToken",

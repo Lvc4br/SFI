@@ -40,6 +40,7 @@ class ReconciliationItem(Base):
     __table_args__ = (
         ForeignKeyConstraint(["reconciliation_id", "user_id"], ["account_reconciliations.id", "account_reconciliations.user_id"], name="fk_reconciliation_items_header_owner", ondelete="RESTRICT"),
         ForeignKeyConstraint(["transaction_id", "user_id"], ["transactions.id", "transactions.user_id"], name="fk_reconciliation_items_transaction_owner", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["suggested_transaction_id", "user_id"], ["transactions.id", "transactions.user_id"], name="fk_reconciliation_items_suggested_transaction_owner", ondelete="RESTRICT"),
         UniqueConstraint("id", "user_id", name="uq_reconciliation_items_id_user"),
         UniqueConstraint("reconciliation_id", "external_reference", "user_id", name="uq_reconciliation_item_reference"),
         UniqueConstraint("reconciliation_id", "transaction_id", "user_id", name="uq_reconciliation_item_transaction"),
@@ -51,6 +52,7 @@ class ReconciliationItem(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     reconciliation_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     transaction_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
+    suggested_transaction_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
     external_reference: Mapped[str | None] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(String(180), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)

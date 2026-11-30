@@ -1,3 +1,4 @@
+from sfi_api.models.ai import UserAIPreference
 from sfi_api.models.base import Base
 from sfi_api.models.credit_card import (
     CreditCard,
@@ -58,6 +59,7 @@ __all__ = [
     "InvestmentAsset",
     "InvestmentTransaction",
     "MarketQuote",
+    "UserAIPreference",
     "RateLimitBucket",
     "Recurrence",
     "PasswordResetToken",

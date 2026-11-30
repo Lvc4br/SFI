@@ -76,7 +76,7 @@ async def create_budget_insight(
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> AIInsightResponse:
     preference = await session.scalar(
-        select(UserAIPreference).where(UserAIPreference.user_id == user.id)
+        select(UserAIPreference).where(UserAIPreference.user_id == user.id).with_for_update()
     )
     if preference is None or not preference.data_sharing_consent:
         raise HTTPException(
@@ -87,7 +87,13 @@ async def create_budget_insight(
     if not settings.ai_enabled or not settings.ai_api_key or not settings.ai_model:
         raise HTTPException(status_code=503, detail="A análise por IA ainda não está configurada no servidor.")
 
-    start = datetime.now(UTC) - timedelta(days=90)
+    now = datetime.now(UTC)
+    if preference.last_insight_at is not None and preference.last_insight_at > now - timedelta(minutes=1):
+        raise HTTPException(status_code=429, detail="Aguarde um minuto antes de gerar outra análise.")
+    preference.last_insight_at = now
+    await session.commit()
+
+    start = now - timedelta(days=90)
     rows = await session.execute(
         select(
             Transaction.transaction_type,
@@ -132,6 +138,6 @@ async def create_budget_insight(
     return AIInsightResponse(
         insight=insight,
         model=settings.ai_model,
-        generated_at=datetime.now(UTC),
+        generated_at=now,
         period_days=90,
     )

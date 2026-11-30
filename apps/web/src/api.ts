@@ -3,7 +3,7 @@ export { money, parseMoney };
 type Theme = "light" | "dark";
 type Section = "inicio" | "movimentacoes" | "planejar" | "perfil";
 
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+const API_URL = import.meta.env.VITE_API_URL ?? "";
 const API = API_URL + "/api/v1";
 export const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "inicio", label: "Início", icon: "⌂" },

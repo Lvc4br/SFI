@@ -1,10 +1,10 @@
 import calendar
 import uuid
 from datetime import UTC, date, datetime, time
-from decimal import Decimal, ROUND_DOWN
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,7 +21,6 @@ from sfi_api.schemas.credit_cards import (
     CreditCardPurchaseResponse, CreditCardInvoiceResponse,
     CreditCardInvoicePaymentCreate, CreditCardInvoicePaymentResponse,
 )
-from sfi_api.timezone import get_request_timezone
 
 router = APIRouter(prefix="/credit-cards", tags=["credit-cards"])
 CENT = Decimal("0.01")
@@ -287,7 +286,7 @@ async def pay_card_invoice(
             outstanding_amount=totals[2], status=totals[3],
         )
 
-    total, paid, outstanding, _ = await _invoice_totals(session, user.id, invoice)
+    _, _, outstanding, _ = await _invoice_totals(session, user.id, invoice)
     if outstanding <= 0:
         raise HTTPException(status_code=409, detail="Esta fatura já está totalmente paga.")
     if payload.amount > outstanding:

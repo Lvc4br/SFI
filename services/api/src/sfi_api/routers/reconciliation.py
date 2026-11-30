@@ -18,6 +18,7 @@ from sfi_api.models.reconciliation import AccountReconciliation, ReconciliationI
 from sfi_api.models.user import User
 from sfi_api.schemas.reconciliation import (
     ReconciliationItemResponse,
+    ReconciliationCandidateResponse,
     ReconciliationMatchCreate,
     ReconciliationResponse,
     ReconciliationSummaryResponse,
@@ -244,6 +245,65 @@ async def list_reconciliations(
     return [
         await _reconciliation_response(session, item, user.id)
         for item in rows.all()
+    ]
+
+
+@router.get(
+    "/reconciliations/{reconciliation_id}/items/{item_id}/candidates",
+    response_model=list[ReconciliationCandidateResponse],
+)
+async def list_reconciliation_candidates(
+    reconciliation_id: uuid.UUID,
+    item_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> list[ReconciliationCandidateResponse]:
+    reconciliation = await session.scalar(
+        select(AccountReconciliation).where(
+            AccountReconciliation.id == reconciliation_id,
+            AccountReconciliation.user_id == user.id,
+        )
+    )
+    if reconciliation is None:
+        raise HTTPException(status_code=404, detail="Conciliação não encontrada.")
+    item = await session.scalar(
+        select(ReconciliationItem).where(
+            ReconciliationItem.id == item_id,
+            ReconciliationItem.reconciliation_id == reconciliation_id,
+            ReconciliationItem.user_id == user.id,
+        )
+    )
+    if item is None:
+        raise HTTPException(status_code=404, detail="Lançamento do extrato não encontrado.")
+    if item.status == "matched":
+        return []
+    start = _utc(item.occurred_at) - timedelta(days=7)
+    end = _utc(item.occurred_at) + timedelta(days=7)
+    matched_ids = select(ReconciliationItem.transaction_id).where(
+        ReconciliationItem.reconciliation_id == reconciliation_id,
+        ReconciliationItem.user_id == user.id,
+        ReconciliationItem.transaction_id.is_not(None),
+    )
+    candidates = await session.scalars(
+        select(Transaction).where(
+            Transaction.user_id == user.id,
+            Transaction.account_id == reconciliation.account_id,
+            Transaction.transaction_type == item.transaction_type,
+            Transaction.amount == item.amount,
+            Transaction.occurred_at >= start,
+            Transaction.occurred_at <= end,
+            ~Transaction.id.in_(matched_ids),
+        ).order_by(Transaction.occurred_at.desc())
+    )
+    return [
+        ReconciliationCandidateResponse(
+            id=transaction.id,
+            description=transaction.description,
+            amount=transaction.amount,
+            transaction_type=transaction.transaction_type,
+            occurred_at=transaction.occurred_at,
+        )
+        for transaction in candidates.all()
     ]
 
 

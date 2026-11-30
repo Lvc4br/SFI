@@ -74,3 +74,64 @@ def test_credit_cards_are_isolated_between_users(client: TestClient) -> None:
         },
     )
     assert foreign_account.status_code == 404
+
+
+
+def test_installment_purchase_allocates_exact_cents_and_records_one_expense(client: TestClient) -> None:
+    headers = register(client, "card-installments@example.com")
+    credit_id = create_account(client, headers, "Crédito", "credit")
+    category = client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Compras", "category_type": "expense"},
+    )
+    assert category.status_code == 201
+    card = client.post(
+        "/api/v1/credit-cards",
+        headers=headers,
+        json={
+            "account_id": credit_id,
+            "name": "Cartão de compras",
+            "credit_limit": "8000.00",
+            "closing_day": 10,
+            "due_day": 17,
+        },
+    )
+    assert card.status_code == 201
+
+    payload = {
+        "category_id": category.json()["id"],
+        "description": "Compra parcelada",
+        "total_amount": "100.00",
+        "installment_count": 3,
+        "occurred_at": "2026-11-05T12:00:00-03:00",
+        "idempotency_key": "credit-card-purchase-0001",
+    }
+    purchase = client.post(
+        f"/api/v1/credit-cards/{card.json()['id']}/purchases",
+        headers=headers,
+        json=payload,
+    )
+    assert purchase.status_code == 201
+    assert [item["amount"] for item in purchase.json()["installments"]] == [
+        "33.34",
+        "33.33",
+        "33.33",
+    ]
+    assert len({item["invoice_id"] for item in purchase.json()["installments"]}) == 3
+
+    retry = client.post(
+        f"/api/v1/credit-cards/{card.json()['id']}/purchases",
+        headers=headers,
+        json=payload,
+    )
+    assert retry.status_code == 201
+    assert retry.json()["id"] == purchase.json()["id"]
+
+    transactions = client.get(
+        "/api/v1/finance/transactions/page?limit=100&offset=0",
+        headers=headers,
+    )
+    assert transactions.status_code == 200
+    assert len(transactions.json()["items"]) == 1
+    assert transactions.json()["items"][0]["amount"] == "100.00"

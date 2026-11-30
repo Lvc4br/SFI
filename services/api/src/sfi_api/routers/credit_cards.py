@@ -346,7 +346,7 @@ async def pay_card_invoice(
         response.status_code = status.HTTP_200_OK
         return CreditCardInvoicePaymentResponse(
             invoice_id=invoice.id, transfer_id=duplicate.transfer_id,
-            amount=duplicate.amount, paid_at=duplicate.paid_at,
+            amount=duplicate.amount, paid_at=_utc(duplicate.paid_at),
             outstanding_amount=totals[2], status=totals[3],
         )
 

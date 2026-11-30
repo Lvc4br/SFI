@@ -1,8 +1,8 @@
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class FiscalDocumentItemResponse(BaseModel):
@@ -52,7 +52,14 @@ class InventoryProductResponse(BaseModel):
 
 
 class InventoryConsumptionCreate(BaseModel):
-    quantity: Decimal
+    quantity: Decimal = Field(gt=0, max_digits=18, decimal_places=4)
     occurred_at: datetime
-    idempotency_key: str
+    idempotency_key: str = Field(min_length=16, max_length=100)
+
+    @field_validator("occurred_at")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("A data da movimentação precisa conter fuso horário.")
+        return value.astimezone(UTC)
 

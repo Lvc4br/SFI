@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
-from sfi_api.models.finance import Account, Budget, Category, Transaction, Transfer
+from sfi_api.models.finance import Account, Budget, Category, CreditCardInvoicePayment, Transaction, Transfer
 from sfi_api.models.recurrence import Recurrence
 from sfi_api.models.shopping import ShoppingListItem
 from sfi_api.models.transfer_reversal import TransferReversal
@@ -1018,6 +1018,14 @@ async def reverse_transfer(
             detail="O histórico da transferência está inconsistente; estorno não realizado.",
         )
 
+    invoice_payment = await session.scalar(
+        select(CreditCardInvoicePayment).where(
+            CreditCardInvoicePayment.user_id == user_id,
+            CreditCardInvoicePayment.transfer_id == transfer.id,
+            CreditCardInvoicePayment.reversed_at.is_(None),
+        )
+    )
+
     occurred_at = datetime.now(UTC)
     reversal = TransferReversal(
         user_id=user_id,
@@ -1054,6 +1062,8 @@ async def reverse_transfer(
             occurred_at=occurred_at,
         )
         session.add_all([source_compensation, destination_compensation])
+        if invoice_payment is not None:
+            invoice_payment.reversed_at = occurred_at
         await session.commit()
         await session.refresh(reversal)
         await session.refresh(source_compensation)

@@ -90,3 +90,5 @@ def test_ai_insights_send_only_aggregated_totals_after_consent(
     assert totals[0]["income"] == "3000.00"
     assert totals[0]["expense"] == "1200.00"
     assert "Descrição privada" not in str(totals)
+    limited = client.post("/api/v1/ai/insights", headers=headers)
+    assert limited.status_code == 429

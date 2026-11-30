@@ -8,10 +8,13 @@ from sfi_api.database import check_database, dispose_database
 from sfi_api.routers.auth import router as auth_router
 from sfi_api.routers.dashboard import router as dashboard_router
 from sfi_api.routers.finance import router as finance_router
+from sfi_api.routers.planning import router as planning_router
+from sfi_api.routers.privacy import router as privacy_router
 from sfi_api.routers.recurrence import router as recurrence_router
 from sfi_api.routers.transfer_history import router as transfer_history_router
 
 settings = get_settings()
+docs_enabled = settings.environment.strip().lower() != "production"
 
 
 @asynccontextmanager
@@ -24,6 +27,9 @@ app = FastAPI(
     title=settings.app_name,
     version="0.2.0",
     description="API central do SFI.",
+    docs_url="/docs" if docs_enabled else None,
+    redoc_url="/redoc" if docs_enabled else None,
+    openapi_url=f"{settings.api_prefix}/openapi.json" if docs_enabled else None,
     lifespan=lifespan,
 )
 
@@ -37,23 +43,50 @@ app.add_middleware(
         "Content-Type",
         "Idempotency-Key",
         "If-Match",
+        "X-Timezone",
     ],
 )
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith(settings.api_prefix):
+        response.headers.setdefault("Pragma", "no-cache")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Cache-Control", "no-store")
+    response.headers.setdefault(
+        "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=()",
+    )
+    if settings.environment.strip().lower() == "production":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        )
+    return response
+
 
 app.include_router(auth_router, prefix=settings.api_prefix)
 app.include_router(finance_router, prefix=settings.api_prefix)
 app.include_router(transfer_history_router, prefix=settings.api_prefix)
 app.include_router(recurrence_router, prefix=settings.api_prefix)
+app.include_router(planning_router, prefix=settings.api_prefix)
+app.include_router(privacy_router, prefix=settings.api_prefix)
 app.include_router(dashboard_router, prefix=settings.api_prefix)
 
 
 @app.get("/", tags=["system"])
 async def root() -> dict[str, str]:
-    return {
+    response = {
         "name": settings.app_name,
         "status": "running",
-        "docs": "/docs",
     }
+    if docs_enabled:
+        response["docs"] = "/docs"
+    return response
 
 
 @app.get(f"{settings.api_prefix}/health/live", tags=["health"])
@@ -75,7 +108,8 @@ async def readiness() -> dict[str, str | bool]:
         }
 
     try:
-        await check_database()
+        if not await check_database():
+            raise RuntimeError("O banco de dados não está configurado para a API.")
     except Exception as exc:
         raise HTTPException(
             status_code=503,

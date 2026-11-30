@@ -1,48 +1,15 @@
-import asyncio
-
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-
-from sfi_api.config import Settings
-from sfi_api.database import get_session
-from sfi_api.main import app
-from sfi_api.models import Base
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
-    database_path = tmp_path / "sfi-transfer-reversal-test.db"
-    engine = create_async_engine(f"sqlite+aiosqlite:///{database_path}")
-    factory = async_sessionmaker(engine, expire_on_commit=False)
-
-    async def prepare_database():
-        async with engine.begin() as connection:
-            await connection.run_sync(Base.metadata.create_all)
-
-    asyncio.run(prepare_database())
-
-    async def override_session():
-        async with factory() as session:
-            yield session
-
-    app.dependency_overrides[get_session] = override_session
-    monkeypatch.setattr(
-        "sfi_api.security.get_settings",
-        lambda: Settings(jwt_secret_key="test-only-secret-key-with-at-least-32-bytes"),
-    )
-
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.clear()
-    asyncio.run(engine.dispose())
+def client(test_client):
+    return test_client
 
 
 def test_transfer_reversal_compensates_both_accounts_atomically(client):
     registered = client.post(
         "/api/v1/auth/register",
-        json={"email": "transfer-reversal@example.com", "password": "senha-forte-teste-123"},
+        json={"email": "transfer-reversal@example.com", "password": "SenhaTeste123"},
     )
     headers = {"Authorization": f"Bearer {registered.json()['access_token']}"}
 
@@ -103,6 +70,14 @@ def test_transfer_reversal_compensates_both_accounts_atomically(client):
     assert history.json()[0]["reversal_id"] == reversal.json()["reversal_id"]
     assert history.json()[0]["reversed_at"] is not None
 
+    retry = client.post(
+        f"/api/v1/finance/transfers/{transfer.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "paired-transfer-reversal-001"},
+    )
+    assert retry.status_code == 200
+    assert retry.json()["reversal_id"] == reversal.json()["reversal_id"]
+
     duplicate = client.post(
         f"/api/v1/finance/transfers/{transfer.json()['id']}/reverse",
         headers=headers,
@@ -120,7 +95,7 @@ def test_transfer_legs_and_reversal_legs_cannot_be_reversed_individually(client)
         "/api/v1/auth/register",
         json={
             "email": "transfer-no-single-reversal@example.com",
-            "password": "senha-forte-teste-123",
+            "password": "SenhaTeste123",
         },
     )
     headers = {"Authorization": f"Bearer {registered.json()['access_token']}"}
@@ -164,11 +139,11 @@ def test_transfer_legs_and_reversal_legs_cannot_be_reversed_individually(client)
 def test_transfer_reversal_is_hidden_from_other_users(client):
     owner = client.post(
         "/api/v1/auth/register",
-        json={"email": "transfer-owner@example.com", "password": "senha-forte-teste-123"},
+        json={"email": "transfer-owner@example.com", "password": "SenhaTeste123"},
     )
     other = client.post(
         "/api/v1/auth/register",
-        json={"email": "transfer-other@example.com", "password": "senha-forte-teste-123"},
+        json={"email": "transfer-other@example.com", "password": "SenhaTeste123"},
     )
     owner_headers = {"Authorization": f"Bearer {owner.json()['access_token']}"}
     other_headers = {"Authorization": f"Bearer {other.json()['access_token']}"}

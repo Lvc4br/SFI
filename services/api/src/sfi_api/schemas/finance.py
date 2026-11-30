@@ -36,12 +36,40 @@ class CategoryCreate(BaseModel):
         return value
 
 
+class AccountUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+
+    @field_validator("name")
+    @classmethod
+    def trim_account_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        value = value.strip()
+        if not value:
+            raise ValueError("O nome da conta não pode ficar vazio.")
+        return value
+
+
 class CategoryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     name: str
     category_type: str
     created_at: datetime
+
+
+class CategoryUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+
+    @field_validator("name")
+    @classmethod
+    def trim_category_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        value = value.strip()
+        if not value:
+            raise ValueError("O nome da categoria não pode ficar vazio.")
+        return value
 
 
 class TransactionCreate(BaseModel):
@@ -66,7 +94,7 @@ class TransactionCreate(BaseModel):
     def require_timezone(cls, value: datetime) -> datetime:
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("A data da movimentação precisa conter fuso horário.")
-        return value
+        return value.astimezone(UTC)
 
 
 class TransactionResponse(BaseModel):
@@ -74,12 +102,21 @@ class TransactionResponse(BaseModel):
     id: uuid.UUID
     account_id: uuid.UUID
     category_id: uuid.UUID | None
+    transfer_id: uuid.UUID | None
+    reversal_of_transaction_id: uuid.UUID | None
     transaction_type: str
     amount: Decimal
     currency: str
     description: str
     occurred_at: datetime
     created_at: datetime
+
+
+class TransactionPageResponse(BaseModel):
+    items: list[TransactionResponse]
+    total: int
+    limit: int
+    offset: int
 
 
 class AccountBalanceResponse(BaseModel):
@@ -111,6 +148,7 @@ class CategorySpending(BaseModel):
 class FinanceSummaryResponse(BaseModel):
     start_date: date
     end_date: date
+    reporting_basis: Literal["historical", "adjusted"]
     totals_by_currency: list[CurrencyTotals]
     account_balances: list[AccountBalanceResponse]
     spending_by_category: list[CategorySpending]
@@ -121,6 +159,10 @@ class BudgetCreate(BaseModel):
     period: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
     currency: str = Field(default="BRL", pattern=r"^[A-Z]{3}$")
     limit_amount: Decimal = Field(gt=0, max_digits=18, decimal_places=2)
+
+
+class BudgetUpdate(BaseModel):
+    limit_amount: Decimal | None = Field(default=None, gt=0, max_digits=18, decimal_places=2)
 
 
 class BudgetResponse(BaseModel):
@@ -158,7 +200,7 @@ class TransferCreate(BaseModel):
     def require_transfer_timezone(cls, value: datetime) -> datetime:
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("A data da transferência precisa conter fuso horário.")
-        return value
+        return value.astimezone(UTC)
 
 
 class TransferResponse(BaseModel):

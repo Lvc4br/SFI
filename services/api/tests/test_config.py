@@ -1,0 +1,108 @@
+import pytest
+
+from sfi_api.config import Settings
+
+
+def test_production_settings_accept_explicit_https_origins():
+    settings = Settings(
+        environment="production",
+        database_url="postgresql+asyncpg://user:pass@db.example.com/sfi?sslmode=require",
+        database_runtime_role="sfi_runtime",
+        jwt_secret_key="production-secret-key-with-more-than-32-bytes",
+        cors_origins="https://sfi.example.com,https://app.example.com",
+        smtp_host="smtp.example.com",
+        smtp_username="sfi",
+        smtp_password="test-smtp-password",
+        smtp_from_email="no-reply@sfi.example.com",
+        frontend_base_url="https://sfi.example.com",
+    )
+    assert settings.environment == "production"
+    assert settings.parsed_cors_origins == [
+        "https://sfi.example.com",
+        "https://app.example.com",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        (
+            {"database_url": None},
+            "SFI_DATABASE_URL é obrigatória",
+        ),
+        (
+            {"database_runtime_role": None},
+            "SFI_DATABASE_RUNTIME_ROLE deve ser sfi_runtime",
+        ),
+        (
+            {"database_url": "sqlite:///sfi.db"},
+            "SFI_DATABASE_URL deve apontar para um servidor PostgreSQL",
+        ),
+        (
+            {"database_url": "postgresql+asyncpg://user:pass@db.example.com/sfi"},
+            "SFI_DATABASE_URL deve exigir TLS",
+        ),
+        (
+            {"database_runtime_role": "sfi_runtime;DROP"},
+            "SFI_DATABASE_RUNTIME_ROLE contém um identificador inválido",
+        ),
+        (
+            {"jwt_secret_key": "curta"},
+            "SFI_JWT_SECRET_KEY deve ter pelo menos 32 bytes",
+        ),
+        (
+            {"cors_origins": "*"},
+            "SFI_CORS_ORIGINS deve listar origens HTTPS explícitas",
+        ),
+        (
+            {"cors_origins": "http://sfi.example.com"},
+            "Todas as origens CORS devem ser URLs HTTPS explícitas",
+        ),
+        (
+            {"cors_origins": "https://sfi.example.com/"},
+            "Todas as origens CORS devem ser URLs HTTPS explícitas",
+        ),
+        (
+            {"jwt_algorithm": "HS512"},
+            "SFI_JWT_ALGORITHM deve ser HS256",
+        ),
+        (
+            {"smtp_host": None},
+            "Configuração SMTP e URL do frontend são obrigatórias",
+        ),
+        (
+            {"frontend_base_url": "http://sfi.example.com"},
+            "SFI_FRONTEND_BASE_URL deve ser uma URL HTTPS",
+        ),
+        (
+            {"smtp_use_ssl": True},
+            "Escolha SMTP SSL ou STARTTLS, não ambos",
+        ),
+        (
+            {"smtp_starttls": False},
+            "SMTP deve usar SSL ou STARTTLS em produção",
+        ),
+    ],
+)
+def test_production_settings_reject_unsafe_configuration(overrides, message):
+    values = {
+        "environment": "production",
+        "database_url": "postgresql+asyncpg://user:pass@db.example.com/sfi?sslmode=require",
+        "database_runtime_role": "sfi_runtime",
+        "jwt_secret_key": "production-secret-key-with-more-than-32-bytes",
+        "cors_origins": "https://sfi.example.com",
+        "smtp_host": "smtp.example.com",
+        "smtp_username": "sfi",
+        "smtp_password": "test-smtp-password",
+        "smtp_from_email": "no-reply@sfi.example.com",
+        "frontend_base_url": "https://sfi.example.com",
+        **overrides,
+    }
+    with pytest.raises(ValueError, match=message):
+        Settings(**values)
+
+
+def test_development_settings_keep_local_defaults():
+    settings = Settings()
+    assert settings.environment == "development"
+    assert settings.parsed_cors_origins == ["http://localhost:5173"]

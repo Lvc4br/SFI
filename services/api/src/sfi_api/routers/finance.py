@@ -1,33 +1,86 @@
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
 from sfi_api.models.finance import Account, Budget, Category, Transaction, Transfer
+from sfi_api.models.recurrence import Recurrence
+from sfi_api.models.shopping import ShoppingListItem
 from sfi_api.models.transfer_reversal import TransferReversal
 from sfi_api.models.user import User
 from sfi_api.schemas.finance import (
     AccountCreate,
     AccountResponse,
+    AccountUpdate,
     BudgetCreate,
     BudgetResponse,
+    BudgetUpdate,
     CategoryCreate,
     CategoryResponse,
+    CategoryUpdate,
     TransactionCreate,
+    TransactionPageResponse,
     TransactionResponse,
     TransactionReversalResponse,
     TransferCreate,
     TransferResponse,
 )
 from sfi_api.schemas.transfer_reversal import TransferReversalResponse
+from sfi_api.timezone import get_request_timezone
 
 router = APIRouter(prefix="/finance", tags=["finance"])
+
+def _same_instant(left: datetime, right: datetime) -> bool:
+    if left.tzinfo is None or left.utcoffset() is None:
+        left = left.replace(tzinfo=UTC)
+    if right.tzinfo is None or right.utcoffset() is None:
+        right = right.replace(tzinfo=UTC)
+    return left.astimezone(UTC) == right.astimezone(UTC)
+
+
+
+
+
+def _transfer_matches_payload(transfer: Transfer, payload: TransferCreate) -> bool:
+    same_fields = (
+        transfer.source_account_id == payload.source_account_id
+        and transfer.destination_account_id == payload.destination_account_id
+        and transfer.amount == payload.amount
+        and transfer.description == payload.description
+    )
+    if not same_fields:
+        return False
+    return (
+        "occurred_at" not in payload.model_fields_set
+        or _same_instant(transfer.occurred_at, payload.occurred_at)
+    )
+
+
+def _transaction_matches_payload(
+    transaction: Transaction, payload: TransactionCreate, currency: str
+) -> bool:
+    same_fields = (
+        transaction.account_id == payload.account_id
+        and transaction.category_id == payload.category_id
+        and transaction.transaction_type == payload.transaction_type
+        and transaction.amount == payload.amount
+        and transaction.currency == currency
+        and transaction.description == payload.description
+    )
+    if not same_fields:
+        return False
+    return (
+        "occurred_at" not in payload.model_fields_set
+        or _same_instant(transaction.occurred_at, payload.occurred_at)
+    )
+
 
 
 @router.post("/accounts", response_model=AccountResponse, status_code=status.HTTP_201_CREATED)
@@ -52,6 +105,67 @@ async def list_accounts(
         select(Account).where(Account.user_id == user.id).order_by(Account.created_at.desc())
     )
     return [AccountResponse.model_validate(item) for item in result.all()]
+
+
+@router.patch("/accounts/{account_id}", response_model=AccountResponse)
+async def update_account(
+    account_id: uuid.UUID,
+    payload: AccountUpdate,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> AccountResponse:
+    account = await session.scalar(
+        select(Account).where(Account.id == account_id, Account.user_id == user.id)
+    )
+    if account is None:
+        raise HTTPException(status_code=404, detail="Conta não encontrada.")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(account, key, value)
+    await session.commit()
+    await session.refresh(account)
+    return AccountResponse.model_validate(account)
+
+
+@router.delete("/accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(
+    account_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> None:
+    account = await session.scalar(
+        select(Account).where(Account.id == account_id, Account.user_id == user.id)
+    )
+    if account is None:
+        raise HTTPException(status_code=404, detail="Conta não encontrada.")
+    transaction_count = await session.scalar(
+        select(func.count(Transaction.id)).where(
+            Transaction.user_id == user.id, Transaction.account_id == account_id
+        )
+    )
+    transfer_count = await session.scalar(
+        select(func.count(Transfer.id)).where(
+            Transfer.user_id == user.id,
+            (Transfer.source_account_id == account_id)
+            | (Transfer.destination_account_id == account_id),
+        )
+    )
+    recurrence_count = await session.scalar(
+        select(func.count(Recurrence.id)).where(
+            Recurrence.user_id == user.id, Recurrence.account_id == account_id
+        )
+    )
+    if (
+        account.opening_balance != Decimal('0.00')
+        or transaction_count
+        or transfer_count
+        or recurrence_count
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Esta conta já possui histórico financeiro e não pode ser excluída.",
+        )
+    await session.delete(account)
+    await session.commit()
 
 
 @router.post("/categories", response_model=CategoryResponse, status_code=status.HTTP_201_CREATED)
@@ -87,6 +201,68 @@ async def list_categories(
     return [CategoryResponse.model_validate(item) for item in result.all()]
 
 
+@router.patch("/categories/{category_id}", response_model=CategoryResponse)
+async def update_category(
+    category_id: uuid.UUID,
+    payload: CategoryUpdate,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> CategoryResponse:
+    category = await session.scalar(
+        select(Category).where(Category.id == category_id, Category.user_id == user.id)
+    )
+    if category is None:
+        raise HTTPException(status_code=404, detail="Categoria não encontrada.")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(category, key, value)
+    try:
+        await session.commit()
+        await session.refresh(category)
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Já existe uma categoria com este nome e tipo.",
+        ) from None
+    return CategoryResponse.model_validate(category)
+
+
+@router.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_category(
+    category_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> None:
+    category = await session.scalar(
+        select(Category).where(Category.id == category_id, Category.user_id == user.id)
+    )
+    if category is None:
+        raise HTTPException(status_code=404, detail="Categoria não encontrada.")
+    counts = await session.execute(
+        select(
+            select(func.count(Transaction.id)).where(
+                Transaction.user_id == user.id, Transaction.category_id == category_id
+            ).scalar_subquery(),
+            select(func.count(Budget.id)).where(
+                Budget.user_id == user.id, Budget.category_id == category_id
+            ).scalar_subquery(),
+            select(func.count(Recurrence.id)).where(
+                Recurrence.user_id == user.id, Recurrence.category_id == category_id
+            ).scalar_subquery(),
+            select(func.count(ShoppingListItem.id)).where(
+                ShoppingListItem.user_id == user.id, ShoppingListItem.category_id == category_id
+            ).scalar_subquery(),
+        )
+    )
+    if any(counts.one()):
+        raise HTTPException(
+            status_code=409,
+            detail="Esta categoria está vinculada a registros e não pode ser excluída.",
+        )
+    await session.delete(category)
+    await session.commit()
+
+
 @router.post(
     "/transactions",
     response_model=TransactionResponse,
@@ -94,26 +270,32 @@ async def list_categories(
 )
 async def create_transaction(
     payload: TransactionCreate,
+    response: Response,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> TransactionResponse:
+    user_id = user.id
     existing = await session.scalar(
         select(Transaction).where(
-            Transaction.user_id == user.id,
+            Transaction.user_id == user_id,
             Transaction.idempotency_key == payload.idempotency_key,
         )
     )
     if existing:
+        if _transaction_matches_payload(existing, payload, existing.currency):
+            response.status_code = status.HTTP_200_OK
+            return TransactionResponse.model_validate(existing)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Esta chave de idempotência já foi utilizada.",
+            detail="Esta chave de idempotência já foi utilizada com outros dados.",
         )
 
     account = await session.scalar(
-        select(Account).where(Account.id == payload.account_id, Account.user_id == user.id)
+        select(Account).where(Account.id == payload.account_id, Account.user_id == user_id)
     )
     if account is None:
         raise HTTPException(status_code=404, detail="Conta não encontrada.")
+    account_currency = account.currency
 
     if account.account_type == "credit" and payload.transaction_type == "income":
         raise HTTPException(
@@ -125,7 +307,7 @@ async def create_transaction(
         category = await session.scalar(
             select(Category).where(
                 Category.id == payload.category_id,
-                Category.user_id == user.id,
+                Category.user_id == user_id,
             )
         )
         if category is None:
@@ -137,12 +319,12 @@ async def create_transaction(
             )
 
     transaction = Transaction(
-        user_id=user.id,
+        user_id=user_id,
         account_id=account.id,
         category_id=payload.category_id,
         transaction_type=payload.transaction_type,
         amount=payload.amount,
-        currency=account.currency,
+        currency=account_currency,
         description=payload.description,
         occurred_at=payload.occurred_at,
         idempotency_key=payload.idempotency_key,
@@ -153,10 +335,39 @@ async def create_transaction(
         await session.refresh(transaction)
     except IntegrityError:
         await session.rollback()
+        existing = await session.scalar(
+            select(Transaction).where(
+                Transaction.user_id == user_id,
+                Transaction.idempotency_key == payload.idempotency_key,
+            )
+        )
+        if (
+            existing is not None
+            and _transaction_matches_payload(existing, payload, account_currency)
+        ):
+            response.status_code = status.HTTP_200_OK
+            return TransactionResponse.model_validate(existing)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Conflito ao registrar movimentação; confira a chave de idempotência.",
         ) from None
+    return TransactionResponse.model_validate(transaction)
+
+
+@router.get("/transactions/detail/{transaction_id}", response_model=TransactionResponse)
+async def get_transaction(
+    transaction_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> TransactionResponse:
+    transaction = await session.scalar(
+        select(Transaction).where(
+            Transaction.id == transaction_id,
+            Transaction.user_id == user.id,
+        )
+    )
+    if transaction is None:
+        raise HTTPException(status_code=404, detail="Movimentação não encontrada.")
     return TransactionResponse.model_validate(transaction)
 
 
@@ -209,24 +420,124 @@ async def list_transactions(
     return [TransactionResponse.model_validate(item) for item in result.all()]
 
 
+@router.get("/transactions/page", response_model=TransactionPageResponse)
+async def page_transactions(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    account_id: uuid.UUID | None = None,
+    category_id: uuid.UUID | None = None,
+    transaction_type: str | None = Query(default=None, pattern="^(income|expense)$"),
+    search: str | None = Query(default=None, max_length=160),
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
+    min_amount: Decimal | None = Query(default=None, gt=0),  # noqa: B008
+    max_amount: Decimal | None = Query(default=None, gt=0),  # noqa: B008
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> TransactionPageResponse:
+    if start_at is not None and (start_at.tzinfo is None or start_at.utcoffset() is None):
+        raise HTTPException(status_code=422, detail="start_at precisa conter fuso horário.")
+    if end_at is not None and (end_at.tzinfo is None or end_at.utcoffset() is None):
+        raise HTTPException(status_code=422, detail="end_at precisa conter fuso horário.")
+    if start_at is not None and end_at is not None and end_at < start_at:
+        raise HTTPException(status_code=422, detail="end_at não pode ser anterior a start_at.")
+    if min_amount is not None and max_amount is not None and max_amount < min_amount:
+        raise HTTPException(
+            status_code=422, detail="max_amount não pode ser menor que min_amount."
+        )
+
+    conditions = [Transaction.user_id == user.id]
+    if account_id is not None:
+        conditions.append(Transaction.account_id == account_id)
+    if category_id is not None:
+        conditions.append(Transaction.category_id == category_id)
+    if transaction_type is not None:
+        conditions.append(Transaction.transaction_type == transaction_type)
+    if search and search.strip():
+        conditions.append(Transaction.description.ilike(f"%{search.strip()}%"))
+    if start_at is not None:
+        conditions.append(Transaction.occurred_at >= start_at)
+    if end_at is not None:
+        conditions.append(Transaction.occurred_at <= end_at)
+    if min_amount is not None:
+        conditions.append(Transaction.amount >= min_amount)
+    if max_amount is not None:
+        conditions.append(Transaction.amount <= max_amount)
+
+    total = await session.scalar(
+        select(func.count(Transaction.id)).where(*conditions)
+    )
+    result = await session.scalars(
+        select(Transaction)
+        .where(*conditions)
+        .order_by(Transaction.occurred_at.desc(), Transaction.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return TransactionPageResponse(
+        items=[TransactionResponse.model_validate(item) for item in result.all()],
+        total=total or 0,
+        limit=limit,
+        offset=offset,
+    )
+
+
+async def _transfer_reversal_response(
+    session: AsyncSession, reversal: TransferReversal
+) -> TransferReversalResponse:
+    result = await session.scalars(
+        select(Transaction)
+        .where(
+            Transaction.user_id == reversal.user_id,
+            Transaction.transfer_reversal_id == reversal.id,
+        )
+        .order_by(Transaction.created_at, Transaction.id)
+    )
+    return TransferReversalResponse(
+        transfer_id=reversal.transfer_id,
+        reversal_id=reversal.id,
+        occurred_at=reversal.occurred_at,
+        reversal_transactions=[
+            TransactionResponse.model_validate(item) for item in result.all()
+        ],
+    )
+
+
 async def _budget_response(
-    session: AsyncSession, user_id, budget: Budget, category: Category
+    session: AsyncSession, user_id, budget: Budget, category: Category, timezone: ZoneInfo
 ) -> BudgetResponse:
     year, month = (int(part) for part in budget.period.split("-"))
-    start = datetime(year, month, 1, tzinfo=UTC)
-    end = datetime(year + (month == 12), month % 12 + 1, 1, tzinfo=UTC)
+    start = datetime(year, month, 1, tzinfo=timezone).astimezone(UTC)
+    end = datetime(year + (month == 12), month % 12 + 1, 1, tzinfo=timezone).astimezone(UTC)
+    net_spent = case(
+        (Transaction.transaction_type == "expense", Transaction.amount),
+        (
+            (Transaction.transaction_type == "income")
+            & Transaction.reversal_of_transaction_id.is_not(None),
+            -Transaction.amount,
+        ),
+        else_=Decimal("0.00"),
+    )
     spent = await session.scalar(
-        select(func.coalesce(func.sum(Transaction.amount), 0)).where(
+        select(func.coalesce(func.sum(net_spent), 0)).where(
             Transaction.user_id == user_id,
             Transaction.category_id == budget.category_id,
-            Transaction.transaction_type == "expense",
+            (
+                (Transaction.transaction_type == "expense")
+                | (
+                    (Transaction.transaction_type == "income")
+                    & Transaction.reversal_of_transaction_id.is_not(None)
+                )
+            ),
             Transaction.currency == budget.currency,
             Transaction.occurred_at >= start,
             Transaction.occurred_at < end,
+            Transaction.transfer_id.is_(None),
+            Transaction.transfer_reversal_id.is_(None),
         )
     )
-    spent_amount = Decimal(spent or 0)
-    remaining = budget.limit_amount - spent_amount
+    spent_amount = max(Decimal(spent or 0), Decimal("0.00")).quantize(Decimal("0.01"))
+    remaining = (budget.limit_amount - spent_amount).quantize(Decimal("0.01"))
     usage = (spent_amount / budget.limit_amount * Decimal("100")).quantize(Decimal("0.01"))
     if spent_amount > budget.limit_amount:
         budget_status = "over_limit"
@@ -254,6 +565,7 @@ async def create_budget(
     payload: BudgetCreate,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
+    timezone: ZoneInfo = Depends(get_request_timezone),  # noqa: B008
 ) -> BudgetResponse:
     category = await session.scalar(
         select(Category).where(
@@ -279,7 +591,45 @@ async def create_budget(
             status_code=status.HTTP_409_CONFLICT,
             detail="Já existe um orçamento para esta categoria neste mês.",
         ) from None
-    return await _budget_response(session, user.id, budget, category)
+    return await _budget_response(session, user.id, budget, category, timezone)
+
+
+@router.patch("/budgets/{budget_id}", response_model=BudgetResponse)
+async def update_budget(
+    budget_id: uuid.UUID,
+    payload: BudgetUpdate,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+    timezone: ZoneInfo = Depends(get_request_timezone),  # noqa: B008
+) -> BudgetResponse:
+    budget = await session.scalar(
+        select(Budget).where(Budget.id == budget_id, Budget.user_id == user.id)
+    )
+    if budget is None:
+        raise HTTPException(status_code=404, detail="Orçamento não encontrado.")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(budget, key, value)
+    await session.commit()
+    await session.refresh(budget)
+    category = await session.scalar(
+        select(Category).where(Category.id == budget.category_id, Category.user_id == user.id)
+    )
+    return await _budget_response(session, user.id, budget, category, timezone)
+
+
+@router.delete("/budgets/{budget_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_budget(
+    budget_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> None:
+    budget = await session.scalar(
+        select(Budget).where(Budget.id == budget_id, Budget.user_id == user.id)
+    )
+    if budget is None:
+        raise HTTPException(status_code=404, detail="Orçamento não encontrado.")
+    await session.delete(budget)
+    await session.commit()
 
 
 @router.get("/budgets", response_model=list[BudgetResponse])
@@ -287,6 +637,7 @@ async def list_budgets(
     period: str = Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
+    timezone: ZoneInfo = Depends(get_request_timezone),  # noqa: B008
 ) -> list[BudgetResponse]:
     result = await session.execute(
         select(Budget, Category)
@@ -295,7 +646,7 @@ async def list_budgets(
         .order_by(Category.name.asc())
     )
     return [
-        await _budget_response(session, user.id, budget, category)
+        await _budget_response(session, user.id, budget, category, timezone)
         for budget, category in result.all()
     ]
 
@@ -303,19 +654,24 @@ async def list_budgets(
 @router.post("/transfers", response_model=TransferResponse, status_code=status.HTTP_201_CREATED)
 async def create_transfer(
     payload: TransferCreate,
+    response: Response,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> TransferResponse:
+    user_id = user.id
     existing = await session.scalar(
         select(Transfer).where(
-            Transfer.user_id == user.id,
+            Transfer.user_id == user_id,
             Transfer.idempotency_key == payload.idempotency_key,
         )
     )
     if existing:
+        if _transfer_matches_payload(existing, payload):
+            response.status_code = status.HTTP_200_OK
+            return TransferResponse.model_validate(existing)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Esta chave de idempotência já foi utilizada.",
+            detail="Esta chave de idempotência já foi utilizada com outros dados.",
         )
 
     if payload.source_account_id == payload.destination_account_id:
@@ -326,7 +682,7 @@ async def create_transfer(
 
     accounts = await session.scalars(
         select(Account).where(
-            Account.user_id == user.id,
+            Account.user_id == user_id,
             Account.id.in_([payload.source_account_id, payload.destination_account_id]),
         )
     )
@@ -347,7 +703,7 @@ async def create_transfer(
         )
 
     transfer = Transfer(
-        user_id=user.id,
+        user_id=user_id,
         source_account_id=source.id,
         destination_account_id=destination.id,
         amount=payload.amount,
@@ -357,38 +713,49 @@ async def create_transfer(
         occurred_at=payload.occurred_at,
     )
     session.add(transfer)
-    await session.flush()
-    session.add_all([
-        Transaction(
-            user_id=user.id,
-            account_id=source.id,
-            category_id=None,
-            transfer_id=transfer.id,
-            transaction_type="expense",
-            amount=payload.amount,
-            currency=source.currency,
-            description=f"Transferência enviada: {payload.description.strip()}",
-            idempotency_key=f"transfer:{transfer.id}:out",
-            occurred_at=payload.occurred_at,
-        ),
-        Transaction(
-            user_id=user.id,
-            account_id=destination.id,
-            category_id=None,
-            transfer_id=transfer.id,
-            transaction_type="income",
-            amount=payload.amount,
-            currency=destination.currency,
-            description=f"Transferência recebida: {payload.description.strip()}",
-            idempotency_key=f"transfer:{transfer.id}:in",
-            occurred_at=payload.occurred_at,
-        ),
-    ])
     try:
+        await session.flush()
+        session.add_all(
+            [
+                Transaction(
+                    user_id=user_id,
+                    account_id=source.id,
+                    category_id=None,
+                    transfer_id=transfer.id,
+                    transaction_type="expense",
+                    amount=payload.amount,
+                    currency=source.currency,
+                    description=f"Transferência enviada: {payload.description.strip()}",
+                    idempotency_key=f"transfer:{transfer.id}:out",
+                    occurred_at=payload.occurred_at,
+                ),
+                Transaction(
+                    user_id=user_id,
+                    account_id=destination.id,
+                    category_id=None,
+                    transfer_id=transfer.id,
+                    transaction_type="income",
+                    amount=payload.amount,
+                    currency=destination.currency,
+                    description=f"Transferência recebida: {payload.description.strip()}",
+                    idempotency_key=f"transfer:{transfer.id}:in",
+                    occurred_at=payload.occurred_at,
+                ),
+            ]
+        )
         await session.commit()
         await session.refresh(transfer)
     except IntegrityError:
         await session.rollback()
+        existing = await session.scalar(
+            select(Transfer).where(
+                Transfer.user_id == user_id,
+                Transfer.idempotency_key == payload.idempotency_key,
+            )
+        )
+        if existing is not None and _transfer_matches_payload(existing, payload):
+            response.status_code = status.HTTP_200_OK
+            return TransferResponse.model_validate(existing)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Conflito ao registrar transferência; confira a chave de idempotência.",
@@ -403,28 +770,33 @@ async def create_transfer(
 )
 async def reverse_transfer(
     transfer_id: uuid.UUID,
+    response: Response,
     idempotency_key: str = Query(min_length=16, max_length=100),
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> TransferReversalResponse:
+    user_id = user.id
     transfer = await session.scalar(
-        select(Transfer).where(Transfer.id == transfer_id, Transfer.user_id == user.id)
+        select(Transfer).where(Transfer.id == transfer_id, Transfer.user_id == user_id)
     )
     if transfer is None:
         raise HTTPException(status_code=404, detail="Transferência não encontrada.")
 
     existing_reversal = await session.scalar(
         select(TransferReversal).where(
-            TransferReversal.user_id == user.id,
+            TransferReversal.user_id == user_id,
             TransferReversal.transfer_id == transfer.id,
         )
     )
     if existing_reversal is not None:
+        if existing_reversal.idempotency_key == idempotency_key:
+            response.status_code = status.HTTP_200_OK
+            return await _transfer_reversal_response(session, existing_reversal)
         raise HTTPException(status_code=409, detail="Esta transferência já foi estornada.")
 
     duplicate_key = await session.scalar(
         select(TransferReversal).where(
-            TransferReversal.user_id == user.id,
+            TransferReversal.user_id == user_id,
             TransferReversal.idempotency_key == idempotency_key,
         )
     )
@@ -433,7 +805,7 @@ async def reverse_transfer(
 
     original_entries = await session.scalars(
         select(Transaction).where(
-            Transaction.user_id == user.id,
+            Transaction.user_id == user_id,
             Transaction.transfer_id == transfer.id,
         )
     )
@@ -464,60 +836,64 @@ async def reverse_transfer(
 
     occurred_at = datetime.now(UTC)
     reversal = TransferReversal(
-        user_id=user.id,
+        user_id=user_id,
         transfer_id=transfer.id,
         idempotency_key=idempotency_key,
         occurred_at=occurred_at,
     )
     session.add(reversal)
-    await session.flush()
-
-    source_compensation = Transaction(
-        user_id=user.id,
-        account_id=transfer.source_account_id,
-        category_id=None,
-        transfer_reversal_id=reversal.id,
-        transaction_type="income",
-        amount=transfer.amount,
-        currency=transfer.currency,
-        description=f"Estorno de transferência recebida: {transfer.description}",
-        idempotency_key=f"transfer-reversal:{reversal.id}:source",
-        occurred_at=occurred_at,
-    )
-    destination_compensation = Transaction(
-        user_id=user.id,
-        account_id=transfer.destination_account_id,
-        category_id=None,
-        transfer_reversal_id=reversal.id,
-        transaction_type="expense",
-        amount=transfer.amount,
-        currency=transfer.currency,
-        description=f"Estorno de transferência enviada: {transfer.description}",
-        idempotency_key=f"transfer-reversal:{reversal.id}:destination",
-        occurred_at=occurred_at,
-    )
-    session.add_all([source_compensation, destination_compensation])
     try:
+        await session.flush()
+
+        source_compensation = Transaction(
+            user_id=user_id,
+            account_id=transfer.source_account_id,
+            category_id=None,
+            transfer_reversal_id=reversal.id,
+            transaction_type="income",
+            amount=transfer.amount,
+            currency=transfer.currency,
+            description=f"Estorno de transferência recebida: {transfer.description}",
+            idempotency_key=f"transfer-reversal:{reversal.id}:source",
+            occurred_at=occurred_at,
+        )
+        destination_compensation = Transaction(
+            user_id=user_id,
+            account_id=transfer.destination_account_id,
+            category_id=None,
+            transfer_reversal_id=reversal.id,
+            transaction_type="expense",
+            amount=transfer.amount,
+            currency=transfer.currency,
+            description=f"Estorno de transferência enviada: {transfer.description}",
+            idempotency_key=f"transfer-reversal:{reversal.id}:destination",
+            occurred_at=occurred_at,
+        )
+        session.add_all([source_compensation, destination_compensation])
         await session.commit()
         await session.refresh(reversal)
         await session.refresh(source_compensation)
         await session.refresh(destination_compensation)
     except IntegrityError:
         await session.rollback()
+        existing_reversal = await session.scalar(
+            select(TransferReversal).where(
+                TransferReversal.user_id == user_id,
+                TransferReversal.transfer_id == transfer_id,
+            )
+        )
+        if (
+            existing_reversal is not None
+            and existing_reversal.idempotency_key == idempotency_key
+        ):
+            response.status_code = status.HTTP_200_OK
+            return await _transfer_reversal_response(session, existing_reversal)
         raise HTTPException(
             status_code=409,
             detail="A transferência já foi estornada ou houve conflito de idempotência.",
         ) from None
 
-    return TransferReversalResponse(
-        transfer_id=transfer.id,
-        reversal_id=reversal.id,
-        occurred_at=reversal.occurred_at,
-        reversal_transactions=[
-            TransactionResponse.model_validate(source_compensation),
-            TransactionResponse.model_validate(destination_compensation),
-        ],
-    )
+    return await _transfer_reversal_response(session, reversal)
 
 
 @router.post(
@@ -527,14 +903,16 @@ async def reverse_transfer(
 )
 async def reverse_transaction(
     transaction_id: uuid.UUID,
+    response: Response,
     idempotency_key: str = Query(min_length=16, max_length=100),
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> TransactionReversalResponse:
+    user_id = user.id
     original = await session.scalar(
         select(Transaction).where(
             Transaction.id == transaction_id,
-            Transaction.user_id == user.id,
+            Transaction.user_id == user_id,
         )
     )
     if original is None:
@@ -553,15 +931,21 @@ async def reverse_transaction(
         )
     existing = await session.scalar(
         select(Transaction).where(
-            Transaction.user_id == user.id,
+            Transaction.user_id == user_id,
             Transaction.reversal_of_transaction_id == original.id,
         )
     )
     if existing:
+        if existing.idempotency_key == idempotency_key:
+            response.status_code = status.HTTP_200_OK
+            return TransactionReversalResponse(
+                original_transaction_id=transaction_id,
+                reversal_transaction=TransactionResponse.model_validate(existing),
+            )
         raise HTTPException(status_code=409, detail="Esta movimentação já foi estornada.")
     duplicate_key = await session.scalar(
         select(Transaction).where(
-            Transaction.user_id == user.id,
+            Transaction.user_id == user_id,
             Transaction.idempotency_key == idempotency_key,
         )
     )
@@ -569,9 +953,9 @@ async def reverse_transaction(
         raise HTTPException(status_code=409, detail="Esta chave de idempotência já foi utilizada.")
 
     reversal = Transaction(
-        user_id=user.id,
+        user_id=user_id,
         account_id=original.account_id,
-        category_id=None,
+        category_id=original.category_id,
         transaction_type="expense" if original.transaction_type == "income" else "income",
         amount=original.amount,
         currency=original.currency,
@@ -586,6 +970,18 @@ async def reverse_transaction(
         await session.refresh(reversal)
     except IntegrityError:
         await session.rollback()
+        existing = await session.scalar(
+            select(Transaction).where(
+                Transaction.user_id == user_id,
+                Transaction.reversal_of_transaction_id == transaction_id,
+            )
+        )
+        if existing is not None and existing.idempotency_key == idempotency_key:
+            response.status_code = status.HTTP_200_OK
+            return TransactionReversalResponse(
+                original_transaction_id=transaction_id,
+                reversal_transaction=TransactionResponse.model_validate(existing),
+            )
         raise HTTPException(status_code=409, detail="A movimentação já foi estornada.") from None
     return TransactionReversalResponse(
         original_transaction_id=original.id,

@@ -4,8 +4,9 @@ from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
@@ -23,6 +24,26 @@ from sfi_api.schemas.recurrence import (
 )
 
 router = APIRouter(prefix="/finance", tags=["finance"])
+
+MAX_FORECAST_OCCURRENCES = 10_000
+MAX_ACTIVE_FORECAST_RECURRENCES = 1_000
+
+
+def _recurrence_matches_payload(
+    recurrence: Recurrence, payload: RecurrenceCreate, currency: str
+) -> bool:
+    return (
+        recurrence.account_id == payload.account_id
+        and recurrence.category_id == payload.category_id
+        and recurrence.transaction_type == payload.transaction_type
+        and recurrence.amount == payload.amount
+        and recurrence.currency == currency
+        and recurrence.description == payload.description
+        and recurrence.frequency == payload.frequency
+        and recurrence.interval_count == payload.interval_count
+        and recurrence.start_date == payload.start_date
+        and recurrence.end_date == payload.end_date
+    )
 
 
 def _monthly_date(anchor: date, month_offset: int) -> date:
@@ -109,14 +130,17 @@ def _occurrence_dates(
 )
 async def create_recurrence(
     payload: RecurrenceCreate,
+    response: Response,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> RecurrenceResponse:
+    user_id = user.id
     account = await session.scalar(
-        select(Account).where(Account.id == payload.account_id, Account.user_id == user.id)
+        select(Account).where(Account.id == payload.account_id, Account.user_id == user_id)
     )
     if account is None:
         raise HTTPException(status_code=404, detail="Conta não encontrada.")
+    account_currency = account.currency
     if account.account_type == "credit" and payload.transaction_type == "income":
         raise HTTPException(
             status_code=422,
@@ -127,7 +151,7 @@ async def create_recurrence(
         category = await session.scalar(
             select(Category).where(
                 Category.id == payload.category_id,
-                Category.user_id == user.id,
+                Category.user_id == user_id,
             )
         )
         if category is None:
@@ -140,20 +164,26 @@ async def create_recurrence(
 
     existing = await session.scalar(
         select(Recurrence).where(
-            Recurrence.user_id == user.id,
+            Recurrence.user_id == user_id,
             Recurrence.idempotency_key == payload.idempotency_key,
         )
     )
     if existing is not None:
-        raise HTTPException(status_code=409, detail="Esta chave de idempotência já foi utilizada.")
+        if _recurrence_matches_payload(existing, payload, account_currency):
+            response.status_code = status.HTTP_200_OK
+            return RecurrenceResponse.model_validate(existing)
+        raise HTTPException(
+            status_code=409,
+            detail="Esta chave de idempotência já foi utilizada com outros dados.",
+        )
 
     recurrence = Recurrence(
-        user_id=user.id,
+        user_id=user_id,
         account_id=account.id,
         category_id=payload.category_id,
         transaction_type=payload.transaction_type,
         amount=payload.amount,
-        currency=account.currency,
+        currency=account_currency,
         description=payload.description,
         idempotency_key=payload.idempotency_key,
         frequency=payload.frequency,
@@ -162,8 +192,27 @@ async def create_recurrence(
         end_date=payload.end_date,
     )
     session.add(recurrence)
-    await session.commit()
-    await session.refresh(recurrence)
+    try:
+        await session.commit()
+        await session.refresh(recurrence)
+    except IntegrityError:
+        await session.rollback()
+        existing = await session.scalar(
+            select(Recurrence).where(
+                Recurrence.user_id == user_id,
+                Recurrence.idempotency_key == payload.idempotency_key,
+            )
+        )
+        if (
+            existing is not None
+            and _recurrence_matches_payload(existing, payload, account_currency)
+        ):
+            response.status_code = status.HTTP_200_OK
+            return RecurrenceResponse.model_validate(existing)
+        raise HTTPException(
+            status_code=409,
+            detail="Conflito ao registrar recorrência; confira a chave de idempotência.",
+        ) from None
     return RecurrenceResponse.model_validate(recurrence)
 
 
@@ -216,10 +265,23 @@ async def get_cash_flow_forecast(
     if (end_date - start_date).days > 366:
         raise HTTPException(status_code=422, detail="O período máximo da projeção é de 367 dias.")
 
+    active_filter = (Recurrence.user_id == user.id, Recurrence.is_active.is_(True))
+    active_count = await session.scalar(
+        select(func.count(Recurrence.id)).where(*active_filter)
+    )
+    if (active_count or 0) > MAX_ACTIVE_FORECAST_RECURRENCES:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "A projeção excede o limite de recorrências ativas. "
+                "Refine o período ou pause recorrências."
+            ),
+        )
+
     result = await session.execute(
         select(Recurrence, Account.name)
         .join(Account, Recurrence.account_id == Account.id)
-        .where(Recurrence.user_id == user.id, Recurrence.is_active.is_(True))
+        .where(*active_filter)
         .order_by(Recurrence.start_date, Recurrence.id)
     )
     occurrences: list[ForecastOccurrence] = []
@@ -227,7 +289,10 @@ async def get_cash_flow_forecast(
         lambda: {"income": Decimal("0.00"), "expense": Decimal("0.00")}
     )
     for recurrence, account_name in result.all():
-        for due_date in _occurrence_dates(recurrence, start_date, end_date):
+        remaining = MAX_FORECAST_OCCURRENCES - len(occurrences)
+        for due_date in _occurrence_dates(
+            recurrence, start_date, end_date, max_occurrences=remaining
+        ):
             occurrences.append(
                 ForecastOccurrence(
                     recurrence_id=recurrence.id,

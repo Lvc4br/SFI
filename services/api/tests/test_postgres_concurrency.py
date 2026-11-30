@@ -1,0 +1,443 @@
+import asyncio
+import hashlib
+import uuid
+from datetime import UTC, datetime, timedelta
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+import pytest
+from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError
+
+from sfi_api.config import Settings
+from sfi_api.database import (
+    check_database,
+    set_password_reset_context,
+    set_tenant_context,
+)
+from sfi_api.models.finance import Account
+from sfi_api.models.password_reset_token import PasswordResetToken
+from sfi_api.models.user import User
+
+
+async def register(client: httpx.AsyncClient, email: str) -> dict:
+    response = await client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "SenhaTeste123"},
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
+async def parallel_posts(
+    client: httpx.AsyncClient, path: str, headers: dict, payload: dict
+):
+    return await asyncio.gather(
+        client.post(path, headers=headers, json=payload),
+        client.post(path, headers=headers, json=payload),
+    )
+
+
+async def parallel_posts_with_params(
+    client: httpx.AsyncClient, path: str, headers: dict, params: dict
+):
+    return await asyncio.gather(
+        client.post(path, headers=headers, params=params),
+        client.post(path, headers=headers, params=params),
+    )
+
+
+def test_postgres_concurrent_transaction_retries_create_one_row(postgres_test_runner):
+    async def scenario(client, session_factory):
+        session = await register(client, "pg-transaction-retry@example.com")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Conta", "account_type": "checking"},
+        )
+        payload = {
+            "account_id": account.json()["id"],
+            "transaction_type": "expense",
+            "amount": "35.00",
+            "description": "Despesa concorrente",
+            "idempotency_key": "postgres-concurrent-transaction-001",
+        }
+
+        responses = await parallel_posts(
+            client, "/api/v1/finance/transactions", headers, payload
+        )
+
+        assert sorted(response.status_code for response in responses) == [200, 201]
+        assert len({response.json()["id"] for response in responses}) == 1
+        listing = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert listing.status_code == 200
+        assert len(listing.json()) == 1
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_concurrent_transaction_reversals_create_one_compensation(
+    postgres_test_runner,
+):
+    async def scenario(client, session_factory):
+        session = await register(client, "pg-reversal-retry@example.com")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Conta", "account_type": "checking"},
+        )
+        original = await client.post(
+            "/api/v1/finance/transactions",
+            headers=headers,
+            json={
+                "account_id": account.json()["id"],
+                "transaction_type": "expense",
+                "amount": "45.00",
+                "description": "Despesa para estornar",
+                "idempotency_key": "postgres-reversal-original-001",
+            },
+        )
+        path = f"/api/v1/finance/transactions/{original.json()['id']}/reverse"
+        payload = {"idempotency_key": "postgres-concurrent-reversal-001"}
+
+        responses = await parallel_posts_with_params(client, path, headers, payload)
+
+        assert sorted(response.status_code for response in responses) == [200, 201]
+        assert len({response.json()["reversal_transaction"]["id"] for response in responses}) == 1
+        listing = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert listing.status_code == 200
+        assert len(listing.json()) == 2
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_concurrent_transfer_reversals_are_atomic_and_idempotent(
+    postgres_test_runner,
+):
+    async def scenario(client, session_factory):
+        session = await register(client, "pg-transfer-retry@example.com")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        source = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Origem", "account_type": "checking"},
+        )
+        destination = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Destino", "account_type": "savings"},
+        )
+        transfer = await client.post(
+            "/api/v1/finance/transfers",
+            headers=headers,
+            json={
+                "source_account_id": source.json()["id"],
+                "destination_account_id": destination.json()["id"],
+                "amount": "60.00",
+                "description": "Transferência concorrente",
+                "idempotency_key": "postgres-transfer-create-001",
+            },
+        )
+        path = f"/api/v1/finance/transfers/{transfer.json()['id']}/reverse"
+        payload = {"idempotency_key": "postgres-concurrent-transfer-reversal-001"}
+
+        responses = await parallel_posts_with_params(client, path, headers, payload)
+
+        assert sorted(response.status_code for response in responses) == [200, 201]
+        assert len({response.json()["reversal_id"] for response in responses}) == 1
+        listing = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert listing.status_code == 200
+        assert len(listing.json()) == 4
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_concurrent_transfer_creation_is_atomic_and_idempotent(
+    postgres_test_runner,
+):
+    async def scenario(client, session_factory):
+        session = await register(client, "pg-transfer-create@example.com")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        source = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Origem", "account_type": "checking"},
+        )
+        destination = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Destino", "account_type": "savings"},
+        )
+        payload = {
+            "source_account_id": source.json()["id"],
+            "destination_account_id": destination.json()["id"],
+            "amount": "60.00",
+            "description": "Transferência concorrente",
+            "idempotency_key": "postgres-transfer-concurrent-create-001",
+        }
+
+        responses = await parallel_posts(
+            client, "/api/v1/finance/transfers", headers, payload
+        )
+
+        assert sorted(response.status_code for response in responses) == [200, 201]
+        assert len({response.json()["id"] for response in responses}) == 1
+        listing = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert listing.status_code == 200
+        assert len(listing.json()) == 2
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_concurrent_shopping_completion_creates_one_expense(postgres_test_runner):
+    async def scenario(client, session_factory):
+        session = await register(client, "pg-shopping-complete@example.com")
+        headers = {"Authorization": f"Bearer {session['access_token']}"}
+        account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Conta", "account_type": "checking"},
+        )
+        shopping_list = await client.post(
+            "/api/v1/planning/shopping-lists",
+            headers=headers,
+            json={"name": "Compras"},
+        )
+        item = await client.post(
+            f"/api/v1/planning/shopping-lists/{shopping_list.json()['id']}/items",
+            headers=headers,
+            json={"name": "Arroz", "quantity": "2"},
+        )
+        path = (
+            f"/api/v1/planning/shopping-lists/{shopping_list.json()['id']}"
+            f"/items/{item.json()['id']}/complete"
+        )
+        payload = {
+            "account_id": account.json()["id"],
+            "actual_total": "18.00",
+            "idempotency_key": "postgres-shopping-complete-001",
+        }
+
+        responses = await parallel_posts(client, path, headers, payload)
+
+        assert [response.status_code for response in responses] == [200, 200]
+        assert len({response.json()["expense_transaction_id"] for response in responses}) == 1
+        listing = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert listing.status_code == 200
+        assert len(listing.json()) == 1
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_rls_isolates_tenant_rows_without_api_filters(
+    postgres_test_runner, monkeypatch
+):
+    async def scenario(client, session_factory):
+        monkeypatch.setattr("sfi_api.database._session_factory", session_factory)
+        assert await check_database() is True
+        async with session_factory() as session:
+            role_state = (
+                await session.execute(
+                    text(
+                        """
+                        SELECT current_user AS runtime_user, r.rolbypassrls
+                        FROM pg_roles AS r
+                        WHERE r.rolname = current_user
+                        """
+                    )
+                )
+            ).one()
+            assert role_state.runtime_user == "sfi_runtime"
+            assert role_state.rolbypassrls is False
+
+        owner = await register(client, "pg-rls-owner@example.com")
+        other = await register(client, "pg-rls-other@example.com")
+        owner_id = owner["user"]["id"]
+        other_id = other["user"]["id"]
+        other_uuid = uuid.UUID(other_id)
+        owner_headers = {"Authorization": f"Bearer {owner['access_token']}"}
+        other_headers = {"Authorization": f"Bearer {other['access_token']}"}
+
+        login = await client.post(
+            "/api/v1/auth/login",
+            json={"email": "pg-rls-owner@example.com", "password": "SenhaTeste123"},
+        )
+        assert login.status_code == 200
+
+        owner_account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=owner_headers,
+            json={"name": "Conta privada A", "account_type": "checking"},
+        )
+        other_account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=other_headers,
+            json={"name": "Conta privada B", "account_type": "checking"},
+        )
+        assert owner_account.status_code == 201
+        assert other_account.status_code == 201
+
+        async with session_factory() as session:
+            session.info["user_id"] = owner_id
+            role = await session.execute(
+                text(
+                    """
+                    SELECT current_user AS runtime_user,
+                           (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user)
+                               AS bypasses_rls
+                    """
+                )
+            )
+            role_row = role.one()
+            assert role_row.runtime_user == "sfi_runtime"
+            assert role_row.bypasses_rls is False
+            rows = await session.scalars(select(Account))
+            visible = rows.all()
+            assert [str(row.user_id) for row in visible] == [owner_id]
+
+        async with session_factory() as session:
+            rows = await session.scalars(select(Account))
+            assert rows.all() == []
+            users = await session.scalars(select(User))
+            assert users.all() == []
+
+        async with session_factory() as session:
+            session.info["user_id"] = owner_id
+            users = await session.scalars(select(User))
+            assert [str(row.id) for row in users.all()] == [owner_id]
+
+        reset_hash = hashlib.sha256(b"postgres-password-reset-token").hexdigest()
+        async with session_factory() as session:
+            await set_tenant_context(session, owner_id)
+            await set_password_reset_context(session, reset_hash)
+            session.add(
+                PasswordResetToken(
+                    user_id=uuid.UUID(owner_id),
+                    token_hash=reset_hash,
+                    expires_at=datetime.now(UTC) + timedelta(minutes=30),
+                )
+            )
+            await session.commit()
+
+        async with session_factory() as session:
+            session.info["user_id"] = other_id
+            rows = await session.scalars(select(PasswordResetToken))
+            assert rows.all() == []
+
+        async with session_factory() as session:
+            await set_password_reset_context(session, reset_hash)
+            rows = await session.scalars(select(PasswordResetToken))
+            assert len(rows.all()) == 1
+
+        async with session_factory() as session:
+            session.info["user_id"] = owner_id
+            session.add(
+                Account(
+                    user_id=other_uuid,
+                    name="Inserção cruzada",
+                    account_type="checking",
+                    currency="BRL",
+                    opening_balance=0,
+                )
+            )
+            with pytest.raises(DBAPIError):
+                await session.commit()
+            await session.rollback()
+
+        smtp_settings = Settings(
+            smtp_host="smtp.example.com",
+            smtp_username="sfi",
+            smtp_password="test-smtp-password",
+            smtp_from_email="no-reply@sfi.example.com",
+            frontend_base_url="http://localhost:5173",
+        )
+        monkeypatch.setattr(
+            "sfi_api.routers.auth.get_settings", lambda: smtp_settings
+        )
+        sent = {}
+
+        async def capture_reset_email(email, reset_url):
+            sent["email"] = email
+            sent["url"] = reset_url
+
+        monkeypatch.setattr(
+            "sfi_api.routers.auth.send_password_reset_email",
+            capture_reset_email,
+        )
+        forgot = await client.post(
+            "/api/v1/auth/password/forgot",
+            json={"email": "PG-RLS-OWNER@example.com"},
+        )
+        assert forgot.status_code == 202
+        assert sent["email"] == "pg-rls-owner@example.com"
+        reset_token = parse_qs(urlsplit(sent["url"]).query)["token"][0]
+        reset = await client.post(
+            "/api/v1/auth/password/reset",
+            json={"token": reset_token, "new_password": "NovaSenha456"},
+        )
+        assert reset.status_code == 200
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_refresh_token_rotation_works_under_rls(postgres_test_runner):
+    async def scenario(client, session_factory):
+        session = await register(client, "pg-refresh-rls@example.com")
+        first_refresh = session["refresh_token"]
+
+        login = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "pg-refresh-rls@example.com",
+                "password": "SenhaTeste123",
+            },
+        )
+        assert login.status_code == 200
+        assert login.json()["user"]["id"] == session["user"]["id"]
+
+        rotated = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": first_refresh},
+        )
+        assert rotated.status_code == 200
+        second_refresh = rotated.json()["refresh_token"]
+
+        rotated_again = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": second_refresh},
+        )
+        assert rotated_again.status_code == 200
+
+        reused = await client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": first_refresh},
+        )
+        assert reused.status_code == 401
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_concurrent_login_rate_limit_is_atomic(postgres_test_runner):
+    async def scenario(client, session_factory):
+        payload = {
+            "email": "pg-rate-limit-login@example.com",
+            "password": "SenhaIncorreta123",
+        }
+        responses = await asyncio.gather(
+            *(
+                client.post("/api/v1/auth/login", json=payload)
+                for _ in range(12)
+            )
+        )
+        statuses = [response.status_code for response in responses]
+        assert statuses.count(401) == 10
+        assert statuses.count(429) == 2
+        assert all(
+            int(response.headers["retry-after"]) > 0
+            for response in responses
+            if response.status_code == 429
+        )
+
+    postgres_test_runner(scenario)

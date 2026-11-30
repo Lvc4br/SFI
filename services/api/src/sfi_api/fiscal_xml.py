@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import re
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation

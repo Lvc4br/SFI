@@ -19,6 +19,7 @@ def upgrade() -> None:
         sa.Column("user_id", sa.UUID(), primary_key=True),
         sa.Column("data_sharing_consent", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("consented_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("last_insight_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
     )

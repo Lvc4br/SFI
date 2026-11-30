@@ -1,0 +1,76 @@
+from fastapi.testclient import TestClient
+
+
+def register(client: TestClient, email: str) -> dict[str, str]:
+    response = client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "SenhaTeste123"},
+    )
+    assert response.status_code == 201
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def create_account(client: TestClient, headers: dict[str, str], name: str, kind: str) -> str:
+    response = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": name, "account_type": kind},
+    )
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def test_credit_card_requires_owned_credit_account(client: TestClient) -> None:
+    headers = register(client, "card-owner@example.com")
+    checking_id = create_account(client, headers, "Conta corrente", "checking")
+    credit_id = create_account(client, headers, "Cartão principal", "credit")
+
+    payload = {
+        "account_id": checking_id,
+        "name": "Cartão inválido",
+        "credit_limit": "5000.00",
+        "closing_day": 10,
+        "due_day": 17,
+    }
+    invalid = client.post("/api/v1/credit-cards", headers=headers, json=payload)
+    assert invalid.status_code == 422
+
+    payload["account_id"] = credit_id
+    created = client.post("/api/v1/credit-cards", headers=headers, json=payload)
+    assert created.status_code == 201
+    assert created.json()["account_id"] == credit_id
+    assert created.json()["timezone"] == "America/Sao_Paulo"
+
+    duplicate = client.post("/api/v1/credit-cards", headers=headers, json=payload)
+    assert duplicate.status_code == 409
+
+
+def test_credit_cards_are_isolated_between_users(client: TestClient) -> None:
+    owner = register(client, "card-private@example.com")
+    other = register(client, "card-other@example.com")
+    credit_id = create_account(client, owner, "Crédito privado", "credit")
+    created = client.post(
+        "/api/v1/credit-cards",
+        headers=owner,
+        json={
+            "account_id": credit_id,
+            "name": "Cartão privado",
+            "credit_limit": "2500.00",
+            "closing_day": 5,
+            "due_day": 12,
+        },
+    )
+    assert created.status_code == 201
+    assert client.get("/api/v1/credit-cards", headers=other).json() == []
+    foreign_account = client.post(
+        "/api/v1/credit-cards",
+        headers=other,
+        json={
+            "account_id": credit_id,
+            "name": "Tentativa",
+            "credit_limit": "1000.00",
+            "closing_day": 5,
+            "due_day": 12,
+        },
+    )
+    assert foreign_account.status_code == 404

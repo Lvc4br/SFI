@@ -31,6 +31,7 @@ from sfi_api.schemas.finance import (
     CategoryUpdate,
     TransactionCreate,
     TransactionCsvImportResponse,
+    TransactionCsvImportResponse,
     TransactionPageResponse,
     TransactionResponse,
     TransactionReversalResponse,
@@ -377,7 +378,10 @@ async def import_transactions_csv(
     try:
         content = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        raise HTTPException(status_code=422, detail="O CSV precisa estar codificado em UTF-8.") from None
+        raise HTTPException(
+            status_code=422,
+            detail="O CSV precisa estar codificado em UTF-8.",
+        ) from None
 
     first_line = content.splitlines()[0] if content.splitlines() else ""
     delimiter = ";" if first_line.count(";") > first_line.count(",") else ","
@@ -392,12 +396,18 @@ async def import_transactions_csv(
     if not rows:
         raise HTTPException(status_code=422, detail="O CSV não contém movimentações.")
     if len(rows) > 500:
-        raise HTTPException(status_code=413, detail="O limite é de 500 movimentações por importação.")
+        raise HTTPException(
+            status_code=413,
+            detail="O limite é de 500 movimentações por importação.",
+        )
 
     normalized_rows: list[dict[str, str]] = []
     for row_number, row in enumerate(rows, start=2):
         if None in row or any(value is None for value in row.values()):
-            raise HTTPException(status_code=422, detail=f"Linha {row_number}: quantidade de colunas inválida.")
+            raise HTTPException(
+                status_code=422,
+                detail=f"Linha {row_number}: quantidade de colunas inválida.",
+            )
         normalized_rows.append({
             (key or "").strip().lower(): value.strip()
             for key, value in row.items()
@@ -449,7 +459,10 @@ async def import_transactions_csv(
                 select(Account).where(Account.id == account_id, Account.user_id == user.id)
             )
             if account is None:
-                raise HTTPException(status_code=404, detail=f"Linha {row_number}: conta não encontrada.")
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Linha {row_number}: conta não encontrada.",
+                )
             account_cache[account_id] = account
         if account.account_type == "credit" and payload.transaction_type == "income":
             raise HTTPException(

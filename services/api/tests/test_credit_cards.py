@@ -222,3 +222,75 @@ def test_invoice_payments_are_partial_and_do_not_duplicate_expense(client: TestC
     expenses = [item for item in transactions.json()["items"] if item["transaction_type"] == "expense" and not item["transfer_id"]]
     assert len(expenses) == 1
     assert expenses[0]["amount"] == "100.00"
+
+
+
+def test_invoice_payment_reversal_reopens_invoice_and_is_idempotent(client: TestClient) -> None:
+    headers = register(client, "card-reversal@example.com")
+    credit_id = create_account(client, headers, "Cartão", "credit")
+    bank_id = create_account(client, headers, "Conta corrente", "checking")
+    card = client.post(
+        "/api/v1/credit-cards",
+        headers=headers,
+        json={
+            "account_id": credit_id,
+            "name": "Cartão",
+            "credit_limit": "1000.00",
+            "closing_day": 10,
+            "due_day": 17,
+        },
+    ).json()
+    purchase = client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra",
+            "total_amount": "50.00",
+            "installment_count": 1,
+            "occurred_at": "2026-11-05T12:00:00-03:00",
+            "idempotency_key": "card-reversal-purchase-01",
+        },
+    )
+    invoice_id = purchase.json()["installments"][0]["invoice_id"]
+    payment = client.post(
+        f"/api/v1/credit-cards/{card['id']}/invoices/{invoice_id}/payments",
+        headers=headers,
+        json={
+            "source_account_id": bank_id,
+            "amount": "50.00",
+            "paid_at": "2026-11-17T12:00:00-03:00",
+            "idempotency_key": "card-reversal-payment-01",
+        },
+    )
+    assert payment.status_code == 201
+    payment_id = payment.json()["id"]
+
+    reversal_path = f"/api/v1/credit-cards/{card['id']}/invoices/{invoice_id}/payments/{payment_id}/reverse"
+    reversal = client.post(
+        reversal_path,
+        headers=headers,
+        json={"idempotency_key": "card-reversal-key-0001"},
+    )
+    assert reversal.status_code == 201
+    assert reversal.json()["payment"]["id"] == payment_id
+
+    retry = client.post(
+        reversal_path,
+        headers=headers,
+        json={"idempotency_key": "card-reversal-key-0001"},
+    )
+    assert retry.status_code == 201
+    assert retry.json()["reversal_transfer_id"] == reversal.json()["reversal_transfer_id"]
+
+    invoice = client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices",
+        headers=headers,
+    )
+    assert invoice.json()[0]["status"] == "closed"
+
+    second_reversal = client.post(
+        reversal_path,
+        headers=headers,
+        json={"idempotency_key": "card-reversal-key-0002"},
+    )
+    assert second_reversal.status_code == 409

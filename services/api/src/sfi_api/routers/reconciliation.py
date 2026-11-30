@@ -148,6 +148,8 @@ async def import_statement_csv(
         parsed_rows = _parse_statement_csv(content)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if any(not period_start <= row["occurred_at"].date() <= period_end for row in parsed_rows):
+        raise HTTPException(status_code=422, detail="Há lançamentos do CSV fora do período informado.")
     source_hash = hashlib.sha256(content).hexdigest()
     existing = await session.scalar(
         select(AccountReconciliation).where(

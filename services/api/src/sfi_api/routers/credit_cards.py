@@ -594,7 +594,7 @@ async def reverse_credit_card_invoice_payment(
     )
     remaining_paid = Decimal(paid_before_reversal) - payment.amount
     invoice.status = (
-        "closed" if remaining_paid == 0
+        ("open" if invoice.closing_at > reversed_at else "closed") if remaining_paid == 0
         else "paid" if remaining_paid == Decimal(invoice_total)
         else "partially_paid"
     )

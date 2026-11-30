@@ -39,6 +39,7 @@ class CreditCardResponse(BaseModel):
     account_id: uuid.UUID
     name: str
     credit_limit: Decimal
+    currency: str
     closing_day: int
     due_day: int
     timezone: str

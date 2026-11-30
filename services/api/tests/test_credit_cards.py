@@ -247,7 +247,7 @@ def test_invoice_payment_reversal_reopens_invoice_and_is_idempotent(client: Test
             "description": "Compra",
             "total_amount": "50.00",
             "installment_count": 1,
-            "occurred_at": "2026-12-05T12:00:00-03:00",
+            "occurred_at": "2026-10-05T12:00:00-03:00",
             "idempotency_key": "card-reversal-purchase-01",
         },
     )
@@ -258,7 +258,7 @@ def test_invoice_payment_reversal_reopens_invoice_and_is_idempotent(client: Test
         json={
             "source_account_id": bank_id,
             "amount": "50.00",
-            "paid_at": "2026-12-17T12:00:00-03:00",
+            "paid_at": "2026-10-17T12:00:00-03:00",
             "idempotency_key": "card-reversal-payment-01",
         },
     )
@@ -291,7 +291,7 @@ def test_invoice_payment_reversal_reopens_invoice_and_is_idempotent(client: Test
         f"/api/v1/credit-cards/{card['id']}/invoices",
         headers=headers,
     )
-    assert invoice.json()[0]["status"] == "open"
+    assert invoice.json()[0]["status"] == "overdue"
 
     second_reversal = client.post(
         reversal_path,

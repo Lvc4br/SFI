@@ -12,14 +12,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
 from sfi_api.models.finance import (
-    Account, Category, CreditCard, CreditCardInstallment, CreditCardInvoice,
-    CreditCardInvoicePayment, CreditCardPurchase, Transaction, Transfer,
+    Account,
+    Category,
+    CreditCard,
+    CreditCardInstallment,
+    CreditCardInvoice,
+    CreditCardInvoicePayment,
+    CreditCardPurchase,
+    Transaction,
+    Transfer,
 )
 from sfi_api.models.user import User
 from sfi_api.schemas.credit_card_invoice_line import CreditCardInvoiceLineResponse
 from sfi_api.schemas.credit_cards import (
-    CreditCardCreate, CreditCardInvoicePaymentCreate, CreditCardInvoicePaymentResponse,
-    CreditCardInvoiceResponse, CreditCardPurchaseCreate, CreditCardPurchaseResponse,
+    CreditCardCreate,
+    CreditCardInvoicePaymentCreate,
+    CreditCardInvoicePaymentResponse,
+    CreditCardInvoiceResponse,
+    CreditCardPurchaseCreate,
+    CreditCardPurchaseResponse,
     CreditCardResponse,
 )
 

@@ -106,12 +106,17 @@ def upgrade() -> None:
         sa.Column("amount", sa.Numeric(18, 2), nullable=False),
         sa.Column("idempotency_key", sa.String(100), nullable=False),
         sa.Column("paid_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("reversed_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("reversal_idempotency_key", sa.String(100), nullable=True),
+        sa.Column("reversal_transfer_id", postgresql.UUID(as_uuid=True), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.ForeignKeyConstraint(["invoice_id", "user_id"], ["credit_card_invoices.id", "credit_card_invoices.user_id"], name="fk_credit_card_payments_invoice_owner", ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["source_account_id", "user_id"], ["accounts.id", "accounts.user_id"], name="fk_credit_card_payments_source_owner", ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["transfer_id", "user_id"], ["transfers.id", "transfers.user_id"], name="fk_credit_card_payments_transfer_owner", ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="RESTRICT"),
+        sa.ForeignKeyConstraint(["reversal_transfer_id", "user_id"], ["transfers.id", "transfers.user_id"], name="fk_credit_card_payment_reversal_transfer_owner", ondelete="RESTRICT"),
         sa.UniqueConstraint("user_id", "idempotency_key", name="uq_credit_card_payment_idempotency"),
+        sa.UniqueConstraint("user_id", "reversal_idempotency_key", name="uq_credit_card_payment_reversal_idempotency"),
         sa.CheckConstraint("amount > 0", name="ck_credit_card_payment_amount_positive"),
     )
     for table in TENANT_TABLES:

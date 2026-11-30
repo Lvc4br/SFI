@@ -166,7 +166,8 @@ async def check_database() -> bool:
                                  'transfer_reversals', 'password_reset_tokens',
                                  'credit_cards', 'credit_card_purchases',
                                  'credit_card_installments', 'credit_card_invoices',
-                                 'credit_card_invoice_payments'
+                                 'credit_card_invoice_payments', 'debts', 'debt_payments',
+                                 'savings_goals', 'goal_contributions', 'patrimony_items'
                              )
                              AND c.relrowsecurity
                              AND c.relforcerowsecurity

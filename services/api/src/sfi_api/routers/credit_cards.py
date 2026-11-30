@@ -297,7 +297,7 @@ async def pay_credit_card_invoice(
             CreditCardInvoice.id == invoice_id,
             CreditCardInvoice.credit_card_id == card_id,
             CreditCardInvoice.user_id == user.id,
-        )
+        ).with_for_update()
     )
     if invoice is None:
         raise HTTPException(status_code=404, detail="Fatura não encontrada.")

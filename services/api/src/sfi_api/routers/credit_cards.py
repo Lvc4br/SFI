@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 import calendar
 import hashlib
 import uuid
@@ -39,8 +40,8 @@ router = APIRouter(prefix="/credit-cards", tags=["credit-cards"])
 @router.post("", response_model=CreditCardResponse, status_code=status.HTTP_201_CREATED)
 async def create_credit_card(
     payload: CreditCardCreate,
-    session: AsyncSession = Depends(get_session),
-    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
 ) -> CreditCardResponse:
     account = await session.scalar(
         select(Account).where(
@@ -81,8 +82,8 @@ async def create_credit_card(
 
 @router.get("", response_model=list[CreditCardResponse])
 async def list_credit_cards(
-    session: AsyncSession = Depends(get_session),
-    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
 ) -> list[CreditCardResponse]:
     cards = await session.execute(
         select(CreditCard, Account.currency)
@@ -109,8 +110,8 @@ async def list_credit_cards(
 @router.get("/{card_id}/invoices", response_model=list[CreditCardInvoiceResponse])
 async def list_credit_card_invoices(
     card_id: uuid.UUID,
-    session: AsyncSession = Depends(get_session),
-    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
 ) -> list[CreditCardInvoiceResponse]:
     card = await session.scalar(
         select(CreditCard.id).where(
@@ -211,8 +212,8 @@ async def create_credit_card_purchase(
     card_id: uuid.UUID,
     payload: CreditCardPurchaseCreate,
     response: Response,
-    session: AsyncSession = Depends(get_session),
-    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
 ) -> CreditCardPurchaseResponse:
     card = await session.scalar(
         select(CreditCard).where(CreditCard.id == card_id, CreditCard.user_id == user.id)
@@ -386,8 +387,8 @@ async def create_credit_card_purchase(
 async def list_credit_card_invoice_payments(
     card_id: uuid.UUID,
     invoice_id: uuid.UUID,
-    session: AsyncSession = Depends(get_session),
-    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
 ) -> list[CreditCardInvoicePaymentResponse]:
     invoice = await session.scalar(
         select(CreditCardInvoice.id).where(
@@ -419,8 +420,8 @@ async def pay_credit_card_invoice(
     invoice_id: uuid.UUID,
     payload: CreditCardInvoicePaymentCreate,
     response: Response,
-    session: AsyncSession = Depends(get_session),
-    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
 ) -> CreditCardInvoicePaymentResponse:
     invoice = await session.scalar(
         select(CreditCardInvoice).where(
@@ -563,8 +564,8 @@ async def reverse_credit_card_invoice_payment(
     invoice_id: uuid.UUID,
     payment_id: uuid.UUID,
     payload: CreditCardInvoicePaymentReversalCreate,
-    session: AsyncSession = Depends(get_session),
-    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
 ) -> CreditCardInvoicePaymentReversalResponse:
     invoice = await session.scalar(
         select(CreditCardInvoice).where(

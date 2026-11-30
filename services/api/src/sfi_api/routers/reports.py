@@ -24,7 +24,10 @@ router = APIRouter(prefix="/reports", tags=["reports"])
 
 def _date_range(start_date: date, end_date: date) -> tuple[datetime, datetime]:
     if end_date < start_date:
-        raise HTTPException(status_code=422, detail="A data final deve ser posterior à data inicial.")
+        raise HTTPException(
+            status_code=422,
+            detail="A data final deve ser posterior à data inicial.",
+        )
     return (
         datetime.combine(start_date, time.min, tzinfo=UTC),
         datetime.combine(end_date, time.max, tzinfo=UTC),
@@ -40,7 +43,12 @@ async def cash_flow_report(
 ) -> CashFlowReportResponse:
     start, end = _date_range(start_date, end_date)
     rows = await session.execute(
-        select(Transaction.transaction_type, Transaction.currency, Transaction.amount, Transaction.occurred_at)
+        select(
+            Transaction.transaction_type,
+            Transaction.currency,
+            Transaction.amount,
+            Transaction.occurred_at,
+        )
         .where(
             Transaction.user_id == user.id,
             Transaction.occurred_at >= start,
@@ -96,7 +104,11 @@ async def expense_breakdown_report(
     totals: dict[tuple[str | None, str, str], Decimal] = defaultdict(lambda: Decimal("0"))
     grand_totals: dict[str, Decimal] = defaultdict(lambda: Decimal("0"))
     for category_id, category_name, currency, amount in rows.all():
-        key = (str(category_id) if category_id else None, category_name or "Sem categoria", currency)
+        key = (
+            str(category_id) if category_id else None,
+            category_name or "Sem categoria",
+            currency,
+        )
         totals[key] += amount
         grand_totals[currency] += amount
     result = [

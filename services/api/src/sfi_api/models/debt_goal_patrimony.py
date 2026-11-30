@@ -86,19 +86,12 @@ class GoalContribution(Base):
     __tablename__ = "goal_contributions"
     __table_args__ = (
         ForeignKeyConstraint(["goal_id", "user_id"], ["savings_goals.id", "savings_goals.user_id"], name="fk_goal_contributions_goal_owner", ondelete="RESTRICT"),
-        ForeignKeyConstraint(["source_account_id", "user_id"], ["accounts.id", "accounts.user_id"], name="fk_goal_contributions_source_owner", ondelete="RESTRICT"),
-        ForeignKeyConstraint(["destination_account_id", "user_id"], ["accounts.id", "accounts.user_id"], name="fk_goal_contributions_destination_owner", ondelete="RESTRICT"),
-        ForeignKeyConstraint(["transfer_id", "user_id"], ["transfers.id", "transfers.user_id"], name="fk_goal_contributions_transfer_owner", ondelete="RESTRICT"),
         UniqueConstraint("user_id", "idempotency_key", name="uq_goal_contribution_idempotency"),
-        UniqueConstraint("transfer_id", "user_id", name="uq_goal_contribution_transfer"),
         CheckConstraint("amount > 0", name="ck_goal_contributions_amount_positive"),
     )
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     goal_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
-    source_account_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
-    destination_account_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
-    transfer_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)

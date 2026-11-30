@@ -1,0 +1,191 @@
+from datetime import UTC, datetime
+
+from fastapi.testclient import TestClient
+
+
+def _register(client: TestClient, email: str) -> dict[str, str]:
+    response = client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "SenhaTeste123"},
+    )
+    assert response.status_code == 201
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def _create_card(client: TestClient, headers: dict[str, str]):
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Cartão principal", "account_type": "credit"},
+    )
+    assert account.status_code == 201
+    card = client.post(
+        "/api/v1/credit-cards",
+        headers=headers,
+        json={
+            "account_id": account.json()["id"],
+            "name": "Cartão principal",
+            "credit_limit": "5000.00",
+            "closing_day": 25,
+            "due_day": 5,
+            "timezone": "America/Sao_Paulo",
+        },
+    )
+    assert card.status_code == 201
+    return account.json(), card.json()
+
+
+def test_credit_card_purchase_splits_exact_cents_and_creates_invoices(client):
+    headers = _register(client, "credit-card-owner@example.com")
+    _, card = _create_card(client, headers)
+    category = client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Eletrônicos", "category_type": "expense"},
+    )
+    assert category.status_code == 201
+
+    purchase = client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "category_id": category.json()["id"],
+            "description": "Notebook",
+            "amount": "100.00",
+            "installments_count": 3,
+            "purchased_at": "2026-11-26T12:00:00-03:00",
+            "idempotency_key": "card-purchase-idem-0001",
+        },
+    )
+    assert purchase.status_code == 201
+    assert purchase.json()["amount"] == "100.00"
+
+    invoices = client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices",
+        headers=headers,
+    )
+    assert invoices.status_code == 200
+    assert len(invoices.json()) == 3
+    assert [invoice["total_amount"] for invoice in invoices.json()] == [
+        "33.33", "33.33", "33.34"
+    ] or sorted(invoice["total_amount"] for invoice in invoices.json()) == [
+        "33.33", "33.33", "33.34"
+    ]
+    assert sum(float(invoice["total_amount"]) for invoice in invoices.json()) == 100.0
+
+
+def test_invoice_partial_payment_is_a_transfer_not_a_second_expense(client):
+    headers = _register(client, "credit-card-payment@example.com")
+    _, card = _create_card(client, headers)
+    bank = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta corrente", "account_type": "checking", "opening_balance": "1000.00"},
+    )
+    assert bank.status_code == 201
+
+    purchase = client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra à vista",
+            "amount": "120.00",
+            "installments_count": 1,
+            "purchased_at": datetime.now(UTC).isoformat(),
+            "idempotency_key": "card-payment-purchase-001",
+        },
+    )
+    assert purchase.status_code == 201
+    invoices = client.get(f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers)
+    invoice = invoices.json()[0]
+
+    payment = client.post(
+        f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/payments",
+        headers=headers,
+        json={
+            "source_account_id": bank.json()["id"],
+            "amount": "40.00",
+            "paid_at": datetime.now(UTC).isoformat(),
+            "idempotency_key": "card-invoice-payment-001",
+        },
+    )
+    assert payment.status_code == 201
+    assert payment.json()["outstanding_amount"] == "80.00"
+    assert payment.json()["status"] == "partially_paid"
+
+    transactions = client.get("/api/v1/finance/transactions", headers=headers)
+    assert transactions.status_code == 200
+    purchase_expenses = [
+        item for item in transactions.json()
+        if item["description"] == "Compra à vista" and item["transfer_id"] is None
+    ]
+    assert len(purchase_expenses) == 1
+    retry = client.post(
+        f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/payments",
+        headers=headers,
+        json={
+            "source_account_id": bank.json()["id"],
+            "amount": "40.00",
+            "paid_at": payment.json()["paid_at"],
+            "idempotency_key": "card-invoice-payment-001",
+        },
+    )
+    assert retry.status_code == 200
+
+
+def test_credit_card_and_invoice_data_are_isolated_between_users(client):
+    owner_headers = _register(client, "credit-card-private@example.com")
+    other_headers = _register(client, "credit-card-other@example.com")
+    _, card = _create_card(client, owner_headers)
+
+    assert client.get("/api/v1/credit-cards", headers=other_headers).json() == []
+    foreign_purchase = client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=other_headers,
+        json={
+            "description": "Acesso indevido",
+            "amount": "10.00",
+            "installments_count": 1,
+            "idempotency_key": "foreign-card-purchase-0001",
+        },
+    )
+    assert foreign_purchase.status_code == 404
+
+
+def test_credit_card_rejects_non_credit_account_and_income_category(client):
+    headers = _register(client, "credit-card-validation@example.com")
+    cash = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Dinheiro", "account_type": "cash"},
+    )
+    invalid_card = client.post(
+        "/api/v1/credit-cards",
+        headers=headers,
+        json={
+            "account_id": cash.json()["id"],
+            "name": "Não é cartão",
+            "credit_limit": "1000.00",
+            "closing_day": 25,
+            "due_day": 5,
+        },
+    )
+    assert invalid_card.status_code == 422
+
+    _, card = _create_card(client, headers)
+    income = client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Salário", "category_type": "income"},
+    )
+    invalid_purchase = client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "category_id": income.json()["id"],
+            "description": "Compra inválida",
+            "amount": "20.00",
+            "idempotency_key": "invalid-card-purchase-001",
+        },
+    )
+    assert invalid_purchase.status_code == 422

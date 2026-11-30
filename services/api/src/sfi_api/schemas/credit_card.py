@@ -1,6 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -71,7 +72,7 @@ class CreditCardPurchaseCreate(BaseModel):
         return value.astimezone(UTC)
 
     @model_validator(mode="after")
-    def require_positive_installments(self):
+    def require_positive_installments(self) -> Self:
         cents = int(self.total_amount * 100)
         if cents < self.installment_count:
             raise ValueError("O valor precisa permitir ao menos R$ 0,01 em cada parcela.")
@@ -129,7 +130,8 @@ class CreditCardInvoicePaymentResponse(BaseModel):
     transfer_id: uuid.UUID
     amount: Decimal
     paid_at: datetime
-
+    reversed_at: datetime | None = None
+    reversal_transfer_id: uuid.UUID | None = None
 
 
 class CreditCardInvoicePaymentReversalCreate(BaseModel):

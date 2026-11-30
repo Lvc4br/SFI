@@ -38,7 +38,7 @@ Aceita UTF-8 com ou sem BOM e delimitadores vírgula ou ponto e vírgula.
 
 ## Limitações atuais
 
-- O CSV precisa trazer UUIDs das contas e categorias; ainda não existe tela para mapear colunas/contas de arquivos bancários.
+- A interface Web permite selecionar o arquivo e enviar a importação; o CSV ainda precisa trazer UUIDs das contas e categorias, sem mapeamento automático de colunas/contas de arquivos bancários.
 - Não há detecção semântica de duplicatas entre arquivos diferentes ou com ordenação diferente.
 - O endpoint não altera saldo manualmente; saldos são derivados das movimentações.
 

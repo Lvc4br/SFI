@@ -12,7 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
 from sfi_api.models.finance import Account, Transaction
-from sfi_api.models.investments import EconomicIndicator, InvestmentAsset, InvestmentTransaction, MarketQuote
+from sfi_api.models.investments import (
+    EconomicIndicator,
+    InvestmentAsset,
+    InvestmentTransaction,
+    MarketQuote,
+)
 from sfi_api.models.user import User
 from sfi_api.schemas.investments import (
     EconomicIndicatorCreate, EconomicIndicatorResponse,

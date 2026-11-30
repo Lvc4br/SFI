@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,9 +17,9 @@ from sfi_api.models.user import User
 from sfi_api.schemas.fiscal_inventory import (
     FiscalDocumentItemResponse,
     FiscalDocumentResponse,
-    InventoryProductResponse,
     InventoryConsumptionCreate,
     InventoryMovementResponse,
+    InventoryProductResponse,
 )
 
 router = APIRouter(tags=["fiscal-inventory"])

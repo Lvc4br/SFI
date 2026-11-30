@@ -1,0 +1,139 @@
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { money, request } from "./api";
+
+type Account = { id: string; name: string; account_type: string; currency: string };
+type Category = { id: string; name: string; category_type: string };
+type CreditCard = { id: string; account_id: string; name: string; credit_limit: string; closing_day: number; due_day: number; timezone: string };
+type Invoice = { id: string; credit_card_id: string; period_start: string; period_end: string; due_date: string; total_amount: string; paid_amount: string; outstanding_amount: string; status: "open"|"closed"|"partially_paid"|"paid"|"overdue" };
+const dateText = (value: string) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
+
+export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts: Account[]; categories: Category[]; onRefresh: () => Promise<void> }) {
+  const [cards,setCards]=useState<CreditCard[]>([]);
+  const [selectedId,setSelectedId]=useState("");
+  const [invoices,setInvoices]=useState<Invoice[]>([]);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [message,setMessage]=useState("");
+  const [name,setName]=useState("");
+  const [accountId,setAccountId]=useState("");
+  const [limit,setLimit]=useState("");
+  const [closingDay,setClosingDay]=useState("25");
+  const [dueDay,setDueDay]=useState("5");
+  const [purchaseDescription,setPurchaseDescription]=useState("");
+  const [purchaseAmount,setPurchaseAmount]=useState("");
+  const [installments,setInstallments]=useState("1");
+  const [purchaseCategory,setPurchaseCategory]=useState("");
+  const [purchaseDate,setPurchaseDate]=useState(()=>{
+    const now=new Date();
+    return [now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+  });
+  const [paymentSources,setPaymentSources]=useState<Record<string,string>>({});
+  const [paymentAmounts,setPaymentAmounts]=useState<Record<string,string>>({});
+  const loadCards=useCallback(async()=>{
+    const result=await request<CreditCard[]>("/credit-cards");
+    setCards(result);
+    setSelectedId(current=>result.some(card=>card.id===current)?current:(result[0]?.id??""));
+  },[]);
+  const loadInvoices=useCallback(async(cardId:string)=>{
+    if(!cardId){setInvoices([]);return;}
+    setInvoices(await request<Invoice[]>("/credit-cards/"+cardId+"/invoices"));
+  },[]);
+  useEffect(()=>{void loadCards().catch(e=>setError(e instanceof Error?e.message:"Não foi possível carregar os cartões."));},[loadCards]);
+  useEffect(()=>{void loadInvoices(selectedId).catch(e=>setError(e instanceof Error?e.message:"Não foi possível carregar as faturas."));},[loadInvoices,selectedId]);
+
+  async function createCard(event:FormEvent){
+    event.preventDefault();setBusy(true);setError("");setMessage("");
+    try{
+      const created=await request<CreditCard>("/credit-cards",{method:"POST",body:JSON.stringify({
+        account_id:accountId,name:name.trim(),credit_limit:limit.replace(",","."),
+        closing_day:Number(closingDay),due_day:Number(dueDay),
+        timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"America/Sao_Paulo",
+      })});
+      setName("");setLimit("");setMessage("Cartão cadastrado.");
+      await loadCards();setSelectedId(created.id);
+    }catch(e){setError(e instanceof Error?e.message:"Não foi possível cadastrar o cartão.");}
+    finally{setBusy(false);}
+  }
+  async function createPurchase(event:FormEvent){
+    event.preventDefault();if(!selectedId)return;
+    setBusy(true);setError("");setMessage("");
+    try{
+      await request("/credit-cards/"+selectedId+"/purchases",{method:"POST",body:JSON.stringify({
+        description:purchaseDescription.trim(),amount:purchaseAmount.replace(",","."),
+        installments_count:Number(installments),category_id:purchaseCategory||null,
+        purchased_at:new Date(purchaseDate+"T12:00:00").toISOString(),
+        idempotency_key:crypto.randomUUID(),
+      })});
+      setPurchaseDescription("");setPurchaseAmount("");setInstallments("1");
+      setMessage("Compra registrada e distribuída nas faturas.");
+      await loadInvoices(selectedId);await onRefresh();
+    }catch(e){setError(e instanceof Error?e.message:"Não foi possível registrar a compra.");}
+    finally{setBusy(false);}
+  }
+  async function payInvoice(event:FormEvent,invoice:Invoice){
+    event.preventDefault();const source=paymentSources[invoice.id]||"";
+    const amount=paymentAmounts[invoice.id]||invoice.outstanding_amount;
+    if(!source){setError("Selecione a conta que fará o pagamento.");return;}
+    setBusy(true);setError("");setMessage("");
+    try{
+      await request("/credit-cards/"+selectedId+"/invoices/"+invoice.id+"/payments",{method:"POST",body:JSON.stringify({
+        source_account_id:source,amount:amount.replace(",","."),
+        paid_at:new Date().toISOString(),idempotency_key:crypto.randomUUID(),
+      })});
+      setMessage("Pagamento registrado.");await loadInvoices(selectedId);await onRefresh();
+    }catch(e){setError(e instanceof Error?e.message:"Não foi possível pagar a fatura.");}
+    finally{setBusy(false);}
+  }
+  const selected=cards.find(card=>card.id===selectedId);
+  const creditAccounts=accounts.filter(account=>account.account_type==="credit");
+  const cashAccounts=accounts.filter(account=>account.account_type!=="credit");
+  const statusLabel:Record<Invoice["status"],string>={open:"Em aberto",closed:"Fechada",partially_paid:"Parcialmente paga",paid:"Paga",overdue:"Atrasada"};
+
+  return <section className="credit-cards-page">
+    <div className="section-heading"><div><span className="eyebrow">CRÉDITO E PARCELAMENTOS</span><h2>Cartões e faturas</h2><p>Registre compras, acompanhe parcelas e pague suas faturas sem duplicar despesas.</p></div></div>
+    {error&&<p className="form-error" role="alert">{error}</p>}
+    {message&&<p className="success-message" role="status">{message}</p>}
+    <div className="credit-card-layout">
+      <article className="feature-card"><span className="eyebrow">NOVO CARTÃO</span><h3>Cadastrar cartão</h3>
+        {creditAccounts.length===0?<p>Primeiro, cadastre uma conta do tipo “Cartão de crédito” no Perfil.</p>:
+        <form className="credit-card-form" onSubmit={createCard}>
+          <label>Conta de crédito<select required value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="">Selecione</option>{creditAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+          <label>Nome do cartão<input required maxLength={80} value={name} onChange={e=>setName(e.target.value)} placeholder="Ex.: Cartão principal"/></label>
+          <label>Limite total (R$)<input required inputMode="decimal" value={limit} onChange={e=>setLimit(e.target.value)} placeholder="0,00"/></label>
+          <div className="credit-card-days"><label>Fecha dia<input type="number" min="1" max="31" required value={closingDay} onChange={e=>setClosingDay(e.target.value)}/></label><label>Vence dia<input type="number" min="1" max="31" required value={dueDay} onChange={e=>setDueDay(e.target.value)}/></label></div>
+          <button className="primary-button" disabled={busy||!accountId}>Cadastrar cartão</button>
+        </form>}
+      </article>
+      <article className="feature-card"><span className="eyebrow">SEUS CARTÕES</span><h3>Cartões cadastrados</h3>
+        {cards.length===0?<p>Nenhum cartão cadastrado. Vincule uma conta de crédito para começar.</p>:
+        <div className="credit-card-selector">{cards.map(card=><button type="button" key={card.id} className={selectedId===card.id?"credit-card-option selected":"credit-card-option"} onClick={()=>setSelectedId(card.id)}><span>{card.name}</span><strong>{money(card.credit_limit)}</strong><small>Fecha dia {card.closing_day} · Vence dia {card.due_day}</small></button>)}</div>}
+      </article>
+    </div>
+    {selected&&<>
+      <article className="feature-card credit-purchase-panel"><span className="eyebrow">NOVA MOVIMENTAÇÃO</span><h3>Registrar compra no {selected.name}</h3>
+        <form className="credit-card-form credit-purchase-form" onSubmit={createPurchase}>
+          <label>Descrição<input required maxLength={160} value={purchaseDescription} onChange={e=>setPurchaseDescription(e.target.value)} placeholder="Ex.: Notebook"/></label>
+          <label>Valor total (R$)<input required inputMode="decimal" value={purchaseAmount} onChange={e=>setPurchaseAmount(e.target.value)} placeholder="0,00"/></label>
+          <label>Parcelas<select value={installments} onChange={e=>setInstallments(e.target.value)}>{Array.from({length:48},(_,i)=><option key={i+1} value={i+1}>{i+1}x</option>)}</select></label>
+          <label>Categoria<select value={purchaseCategory} onChange={e=>setPurchaseCategory(e.target.value)}><option value="">Sem categoria</option>{categories.filter(c=>c.category_type==="expense").map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          <label>Data da compra<input type="date" required value={purchaseDate} onChange={e=>setPurchaseDate(e.target.value)}/></label>
+          <button className="primary-button" disabled={busy}>Registrar compra</button>
+        </form>
+        <p className="field-hint">A compra entra como uma única despesa; as parcelas são distribuídas nas faturas. O pagamento da fatura é uma transferência, não uma nova despesa.</p>
+      </article>
+      <div className="section-heading"><div><span className="eyebrow">CICLOS DE COBRANÇA</span><h2>Faturas</h2></div></div>
+      {invoices.length===0?<section className="empty-panel compact-empty"><p>As faturas aparecerão aqui depois da primeira compra.</p></section>:
+      <section className="invoice-grid">{invoices.map(invoice=><article className="invoice-card" key={invoice.id}>
+        <div className="invoice-heading"><div><span className="eyebrow">VENCIMENTO</span><h3>{dateText(invoice.due_date)}</h3></div><span className={"invoice-status "+invoice.status}>{statusLabel[invoice.status]}</span></div>
+        <p className="muted">Período: {dateText(invoice.period_start)} — {dateText(invoice.period_end)}</p>
+        <div className="invoice-totals"><div><span>Total</span><strong>{money(invoice.total_amount)}</strong></div><div><span>Pago</span><strong>{money(invoice.paid_amount)}</strong></div><div><span>Pendente</span><strong>{money(invoice.outstanding_amount)}</strong></div></div>
+        {Number(invoice.outstanding_amount)>0&&<form className="invoice-payment-form" onSubmit={e=>void payInvoice(e,invoice)}>
+          <label>Conta para pagamento<select required value={paymentSources[invoice.id]||""} onChange={e=>setPaymentSources(current=>({...current,[invoice.id]:e.target.value}))}><option value="">Selecione</option>{cashAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+          <label>Valor do pagamento<input inputMode="decimal" value={paymentAmounts[invoice.id]??invoice.outstanding_amount} onChange={e=>setPaymentAmounts(current=>({...current,[invoice.id]:e.target.value}))}/></label>
+          <button className="secondary-button" disabled={busy||cashAccounts.length===0}>Registrar pagamento</button>
+        </form>}
+      </article>)}</section>}
+    </>}
+  </section>;
+}

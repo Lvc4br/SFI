@@ -32,3 +32,8 @@
 - Histórico de avaliações e gráficos de evolução patrimonial.
 - Metas recorrentes, contribuições automáticas e resgates.
 - Edição/arquivamento de itens patrimoniais e relatórios exportáveis.
+
+## Regras contábeis e validação
+- Pagamentos de dívidas são despesas vinculadas à conta escolhida e reduzem o saldo da dívida na mesma transação.
+- Aportes em metas são apenas acompanhamento de progresso e não movimentam contas.
+- Bens e passivos são avaliações informadas pelo usuário; histórico de avaliações e juros compostos ainda não são calculados.

@@ -94,11 +94,11 @@ async def _invoice_totals(session: AsyncSession, user_id, invoice: CreditCardInv
     now = datetime.now(UTC)
     if outstanding == 0 and total_amount > 0:
         invoice_status = "paid"
+    elif outstanding > 0 and now > _utc(invoice.due_date):
+        invoice_status = "overdue"
     elif paid_amount > 0:
         invoice_status = "partially_paid"
-    elif now > _utc(invoice.due_date) and outstanding > 0:
-        invoice_status = "overdue"
-    elif invoice.closed_at is None and now <= invoice.period_end:
+    elif invoice.closed_at is None and now <= _utc(invoice.period_end):
         invoice_status = "open"
     else:
         invoice_status = "closed"

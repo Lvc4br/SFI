@@ -825,3 +825,74 @@ def test_browser_cookie_mutations_require_csrf_on_finance_routes(client):
         json=payload,
     )
     assert accepted.status_code == 201
+
+
+def test_csv_transaction_import_is_atomic_and_idempotent(client):
+    token = register(client, "csv-import@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta CSV", "account_type": "checking"},
+    )
+    account_id = account.json()["id"]
+    csv_data = (
+        "account_id;transaction_type;amount;description;occurred_at;category_id\n"
+        f'{account_id};expense;1.234,56;Compra mercado;2026-11-15T10:00:00-03:00;\n'
+    )
+
+    first = client.post(
+        "/api/v1/finance/transactions/import-csv",
+        headers=headers,
+        content=csv_data.encode("utf-8"),
+    )
+    assert first.status_code == 201
+    assert first.json() == {"rows_processed": 1, "created": 1, "skipped": 0}
+
+    second = client.post(
+        "/api/v1/finance/transactions/import-csv",
+        headers=headers,
+        content=csv_data.encode("utf-8"),
+    )
+    assert second.status_code == 200
+    assert second.json() == {"rows_processed": 1, "created": 0, "skipped": 1}
+
+    transactions = client.get("/api/v1/finance/transactions", headers=headers)
+    assert transactions.status_code == 200
+    assert len(transactions.json()) == 1
+    assert transactions.json()[0]["amount"] == "1234.56"
+
+
+def test_csv_transaction_import_rejects_invalid_row_without_partial_commit(client):
+    token = register(client, "csv-atomic@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta CSV", "account_type": "checking"},
+    )
+    account_id = account.json()["id"]
+    csv_data = (
+        "account_id,transaction_type,amount,description,occurred_at\n"
+        f"{account_id},expense,10.00,Compra válida,2026-11-15T10:00:00Z\n"
+        "00000000-0000-0000-0000-000000000000,expense,20.00,Conta inválida,2026-11-15T11:00:00Z\n"
+    )
+
+    imported = client.post(
+        "/api/v1/finance/transactions/import-csv",
+        headers=headers,
+        content=csv_data.encode("utf-8"),
+    )
+    assert imported.status_code == 404
+    assert client.get("/api/v1/finance/transactions", headers=headers).json() == []
+
+
+def test_csv_transaction_import_rejects_oversized_payload(client):
+    token = register(client, "csv-size@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    imported = client.post(
+        "/api/v1/finance/transactions/import-csv",
+        headers=headers,
+        content=b"x" * (1_048_577),
+    )
+    assert imported.status_code == 413

@@ -111,6 +111,7 @@ O script confirma o host de destino e pede que você digite `APLICAR`; depois ex
 - [Fase 2.6 — estorno pareado de transferências](docs/PHASE_2_6_PAIRED_TRANSFER_REVERSALS.md)
 - [Fase 2.7 — filtros do histórico de movimentações](docs/PHASE_2_7_TRANSACTION_FILTERS.md)
 - [Fase 2.8 — indicadores visuais do dashboard](docs/PHASE_2_8_DASHBOARD_INSIGHTS.md)
+- [Fase 2.9 — importação CSV de movimentações](docs/PHASE_2_9_CSV_IMPORT.md)
 
 ## Executar localmente (ambiente de desenvolvimento)
 

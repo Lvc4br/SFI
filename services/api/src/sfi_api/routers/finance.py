@@ -1,9 +1,13 @@
+import csv
+import hashlib
+import io
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from pydantic import ValidationError
 from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +30,7 @@ from sfi_api.schemas.finance import (
     CategoryResponse,
     CategoryUpdate,
     TransactionCreate,
+    TransactionCsvImportResponse,
     TransactionPageResponse,
     TransactionResponse,
     TransactionReversalResponse,
@@ -352,6 +357,182 @@ async def create_transaction(
             detail="Conflito ao registrar movimentação; confira a chave de idempotência.",
         ) from None
     return TransactionResponse.model_validate(transaction)
+
+
+@router.post(
+    "/transactions/import-csv",
+    response_model=TransactionCsvImportResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def import_transactions_csv(
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> TransactionCsvImportResponse:
+    """Importa até 500 movimentações em uma única transação atômica."""
+    raw = await request.body()
+    if not raw or len(raw) > 1_048_576:
+        raise HTTPException(status_code=413, detail="O CSV deve ter até 1 MiB.")
+    try:
+        content = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(
+            status_code=422,
+            detail="O CSV precisa estar codificado em UTF-8.",
+        ) from None
+
+    first_line = content.splitlines()[0] if content.splitlines() else ""
+    delimiter = ";" if first_line.count(";") > first_line.count(",") else ","
+    reader = csv.DictReader(io.StringIO(content), delimiter=delimiter)
+    required = {"account_id", "transaction_type", "amount", "description", "occurred_at"}
+    headers = {header.strip().lower() for header in (reader.fieldnames or []) if header}
+    if not required.issubset(headers):
+        missing = ", ".join(sorted(required - headers))
+        raise HTTPException(status_code=422, detail=f"Colunas obrigatórias ausentes: {missing}.")
+
+    rows = list(reader)
+    if not rows:
+        raise HTTPException(status_code=422, detail="O CSV não contém movimentações.")
+    if len(rows) > 500:
+        raise HTTPException(
+            status_code=413,
+            detail="O limite é de 500 movimentações por importação.",
+        )
+
+    normalized_rows: list[dict[str, str]] = []
+    for row_number, row in enumerate(rows, start=2):
+        if None in row or any(value is None for value in row.values()):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Linha {row_number}: quantidade de colunas inválida.",
+            )
+        normalized_rows.append({
+            (key or "").strip().lower(): value.strip()
+            for key, value in row.items()
+        })
+
+    account_cache: dict[uuid.UUID, Account] = {}
+    category_cache: dict[uuid.UUID, Category] = {}
+    pending: list[Transaction] = []
+    skipped = 0
+
+    for row_number, row in enumerate(normalized_rows, start=2):
+        try:
+            account_id = uuid.UUID(row["account_id"])
+            category_id = uuid.UUID(row["category_id"]) if row.get("category_id") else None
+            raw_amount = row["amount"].replace(" ", "")
+            if "," in raw_amount and "." in raw_amount:
+                raw_amount = raw_amount.replace(".", "").replace(",", ".")
+            elif "," in raw_amount:
+                raw_amount = raw_amount.replace(",", ".")
+            canonical = "|".join((
+                str(account_id),
+                str(category_id or ""),
+                row["transaction_type"].lower(),
+                raw_amount,
+                row["description"],
+                row["occurred_at"],
+            ))
+            key = hashlib.sha256(
+                f"{user.id}:{row_number}:{canonical}".encode()
+            ).hexdigest()
+            payload = TransactionCreate.model_validate({
+                "account_id": account_id,
+                "category_id": category_id,
+                "transaction_type": row["transaction_type"].lower(),
+                "amount": raw_amount,
+                "description": row["description"],
+                "occurred_at": row["occurred_at"],
+                "idempotency_key": key,
+            })
+        except (KeyError, ValueError, TypeError, ValidationError):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Linha {row_number}: dados inválidos ou incompletos.",
+            ) from None
+
+        account = account_cache.get(account_id)
+        if account is None:
+            account = await session.scalar(
+                select(Account).where(Account.id == account_id, Account.user_id == user.id)
+            )
+            if account is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Linha {row_number}: conta não encontrada.",
+                )
+            account_cache[account_id] = account
+        if account.account_type == "credit" and payload.transaction_type == "income":
+            raise HTTPException(
+                status_code=422,
+                detail=f"Linha {row_number}: receita não pode ser lançada em conta de crédito.",
+            )
+
+        if category_id is not None:
+            category = category_cache.get(category_id)
+            if category is None:
+                category = await session.scalar(
+                    select(Category).where(Category.id == category_id, Category.user_id == user.id)
+                )
+                if category is None:
+                    raise HTTPException(
+                        status_code=404,
+                        detail=f"Linha {row_number}: categoria não encontrada.",
+                    )
+                category_cache[category_id] = category
+            if category.category_type != payload.transaction_type:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Linha {row_number}: tipo de categoria incompatível.",
+                )
+
+        existing = await session.scalar(
+            select(Transaction).where(
+                Transaction.user_id == user.id,
+                Transaction.idempotency_key == payload.idempotency_key,
+            )
+        )
+        if existing is not None:
+            if not _transaction_matches_payload(existing, payload, account.currency):
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Linha {row_number}: conflito com uma movimentação já importada.",
+                )
+            skipped += 1
+            continue
+
+        pending.append(Transaction(
+            user_id=user.id,
+            account_id=account.id,
+            category_id=payload.category_id,
+            transaction_type=payload.transaction_type,
+            amount=payload.amount,
+            currency=account.currency,
+            description=payload.description,
+            occurred_at=payload.occurred_at,
+            idempotency_key=payload.idempotency_key,
+        ))
+
+    if pending:
+        session.add_all(pending)
+        try:
+            await session.commit()
+        except IntegrityError:
+            await session.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="Conflito ao importar movimentações; nenhuma linha foi aplicada.",
+            ) from None
+    else:
+        await session.rollback()
+
+    response.status_code = status.HTTP_201_CREATED if pending else status.HTTP_200_OK
+    return TransactionCsvImportResponse(
+        rows_processed=len(rows),
+        created=len(pending),
+        skipped=skipped,
+    )
 
 
 @router.get("/transactions/detail/{transaction_id}", response_model=TransactionResponse)

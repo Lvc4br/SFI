@@ -218,3 +218,9 @@ class TransferResponse(BaseModel):
 class TransactionReversalResponse(BaseModel):
     original_transaction_id: uuid.UUID
     reversal_transaction: TransactionResponse
+
+
+class TransactionCsvImportResponse(BaseModel):
+    rows_processed: int
+    created: int
+    skipped: int

@@ -11,6 +11,7 @@ from sfi_api.routers.dashboard import router as dashboard_router
 from sfi_api.routers.fiscal_inventory import router as fiscal_inventory_router
 from sfi_api.routers.finance import router as finance_router
 from sfi_api.routers.planning import router as planning_router
+from sfi_api.routers.investments import router as investments_router
 from sfi_api.routers.privacy import router as privacy_router
 from sfi_api.routers.recurrence import router as recurrence_router
 from sfi_api.routers.transfer_history import router as transfer_history_router
@@ -83,6 +84,7 @@ app.include_router(privacy_router, prefix=settings.api_prefix)
 app.include_router(dashboard_router, prefix=settings.api_prefix)
 app.include_router(wealth_router, prefix=settings.api_prefix)
 app.include_router(fiscal_inventory_router, prefix=settings.api_prefix)
+app.include_router(investments_router, prefix=settings.api_prefix)
 
 
 @app.get("/", tags=["system"])

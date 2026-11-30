@@ -24,3 +24,16 @@ export function formatMoney(value, currency = "BRL") {
     currency,
   }).format(amount);
 }
+
+
+export function parseDecimal(value) {
+  if (typeof value !== "string") return Number.NaN;
+  const raw = value.trim().replace(/\s/g, "");
+  if (!raw) return Number.NaN;
+  if (raw.includes(",")) {
+    if (!/^-?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,8})?$/.test(raw)) return Number.NaN;
+    return Number(raw.replace(/\./g, "").replace(",", "."));
+  }
+  if (!/^-?\d+(?:\.\d{1,8})?$/.test(raw)) return Number.NaN;
+  return Number(raw);
+}

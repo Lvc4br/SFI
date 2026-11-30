@@ -34,6 +34,10 @@ TENANT_TABLES = (
     "inventory_products",
     "fiscal_document_items",
     "inventory_movements",
+    "investment_assets",
+    "investment_transactions",
+    "market_quotes",
+    "economic_indicators",
 )
 
 

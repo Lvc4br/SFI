@@ -1,0 +1,117 @@
+name: Browser Session E2E
+
+on:
+  pull_request:
+    branches: [main, "feat/**", "fix/**"]
+  workflow_dispatch:
+
+jobs:
+  browser-session:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sfi
+          POSTGRES_PASSWORD: sfi_test_password
+          POSTGRES_DB: sfi_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sfi -d sfi_e2e"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      SFI_ENVIRONMENT: development
+      SFI_DATABASE_URL: postgresql+asyncpg://sfi:sfi_test_password@localhost:5432/sfi_e2e
+      SFI_TEST_POSTGRES_URL: postgresql+asyncpg://sfi:sfi_test_password@localhost:5432/sfi_e2e
+      SFI_DATABASE_RUNTIME_ROLE: sfi_runtime
+      SFI_JWT_SECRET_KEY: ci-only-secret-key-that-is-long-enough-32-bytes
+      SFI_CORS_ORIGINS: http://127.0.0.1:4173
+      SFI_SESSION_COOKIE_SECURE: "false"
+      SFI_SESSION_COOKIE_SAMESITE: lax
+      SFI_FRONTEND_BASE_URL: http://127.0.0.1:4173
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/api/pyproject.toml
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.20.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install API dependencies
+        working-directory: services/api
+        run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+
+      - name: Apply migrations to disposable PostgreSQL
+        working-directory: services/api
+        run: alembic upgrade head
+
+      - name: Provision runtime role
+        working-directory: services/api
+        run: |
+          DATABASE_URL="${SFI_DATABASE_URL/postgresql+asyncpg:/postgresql:}"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/provision-runtime-role.sql
+
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web against the test API
+        run: pnpm --filter @sfi/web build
+        env:
+          VITE_API_URL: http://127.0.0.1:8000
+
+      - name: Start API
+        working-directory: services/api
+        run: |
+          nohup python -m uvicorn sfi_api.main:app --host 127.0.0.1 --port 8000 >/tmp/sfi-api.log 2>&1 &
+
+      - name: Start web preview
+        run: |
+          nohup pnpm --filter @sfi/web exec vite preview --host 127.0.0.1 --port 4173 >/tmp/sfi-web.log 2>&1 &
+
+      - name: Wait for services
+        run: |
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8000/api/v1/health/live >/dev/null \
+              && curl -fsS http://127.0.0.1:4173/ >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/sfi-api.log
+          cat /tmp/sfi-web.log
+          exit 1
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --prefix /tmp/sfi-playwright --no-save playwright@1.56.1
+          /tmp/sfi-playwright/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Verify browser cookie sessions and cross-tab refresh
+        run: |
+          NODE_PATH=/tmp/sfi-playwright/node_modules \
+            FRONTEND_URL=http://127.0.0.1:4173 \
+            API_URL=http://127.0.0.1:8000 \
+            node apps/web/e2e/session.e2e.cjs
+
+      - name: Print API and web logs on failure
+        if: failure()
+        run: |
+          echo "===== API LOG ====="
+          cat /tmp/sfi-api.log || true
+          echo "===== WEB LOG ====="
+          cat /tmp/sfi-web.log || true

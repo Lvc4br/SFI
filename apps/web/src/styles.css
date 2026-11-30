@@ -210,3 +210,11 @@ button,a{touch-action:manipulation}
  .invoice-payment-form{grid-template-columns:1fr}
 }
 @media(max-width:480px){.credit-purchase-form{grid-template-columns:1fr}}
+
+.invoice-details-toggle{justify-self:start;margin:0!important}
+.invoice-lines{display:grid;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.invoice-line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;font-size:12px}
+.invoice-line+.invoice-line{border-top:1px solid var(--border)}
+.invoice-line span{display:grid;gap:4px}
+.invoice-line small{color:var(--muted);font-size:10px}
+.invoice-line strong{white-space:nowrap}

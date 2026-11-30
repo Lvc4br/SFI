@@ -78,12 +78,6 @@ class CreditCardPurchaseCreate(BaseModel):
             raise ValueError("Informe a descrição da compra.")
         return value
 
-    @field_validator("occurred_at")
-    @classmethod
-    def require_timezone(cls, value: datetime) -> datetime:
-        if value.tzinfo is None or value.utcoffset() is None:
-            raise ValueError("A data da compra precisa conter fuso horário.")
-        return value
 
 
 class CreditCardInstallmentResponse(BaseModel):

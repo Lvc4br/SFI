@@ -160,6 +160,7 @@ async def create_credit_card_purchase(
             and existing.description == payload.description
             and existing.total_amount == payload.total_amount
             and existing.installment_count == payload.installment_count
+            and existing.occurred_at == payload.occurred_at.astimezone(UTC)
         )
         if not same:
             raise HTTPException(status_code=409, detail="Chave de idempotência reutilizada com dados diferentes.")
@@ -197,6 +198,26 @@ async def create_credit_card_purchase(
         Decimal(base_cents + (1 if index < remainder else 0)) / Decimal(100)
         for index in range(payload.installment_count)
     ]
+    card_invoice_ids = select(CreditCardInvoice.id).where(
+        CreditCardInvoice.user_id == user.id,
+        CreditCardInvoice.credit_card_id == card.id,
+    )
+    committed_total = await session.scalar(
+        select(func.coalesce(func.sum(CreditCardInstallment.amount), 0)).where(
+            CreditCardInstallment.user_id == user.id,
+            CreditCardInstallment.invoice_id.in_(card_invoice_ids),
+        )
+    )
+    settled_total = await session.scalar(
+        select(func.coalesce(func.sum(CreditCardInvoicePayment.amount), 0)).where(
+            CreditCardInvoicePayment.user_id == user.id,
+            CreditCardInvoicePayment.invoice_id.in_(card_invoice_ids),
+        )
+    )
+    credit_used = Decimal(committed_total) - Decimal(settled_total)
+    if credit_used + payload.total_amount > card.credit_limit:
+        raise HTTPException(status_code=422, detail="A compra excede o limite disponível do cartão.")
+
     first_period = _statement_period(card, payload.occurred_at)
     invoices: list[CreditCardInvoice] = []
     for index in range(payload.installment_count):

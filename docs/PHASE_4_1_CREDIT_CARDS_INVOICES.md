@@ -73,7 +73,7 @@ Nomes e detalhes finais podem mudar na implementação após verificar o esquema
 - Implementado: `POST /api/v1/credit-cards/{card_id}/purchases`.
 - Implementado: `GET /api/v1/credit-cards/{card_id}/invoices`.
 - Implementado: `POST /api/v1/credit-cards/{card_id}/invoices/{invoice_id}/payments`.
-- Pendentes: edição/arquivamento de cartões, detalhe individual de fatura, estorno de compra e reversão de pagamento.
+- Pendentes: edição/arquivamento de cartões, estorno auditável de compra e ajustes de fatura fechada. Pagamentos de fatura usam a reversão compensatória de transferência existente; a reversão atual também retira o pagamento do saldo quitado da fatura.
 
 ## Plano de implementação e saída
 
@@ -86,4 +86,4 @@ Nomes e detalhes finais podem mudar na implementação após verificar o esquema
 7. Criar interface web responsiva para cartão, ciclo atual, limite usado/disponível, faturas, parcelas e pagamento parcial/total.
 8. Atualizar documentação, OpenAPI e roadmap.
 
-A implementação inicial está em andamento na PR #70. Ela inclui migration 0014, modelos SQLAlchemy, RLS, endpoints de cartão/compra/fatura/pagamento e testes API. Permanecem fora deste primeiro corte: interface Web, estornos de compra/pagamento, ajustes auditáveis de fatura fechada e integração automática de extratos. A fase só será considerada concluída quando as invariantes acima estiverem cobertas por testes, a interface estiver integrada e os fluxos completos forem aprovados no CI.
+A implementação inicial está em andamento na PR #70. Ela inclui migration 0014, modelos SQLAlchemy, RLS, endpoints de cartão/compra/fatura/itens/pagamento e testes API. A reversão compensatória de uma transferência de pagamento restaura o saldo pendente da fatura; o estorno genérico de uma compra de cartão é bloqueado até existir um fluxo de ajuste auditável. Permanecem fora deste primeiro corte: interface Web, estornos de compra/pagamento, ajustes auditáveis de fatura fechada e integração automática de extratos. A fase só será considerada concluída quando as invariantes acima estiverem cobertas por testes, a interface estiver integrada e os fluxos completos forem aprovados no CI.

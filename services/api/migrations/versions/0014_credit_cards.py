@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Add credit card purchase, installment and invoice core.
 
 Revision ID: 0014_credit_cards

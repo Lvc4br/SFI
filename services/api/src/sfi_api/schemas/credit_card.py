@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class CreditCardCreate(BaseModel):
@@ -69,6 +69,13 @@ class CreditCardPurchaseCreate(BaseModel):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("A data da compra precisa conter fuso horário.")
         return value.astimezone(UTC)
+
+    @model_validator(mode="after")
+    def require_positive_installments(self):
+        cents = int(self.total_amount * 100)
+        if cents < self.installment_count:
+            raise ValueError("O valor precisa permitir ao menos R$ 0,01 em cada parcela.")
+        return self
 
     @field_validator("description")
     @classmethod

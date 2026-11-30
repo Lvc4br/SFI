@@ -112,7 +112,7 @@ export async function request<T>(path: string, options: RequestInit = {}, authen
 
   const execute = async () => {
     const headers = new Headers(options.headers);
-    headers.set("Content-Type", "application/json");
+    if (!headers.has("Content-Type") && options.body !== undefined) headers.set("Content-Type", "application/json");
     headers.set("X-Timezone", browserTimezone());
     if (needsCsrf) {
       const csrf = await ensureCsrf();

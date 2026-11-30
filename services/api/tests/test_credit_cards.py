@@ -253,3 +253,30 @@ def test_credit_card_rejects_purchase_above_available_limit(client):
     )
     assert rejected.status_code == 422
     assert "limite disponível" in rejected.json()["detail"]
+
+
+def test_card_purchase_cannot_use_generic_transaction_reversal(client):
+    headers = _register(client, "credit-card-reversal-guard@example.com")
+    _, card = _create_card(client, headers)
+    purchase = client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra protegida",
+            "amount": "75.00",
+            "installments_count": 1,
+            "idempotency_key": "card-reversal-guard-001",
+        },
+    )
+    assert purchase.status_code == 201
+    transactions = client.get("/api/v1/finance/transactions", headers=headers)
+    purchase_transaction = next(
+        item for item in transactions.json()
+        if item["description"] == "Compra protegida"
+    )
+    reversal = client.post(
+        f"/api/v1/finance/transactions/{purchase_transaction['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-guard-reverse-001"},
+    )
+    assert reversal.status_code == 409

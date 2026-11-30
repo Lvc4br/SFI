@@ -125,7 +125,7 @@ def test_installment_purchase_allocates_exact_cents_and_records_one_expense(clie
         headers=headers,
         json=payload,
     )
-    assert retry.status_code == 201
+    assert retry.status_code == 200
     assert retry.json()["id"] == purchase.json()["id"]
 
     transactions = client.get(

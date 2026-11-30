@@ -174,11 +174,11 @@ As migrations PostgreSQL são verificadas na CI com um banco efêmero; não exec
 
 ## Status
 
-**Fase 2 — núcleo financeiro em consolidação.** O núcleo Web/API inclui autenticação, contas, categorias, movimentações, saldos, resumo, orçamentos, transferências, estornos, recorrências, projeção de fluxo de caixa, listas de compras e filtros do histórico. A fundação financeira, migrations e controles de RLS/rate limiting foram integrados à `main` pela PR #41. A PR #59 reúne a proteção de proxy confiável e sessões de navegador com cookies HttpOnly; o dashboard visual, a documentação operacional do Neon e o teste de isolamento de sessão estão sendo consolidados e revalidados sobre essa base.
+**Fase 2 — núcleo financeiro integrado; preparação operacional ainda pendente.** A `main` contém o núcleo Web/API, autenticação com sessões HttpOnly, proteção de IP atrás de proxies configurados, contas, categorias, movimentações, saldos, resumo, orçamentos, transferências, estornos, recorrências, previsão de fluxo de caixa, listas de compras e filtros do histórico. O dashboard inclui indicadores visuais de gastos e contas. A fundação de segurança inclui migrations até `0013_rate_limit_buckets`, RLS forçado nas 13 tabelas multiusuário, papel `sfi_runtime`, rate limiting compartilhado, recuperação de senha, exportação de dados e testes de isolamento entre tenants/sessões.
 
-No Neon de desenvolvimento isolado `sfi-development/development`, as migrations estão aplicadas até `0013_rate_limit_buckets`, com RLS forçado nas 13 tabelas multiusuário e papel `sfi_runtime` provisionado. Isso não comprova ainda a operação de uma API hospedada com esse papel. Produção permanece separada e intocada.
+No Neon de desenvolvimento isolado `sfi-development/development`, as migrations estão aplicadas até `0013_rate_limit_buckets`, com RLS nas 13 tabelas e papel `sfi_runtime` provisionado. CI, testes PostgreSQL, Browser Session E2E e CodeQL passaram nos commits de integração. Isso ainda não comprova a operação de uma API hospedada com o papel runtime.
 
-Permanecem pendentes conciliação e importação de extratos, importação CSV/XLSX, leitura fiscal XML/OCR, ciclo completo de cartões e faturas, evolução temporal avançada dos relatórios, exclusão e retenção de dados, SMTP real, validação de proxy do provedor, backup/restauração operacional, hospedagem de staging e clientes Desktop/Mobile. O produto ainda não está pronto para beta público ou produção.
+Permanecem pendentes conciliação e importação de extratos, importação CSV/XLSX, leitura fiscal XML/OCR, ciclo completo de cartões e faturas, evolução temporal avançada dos relatórios, exclusão e retenção de dados, SMTP real, CIDRs do provedor, staging hospedado, teste operacional de backup/restauração e clientes Desktop/Mobile. O produto ainda não está pronto para beta público ou produção.
 
 ### Preservação funcional e estado do desenvolvimento
 

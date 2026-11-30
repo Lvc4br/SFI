@@ -62,7 +62,7 @@ def test_nfe_parser_rejects_dtd_and_invalid_access_key() -> None:
     else:
         raise AssertionError("DTD deve ser recusado")
 
-    invalid = nfe_xml().replace(access_key().encode(), b"0" * 44)
+    invalid = nfe_xml().replace(access_key().encode(), b"0" * 43 + b"1")
     try:
         parse_nfe_xml(invalid)
     except FiscalXmlError as exc:

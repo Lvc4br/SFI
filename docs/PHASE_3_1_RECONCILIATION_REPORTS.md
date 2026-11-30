@@ -19,3 +19,7 @@
 - Não há conexão direta com bancos/Open Finance nem importação OFX/PDF.
 - Matching é uma sugestão baseada em data/tipo/valor; a confirmação permanece manual.
 - Sem conciliação automática de cartões e faturas externas nesta etapa.
+
+## Correspondência
+- Sugestões automáticas são apenas candidatos; a confirmação é sempre explícita.
+- Correspondências ambíguas podem ser consultadas por endpoint de candidatos e escolhidas manualmente.

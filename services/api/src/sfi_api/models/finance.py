@@ -192,3 +192,135 @@ class Budget(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class CreditCard(Base):
+    __tablename__ = "credit_cards"
+    __table_args__ = (
+        UniqueConstraint("id", "user_id", name="uq_credit_cards_id_user"),
+        UniqueConstraint("user_id", "account_id", name="uq_credit_cards_user_account"),
+        ForeignKeyConstraint(
+            ["account_id", "user_id"], ["accounts.id", "accounts.user_id"],
+            name="fk_credit_cards_account_owner", ondelete="RESTRICT"
+        ),
+        CheckConstraint("credit_limit > 0", name="ck_credit_cards_limit_positive"),
+        CheckConstraint("closing_day BETWEEN 1 AND 31", name="ck_credit_cards_closing_day"),
+        CheckConstraint("due_day BETWEEN 1 AND 31", name="ck_credit_cards_due_day"),
+        Index("ix_credit_cards_user", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    account_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    credit_limit: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    closing_day: Mapped[int] = mapped_column(nullable=False)
+    due_day: Mapped[int] = mapped_column(nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), default="America/Sao_Paulo", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class CreditCardInvoice(Base):
+    __tablename__ = "credit_card_invoices"
+    __table_args__ = (
+        UniqueConstraint("id", "user_id", name="uq_credit_card_invoices_id_user"),
+        UniqueConstraint("user_id", "credit_card_id", "period_start", name="uq_credit_card_invoice_period"),
+        ForeignKeyConstraint(
+            ["credit_card_id", "user_id"], ["credit_cards.id", "credit_cards.user_id"],
+            name="fk_credit_card_invoices_card_owner", ondelete="RESTRICT"
+        ),
+        CheckConstraint("period_end >= period_start", name="ck_credit_card_invoice_period"),
+        Index("ix_credit_card_invoices_user_due", "user_id", "due_date"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    credit_card_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    due_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class CreditCardPurchase(Base):
+    __tablename__ = "credit_card_purchases"
+    __table_args__ = (
+        UniqueConstraint("id", "user_id", name="uq_credit_card_purchases_id_user"),
+        UniqueConstraint("user_id", "idempotency_key", name="uq_credit_card_purchases_idempotency"),
+        ForeignKeyConstraint(
+            ["credit_card_id", "user_id"], ["credit_cards.id", "credit_cards.user_id"],
+            name="fk_credit_card_purchases_card_owner", ondelete="RESTRICT"
+        ),
+        ForeignKeyConstraint(
+            ["category_id", "user_id"], ["categories.id", "categories.user_id"],
+            name="fk_credit_card_purchases_category_owner", ondelete="RESTRICT"
+        ),
+        CheckConstraint("amount > 0", name="ck_credit_card_purchases_amount_positive"),
+        CheckConstraint("installments_count BETWEEN 1 AND 48", name="ck_credit_card_purchases_installments"),
+        Index("ix_credit_card_purchases_user_date", "user_id", "purchased_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    credit_card_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    category_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    description: Mapped[str] = mapped_column(String(160), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    installments_count: Mapped[int] = mapped_column(nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    purchased_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class CreditCardInstallment(Base):
+    __tablename__ = "credit_card_installments"
+    __table_args__ = (
+        UniqueConstraint("id", "user_id", name="uq_credit_card_installments_id_user"),
+        UniqueConstraint("user_id", "purchase_id", "installment_number", name="uq_credit_card_installment_number"),
+        ForeignKeyConstraint(
+            ["purchase_id", "user_id"], ["credit_card_purchases.id", "credit_card_purchases.user_id"],
+            name="fk_credit_card_installments_purchase_owner", ondelete="RESTRICT"
+        ),
+        ForeignKeyConstraint(
+            ["invoice_id", "user_id"], ["credit_card_invoices.id", "credit_card_invoices.user_id"],
+            name="fk_credit_card_installments_invoice_owner", ondelete="RESTRICT"
+        ),
+        CheckConstraint("installment_number > 0", name="ck_credit_card_installment_number"),
+        CheckConstraint("amount > 0", name="ck_credit_card_installment_amount"),
+        Index("ix_credit_card_installments_invoice", "user_id", "invoice_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    purchase_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    invoice_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    installment_number: Mapped[int] = mapped_column(nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class CreditCardInvoicePayment(Base):
+    __tablename__ = "credit_card_invoice_payments"
+    __table_args__ = (
+        UniqueConstraint("id", "user_id", name="uq_credit_card_invoice_payments_id_user"),
+        UniqueConstraint("transfer_id", name="uq_credit_card_invoice_payment_transfer"),
+        ForeignKeyConstraint(
+            ["invoice_id", "user_id"], ["credit_card_invoices.id", "credit_card_invoices.user_id"],
+            name="fk_credit_card_invoice_payments_invoice_owner", ondelete="RESTRICT"
+        ),
+        ForeignKeyConstraint(
+            ["transfer_id", "user_id"], ["transfers.id", "transfers.user_id"],
+            name="fk_credit_card_invoice_payments_transfer_owner", ondelete="RESTRICT"
+        ),
+        CheckConstraint("amount > 0", name="ck_credit_card_invoice_payment_amount"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    invoice_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    transfer_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    paid_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

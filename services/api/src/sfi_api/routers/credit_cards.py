@@ -206,7 +206,7 @@ async def create_card_purchase(
         Transaction.user_id == user.id,
         Transaction.account_id == account.id,
     ))
-    if Decimal(credit_used or 0) + payload.amount > card.credit_limit:
+    if account.opening_balance + Decimal(credit_used or 0) + payload.amount > card.credit_limit:
         raise HTTPException(status_code=422, detail="A compra ultrapassa o limite disponível do cartão.")
 
     # The original purchase is recorded exactly once as an expense. Installments

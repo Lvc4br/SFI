@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 import uuid
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from collections import defaultdict
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -111,7 +111,7 @@ async def create_investment_transaction(
 
     gross_amount = payload.quantity * payload.unit_price
     if payload.transaction_type == "buy":
-        total_amount = gross_amount + payload.fees
+        total_amount = (gross_amount + payload.fees).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         new_quantity = asset.quantity + payload.quantity
         asset.average_cost = (
             asset.quantity * asset.average_cost + gross_amount + payload.fees
@@ -122,10 +122,10 @@ async def create_investment_transaction(
     else:
         if payload.quantity > asset.quantity:
             raise HTTPException(status_code=422, detail="Quantidade vendida maior que a posição disponível.")
-        total_amount = gross_amount - payload.fees
+        total_amount = (gross_amount - payload.fees).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         if total_amount <= 0:
             raise HTTPException(status_code=422, detail="Taxas não podem ser iguais ou maiores que o valor da venda.")
-        realized_gain = (payload.unit_price - asset.average_cost) * payload.quantity - payload.fees
+        realized_gain = ((payload.unit_price - asset.average_cost) * payload.quantity - payload.fees).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         asset.quantity -= payload.quantity
         if asset.quantity == 0:
             asset.average_cost = Decimal("0")

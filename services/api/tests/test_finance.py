@@ -803,3 +803,25 @@ def test_monthly_budget_offsets_a_refunded_expense_in_the_same_period(client):
     assert budget.json()["spent_amount"] == "0.00"
 
 
+
+
+def test_browser_cookie_mutations_require_csrf_on_finance_routes(client):
+    csrf = client.get("/api/v1/auth/session/csrf").json()["csrf_token"]
+    auth_headers = {"Origin": "http://localhost:5173", "X-CSRF-Token": csrf}
+    registered = client.post(
+        "/api/v1/auth/session/register",
+        headers=auth_headers,
+        json={"email": "cookie-finance@example.com", "password": "SenhaTeste123"},
+    )
+    assert registered.status_code == 201
+
+    payload = {"name": "Conta protegida", "account_type": "checking"}
+    rejected = client.post("/api/v1/finance/accounts", json=payload)
+    assert rejected.status_code == 403
+
+    accepted = client.post(
+        "/api/v1/finance/accounts",
+        headers=auth_headers,
+        json=payload,
+    )
+    assert accepted.status_code == 201

@@ -13,7 +13,6 @@ from sfi_api.models.debt_goal_patrimony import (
     PatrimonyItem,
     SavingsGoal,
 )
-from sfi_api.models.fiscal_inventory import FiscalDocument, FiscalDocumentItem, InventoryMovement, InventoryProduct
 from sfi_api.models.fiscal_inventory import (
     FiscalDocument,
     FiscalDocumentItem,
@@ -45,10 +44,6 @@ __all__ = [
     "GoalContribution",
     "PatrimonyItem",
     "SavingsGoal",
-    "FiscalDocument",
-    "FiscalDocumentItem",
-    "InventoryMovement",
-    "InventoryProduct",
     "FiscalDocument",
     "FiscalDocumentItem",
     "InventoryMovement",

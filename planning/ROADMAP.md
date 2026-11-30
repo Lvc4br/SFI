@@ -15,7 +15,7 @@ Contas, categorias, receitas/despesas, transferências, orçamento, fluxo de cai
 Cursos, aulas, glossário, progresso, motor financeiro, calculadoras e avaliações. **Saída:** fórmulas validadas e conteúdo revisado.
 
 ## Fase 4 — Dívidas, metas e patrimônio
-Cartões, faturas, dívidas, parcelamentos, reservas, objetivos, ativos, passivos e relatórios básicos. **Saída:** valores reais, estimados e futuros claramente separados.
+Cartões, faturas, dívidas, parcelamentos, reservas, objetivos, ativos, passivos e relatórios básicos. **Progresso:** PR #62 implementa a fundação de cartões, compras parceladas, faturas, pagamentos e estornos com RLS, idempotência, alocação exata em centavos e tela web inicial. Ainda depende de CI e integração; migration não aplicada no Neon. **Pendências:** consolidar relatórios e saldo disponível de limite, regras de fechamento automático, dívidas fora de cartão, metas, reservas, ativos/passivos e patrimônio líquido. **Saída:** valores reais, estimados e futuros claramente separados.
 
 ## Fase 5 — Compras e documentos fiscais
 Listas, produtos/variantes, upload, parser XML, OCR, revisão humana, despesas e histórico de preços. **Saída:** importação idempotente e conciliação correta.

@@ -48,3 +48,11 @@ class InventoryProductResponse(BaseModel):
     on_hand_quantity: Decimal
     average_unit_cost: Decimal
     updated_at: datetime
+
+
+
+class InventoryConsumptionCreate(BaseModel):
+    quantity: Decimal
+    occurred_at: datetime
+    idempotency_key: str
+

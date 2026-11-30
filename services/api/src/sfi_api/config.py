@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     session_cookie_secure: bool = False
     session_cookie_samesite: str = "lax"
     session_cookie_domain: str | None = None
+    ai_enabled: bool = False
+    ai_api_key: str | None = None
+    ai_model: str | None = None
+    ai_base_url: str = "https://api.openai.com/v1/responses"
 
     @field_validator("session_cookie_samesite")
     @classmethod
@@ -67,6 +71,12 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_settings(self):
         # The field validator parses trusted proxy networks in every environment.
+        if self.ai_enabled:
+            ai_endpoint = urlsplit(self.ai_base_url)
+            if not self.ai_api_key or not self.ai_model:
+                raise ValueError("SFI_AI_API_KEY e SFI_AI_MODEL são obrigatórios quando SFI_AI_ENABLED=true.")
+            if ai_endpoint.scheme != "https" or not ai_endpoint.netloc:
+                raise ValueError("SFI_AI_BASE_URL deve usar HTTPS.")
         if self.session_cookie_samesite == "none" and not self.session_cookie_secure:
             raise ValueError("SameSite=None exige cookies Secure.")
         if self.database_runtime_role and not re.fullmatch(

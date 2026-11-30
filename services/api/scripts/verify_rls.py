@@ -38,6 +38,7 @@ TENANT_TABLES = (
     "investment_transactions",
     "market_quotes",
     "economic_indicators",
+    "user_ai_preferences",
 )
 
 

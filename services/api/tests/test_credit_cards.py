@@ -164,6 +164,17 @@ def test_invoice_partial_payment_is_a_transfer_not_a_second_expense(client):
         },
     )
     assert retry.status_code == 200
+    conflicting_retry = client.post(
+        f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/payments",
+        headers=headers,
+        json={
+            "source_account_id": bank.json()["id"],
+            "amount": "40.00",
+            "paid_at": "2026-11-28T12:00:00-03:00",
+            "idempotency_key": "card-invoice-payment-001",
+        },
+    )
+    assert conflicting_retry.status_code == 409
 
     reversed_payment = client.post(
         f"/api/v1/finance/transfers/{payment.json()['transfer_id']}/reverse",

@@ -140,6 +140,7 @@ def _invoice_timestamps(card: CreditCard, period_start: date) -> tuple[datetime,
 async def create_credit_card_purchase(
     card_id: uuid.UUID,
     payload: CreditCardPurchaseCreate,
+    response: Response,
     session: AsyncSession = Depends(get_session),
     user: User = Depends(get_current_user),
 ) -> CreditCardPurchaseResponse:
@@ -166,6 +167,7 @@ async def create_credit_card_purchase(
         )
         if not same:
             raise HTTPException(status_code=409, detail="Chave de idempotência reutilizada com dados diferentes.")
+        response.status_code = status.HTTP_200_OK
         installments = await session.scalars(
             select(CreditCardInstallment)
             .where(CreditCardInstallment.purchase_id == existing.id, CreditCardInstallment.user_id == user.id)
@@ -367,6 +369,7 @@ async def pay_credit_card_invoice(
             existing.invoice_id != invoice_id
             or existing.source_account_id != payload.source_account_id
             or existing.amount != payload.amount
+            or existing.paid_at != payload.paid_at
         ):
             raise HTTPException(status_code=409, detail="Chave de idempotência reutilizada com outros dados.")
         response.status_code = status.HTTP_200_OK

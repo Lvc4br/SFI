@@ -26,3 +26,7 @@
 - ENABLE + FORCE RLS e policy sfi_user_isolation nas quatro tabelas.
 - Tabelas adicionadas à readiness e ao verificador RLS.
 - Nenhuma migration aplicada no Neon.
+
+## Precisão de estoque
+- O custo unitário médio usa o valor efetivo do item dividido pela quantidade, ponderado pelo estoque anterior.
+- O total da NF-e gera uma única despesa; os itens não geram despesas duplicadas.

@@ -292,6 +292,10 @@ def test_invoice_payment_reversal_reopens_invoice_and_is_idempotent(client: Test
         headers=headers,
     )
     assert invoice.json()[0]["status"] == "overdue"
+    transfer_history = client.get("/api/v1/finance/transfers?limit=100&offset=0", headers=headers)
+    assert transfer_history.status_code == 200
+    original_payment_transfer = next(item for item in transfer_history.json() if item["id"] == payment.json()["transfer_id"])
+    assert original_payment_transfer["is_reversed"] is True
 
     second_reversal = client.post(
         reversal_path,

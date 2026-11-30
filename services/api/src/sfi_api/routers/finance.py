@@ -967,7 +967,8 @@ async def reverse_transfer(
     card_payment = await session.scalar(
         select(CreditCardInvoicePayment.id).where(
             CreditCardInvoicePayment.user_id == user.id,
-            CreditCardInvoicePayment.transfer_id == transfer.id,
+            (CreditCardInvoicePayment.transfer_id == transfer.id)
+            | (CreditCardInvoicePayment.reversal_transfer_id == transfer.id),
         )
     )
     if card_payment is not None:

@@ -195,3 +195,18 @@ button,a{touch-action:manipulation}
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
+
+
+.reconciliation-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.reconciliation-card > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+}

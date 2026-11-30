@@ -39,6 +39,8 @@ TENANT_TABLES = (
     "market_quotes",
     "economic_indicators",
     "user_ai_preferences",
+    "account_reconciliations",
+    "reconciliation_items",
 )
 
 

@@ -46,6 +46,8 @@ RLS_REQUIRED_TABLES = (
     "market_quotes",
     "economic_indicators",
     "user_ai_preferences",
+    "account_reconciliations",
+    "reconciliation_items",
 )
 
 
@@ -180,7 +182,7 @@ async def check_database() -> bool:
                                  'fiscal_documents', 'inventory_products',
                                  'fiscal_document_items', 'inventory_movements',
                                  'investment_assets', 'investment_transactions',
-                                 'market_quotes', 'economic_indicators', 'user_ai_preferences'
+                                 'market_quotes', 'economic_indicators', 'user_ai_preferences', 'account_reconciliations', 'reconciliation_items'
                              )
                              AND c.relrowsecurity
                              AND c.relforcerowsecurity

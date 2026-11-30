@@ -54,11 +54,13 @@ def _parse_statement_csv(content: bytes) -> list[dict]:
             except ValueError:
                 parsed_date = datetime.strptime(date_value, "%d/%m/%Y").date()
             amount_text = values.get("amount", "")
-            if "," in amount_text:
-                if "." in amount_text:
+            if "," in amount_text and "." in amount_text:
+                if amount_text.rfind(",") > amount_text.rfind("."):
                     amount_text = amount_text.replace(".", "").replace(",", ".")
                 else:
-                    amount_text = amount_text.replace(",", ".")
+                    amount_text = amount_text.replace(",", "")
+            elif "," in amount_text:
+                amount_text = amount_text.replace(",", ".")
             amount = Decimal(amount_text).quantize(Decimal("0.01"))
         except (ValueError, InvalidOperation) as exc:
             raise ValueError(f"Data ou valor inválido na linha {line_number}.") from exc

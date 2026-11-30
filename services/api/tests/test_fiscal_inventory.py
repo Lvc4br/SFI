@@ -89,6 +89,37 @@ def test_import_nfe_creates_expense_and_inventory_once(client: TestClient) -> No
     assert products.status_code == 200
     assert len(products.json()) == 1
     assert products.json()[0]["on_hand_quantity"] == "2.0000"
+    product_id = products.json()[0]["id"]
+    consumption = {
+        "quantity": "1.0000",
+        "occurred_at": "2026-11-21T12:00:00-03:00",
+        "idempotency_key": "inventory-consumption-001",
+    }
+    consumed = client.post(
+        f"/api/v1/inventory/products/{product_id}/consumption",
+        headers=headers,
+        json=consumption,
+    )
+    assert consumed.status_code == 201
+    retry_consumption = client.post(
+        f"/api/v1/inventory/products/{product_id}/consumption",
+        headers=headers,
+        json=consumption,
+    )
+    assert retry_consumption.status_code == 200
+    remaining = client.get("/api/v1/inventory/products", headers=headers).json()[0]
+    assert remaining["on_hand_quantity"] == "1.0000"
+
+    insufficient = client.post(
+        f"/api/v1/inventory/products/{product_id}/consumption",
+        headers=headers,
+        json={
+            "quantity": "2.0000",
+            "occurred_at": "2026-11-22T12:00:00-03:00",
+            "idempotency_key": "inventory-consumption-002",
+        },
+    )
+    assert insufficient.status_code == 422
 
     transactions = client.get(
         "/api/v1/finance/transactions/page?limit=100&offset=0",

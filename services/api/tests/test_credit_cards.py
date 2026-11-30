@@ -135,3 +135,90 @@ def test_installment_purchase_allocates_exact_cents_and_records_one_expense(clie
     assert transactions.status_code == 200
     assert len(transactions.json()["items"]) == 1
     assert transactions.json()["items"][0]["amount"] == "100.00"
+
+
+
+def test_invoice_payments_are_partial_and_do_not_duplicate_expense(client: TestClient) -> None:
+    headers = register(client, "card-payment@example.com")
+    credit_id = create_account(client, headers, "Cartão", "credit")
+    bank_id = create_account(client, headers, "Conta corrente", "checking")
+    card = client.post(
+        "/api/v1/credit-cards",
+        headers=headers,
+        json={
+            "account_id": credit_id,
+            "name": "Cartão principal",
+            "credit_limit": "5000.00",
+            "closing_day": 10,
+            "due_day": 17,
+        },
+    )
+    assert card.status_code == 201
+    purchase = client.post(
+        f"/api/v1/credit-cards/{card.json()['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra à vista",
+            "total_amount": "100.00",
+            "installment_count": 1,
+            "occurred_at": "2026-11-05T12:00:00-03:00",
+            "idempotency_key": "card-payment-purchase-001",
+        },
+    )
+    assert purchase.status_code == 201
+    invoice_id = purchase.json()["installments"][0]["invoice_id"]
+
+    first = client.post(
+        f"/api/v1/credit-cards/{card.json()['id']}/invoices/{invoice_id}/payments",
+        headers=headers,
+        json={
+            "source_account_id": bank_id,
+            "amount": "30.00",
+            "paid_at": "2026-11-17T12:00:00-03:00",
+            "idempotency_key": "card-payment-partial-001",
+        },
+    )
+    assert first.status_code == 201
+    invoice = client.get(
+        f"/api/v1/credit-cards/{card.json()['id']}/invoices",
+        headers=headers,
+    )
+    assert invoice.json()[0]["status"] == "partially_paid"
+
+    second = client.post(
+        f"/api/v1/credit-cards/{card.json()['id']}/invoices/{invoice_id}/payments",
+        headers=headers,
+        json={
+            "source_account_id": bank_id,
+            "amount": "70.00",
+            "paid_at": "2026-11-18T12:00:00-03:00",
+            "idempotency_key": "card-payment-final-001",
+        },
+    )
+    assert second.status_code == 201
+    invoice = client.get(
+        f"/api/v1/credit-cards/{card.json()['id']}/invoices",
+        headers=headers,
+    )
+    assert invoice.json()[0]["status"] == "paid"
+
+    overpayment = client.post(
+        f"/api/v1/credit-cards/{card.json()['id']}/invoices/{invoice_id}/payments",
+        headers=headers,
+        json={
+            "source_account_id": bank_id,
+            "amount": "0.01",
+            "paid_at": "2026-11-19T12:00:00-03:00",
+            "idempotency_key": "card-payment-over-001",
+        },
+    )
+    assert overpayment.status_code == 409
+
+    transactions = client.get(
+        "/api/v1/finance/transactions/page?limit=100&offset=0",
+        headers=headers,
+    )
+    assert transactions.status_code == 200
+    expenses = [item for item in transactions.json()["items"] if item["transaction_type"] == "expense" and not item["transfer_id"]]
+    assert len(expenses) == 1
+    assert expenses[0]["amount"] == "100.00"

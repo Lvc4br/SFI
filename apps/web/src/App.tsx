@@ -383,6 +383,19 @@ function App(){
   const totals=summary?.totals_by_currency.find(x=>x.currency==="BRL");
   const visibleTransactions=useMemo(()=>transactions.filter(item=>(movementType==="all"||item.transaction_type===movementType)&&(movementAccount==="all"||item.account_id===movementAccount)&&(movementCategory==="all"||item.category_id===movementCategory)&&(`${item.description} ${item.currency}`).toLocaleLowerCase("pt-BR").includes(movementSearch.toLocaleLowerCase("pt-BR"))),[transactions,movementType,movementAccount,movementCategory,movementSearch]);
   const totalBalance=useMemo(()=>summary?.account_balances.filter(x=>x.currency==="BRL"&&x.account_type!=="credit").reduce((sum,x)=>sum+Number(x.balance),0)??0,[summary]);
+  const spendingBreakdown=useMemo(()=>{
+    const items=(summary?.spending_by_category??[]).filter(item=>item.currency==="BRL");
+    const total=items.reduce((sum,item)=>sum+Math.max(0,Number(item.amount)||0),0);
+    return items.sort((a,b)=>Number(b.amount)-Number(a.amount)).slice(0,5).map(item=>({
+      ...item,
+      share:total>0?Math.round((Math.max(0,Number(item.amount)||0)/total)*100):0,
+    }));
+  },[summary]);
+  const accountOverview=useMemo(()=>(summary?.account_balances??[])
+    .filter(item=>item.currency==="BRL"&&item.account_type!=="credit")
+    .sort((a,b)=>Math.abs(Number(b.balance))-Math.abs(Number(a.balance)))
+    .slice(0,4),[summary]);
+  const maxAccountMagnitude=useMemo(()=>Math.max(1,...accountOverview.map(item=>Math.abs(Number(item.balance)||0))),[accountOverview]);
   const title=navigation.find(x=>x.id===section)?.label??"Início";
 
   if(!authReady)return <div className="auth-loading">Preparando seu espaço financeiro…</div>;
@@ -451,6 +464,16 @@ function App(){
             <div className="balance-line"><h2>{showBalance?money(totalBalance):"R$ ••••••"}</h2><button className="balance-toggle" aria-label={showBalance?"Ocultar saldo":"Mostrar saldo"} onClick={()=>setShowBalance(v=>!v)}>{showBalance?"◉":"◎"}</button></div>
             <p>Saldo calculado a partir das suas contas e movimentações registradas.</p></div><div className="balance-art" aria-hidden="true"><span>R$</span><i>＋</i><b>−</b></div></section>
           <div className="section-heading"><div><span className="eyebrow">CRITÉRIO DO RELATÓRIO</span><h2>Como considerar os estornos</h2></div><div className="quick-actions" role="group" aria-label="Critério do relatório"><button type="button" className={reportingBasis==="historical"?"secondary-button":"text-action"} aria-pressed={reportingBasis==="historical"} onClick={()=>setReportingBasis("historical")}>Histórico</button><button type="button" className={reportingBasis==="adjusted"?"secondary-button":"text-action"} aria-pressed={reportingBasis==="adjusted"} onClick={()=>setReportingBasis("adjusted")}>Ajustado</button></div></div><p className="muted">{reportingBasis==="historical"?"Mostra cada movimentação no período em que aconteceu, inclusive o estorno.":"Recalcula o histórico removendo a movimentação original e seu estorno dos relatórios."}</p><section className="metric-grid"><article><span>Entradas no mês</span><strong className="positive">{totals?money(totals.income_total):money(0)}</strong></article><article><span>Saídas no mês</span><strong className="negative">{totals?money(totals.expense_total):money(0)}</strong></article><article><span>Resultado do mês</span><strong>{totals?money(totals.net_flow):money(0)}</strong></article></section>
+          <section className="insight-grid" aria-label="Visão geral financeira">
+            <article className="insight-card">
+              <div className="insight-heading"><div><span className="eyebrow">PARA ONDE VAI</span><h3>Despesas por categoria</h3></div><span className="insight-period">Este mês</span></div>
+              {spendingBreakdown.length===0?<p className="insight-empty">Registre despesas para visualizar como seus gastos se distribuem por categoria.</p>:<div className="spending-list">{spendingBreakdown.map(item=><div className="spending-item" key={item.category_id+"-"+item.currency}><div className="spending-label"><strong>{item.category_name}</strong><span>{money(item.amount,item.currency)}</span></div><div className="spending-track" role="progressbar" aria-label={"Participação de "+item.category_name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.share}><span style={{width:item.share+"%"}}/></div><small>{item.share}% do total de despesas</small></div>)}</div>}
+            </article>
+            <article className="insight-card">
+              <div className="insight-heading"><div><span className="eyebrow">SALDOS POR CONTA</span><h3>Onde está seu dinheiro</h3></div><span className="insight-period">Em R$</span></div>
+              {accountOverview.length===0?<p className="insight-empty">Seus saldos aparecerão aqui depois que você cadastrar contas.</p>:<div className="account-overview">{accountOverview.map(item=>{const balance=Number(item.balance)||0;const width=Math.min(100,Math.round((Math.abs(balance)/maxAccountMagnitude)*100));return <div className="account-overview-item" key={item.account_id}><div className="account-overview-label"><div><strong>{item.name}</strong><small>{item.account_type==="checking"?"Conta corrente":item.account_type==="savings"?"Poupança":item.account_type==="cash"?"Dinheiro":item.account_type}</small></div><strong className={balance>=0?"positive":"negative"}>{money(item.balance,item.currency)}</strong></div><div className="account-track" aria-hidden="true"><span className={balance>=0?"positive-fill":"negative-fill"} style={{width:width+"%"}}/></div></div>})}</div>}
+            </article>
+          </section>
           <div className="section-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h2>Movimentações recentes</h2></div><button className="text-action" onClick={()=>setSection("movimentacoes")}>Ver todas →</button></div>
           <TransactionList items={transactions.slice(0,6)} allItems={transactions} accounts={accounts} categories={categories} busy={dataBusy} onReverse={reverseTransaction} onDetail={openTransactionDetails}/>
           <div className="quick-actions"><button className="primary-button" onClick={()=>{setFormType("expense");setFormOpen(true)}}>＋ Adicionar movimentação</button><button className="secondary-button" onClick={()=>setSection("planejar")}>Planejar meu mês</button></div>

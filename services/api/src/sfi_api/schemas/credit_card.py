@@ -1,0 +1,55 @@
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class CreditCardCreate(BaseModel):
+    account_id: uuid.UUID
+    name: str = Field(min_length=1, max_length=80)
+    credit_limit: Decimal = Field(gt=0, max_digits=18, decimal_places=2)
+    closing_day: int = Field(ge=1, le=31)
+    due_day: int = Field(ge=1, le=31)
+    timezone: str = Field(default="America/Sao_Paulo", min_length=1, max_length=64)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Informe um nome para o cartão.")
+        return value
+
+    @field_validator("timezone")
+    @classmethod
+    def valid_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError("Fuso horário IANA inválido.") from exc
+        return value
+
+
+class CreditCardResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    account_id: uuid.UUID
+    name: str
+    credit_limit: Decimal
+    closing_day: int
+    due_day: int
+    timezone: str
+    created_at: datetime
+
+
+class CreditCardInvoiceResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    credit_card_id: uuid.UUID
+    period: str
+    closing_at: datetime
+    due_at: datetime
+    status: str
+    created_at: datetime

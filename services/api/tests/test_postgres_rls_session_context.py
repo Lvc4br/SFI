@@ -1,5 +1,4 @@
 import httpx
-import pytest
 from sqlalchemy import select
 
 from sfi_api.models.finance import Account

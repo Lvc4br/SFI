@@ -70,6 +70,7 @@ class CreditCardPurchaseCreate(BaseModel):
 
 
 class CreditCardPurchaseResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     credit_card_id: uuid.UUID
     category_id: uuid.UUID | None

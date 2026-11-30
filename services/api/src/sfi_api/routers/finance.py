@@ -7,9 +7,9 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from pydantic import ValidationError
 from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
-from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
@@ -30,7 +30,6 @@ from sfi_api.schemas.finance import (
     CategoryResponse,
     CategoryUpdate,
     TransactionCreate,
-    TransactionCsvImportResponse,
     TransactionCsvImportResponse,
     TransactionPageResponse,
     TransactionResponse,
@@ -436,7 +435,7 @@ async def import_transactions_csv(
                 row["occurred_at"],
             ))
             key = hashlib.sha256(
-                f"{user.id}:{row_number}:{canonical}".encode("utf-8")
+                f"{user.id}:{row_number}:{canonical}".encode()
             ).hexdigest()
             payload = TransactionCreate.model_validate({
                 "account_id": account_id,

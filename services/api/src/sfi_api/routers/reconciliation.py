@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -125,12 +125,12 @@ async def _reconciliation_response(
 )
 async def import_statement_csv(
     account_id: uuid.UUID,
-    request: Response,
+    request: Request,
     response: Response,
     period_start: date = Query(),
     period_end: date = Query(),
-    opening_balance: Decimal = Query(ge=0),
-    closing_balance: Decimal = Query(ge=0),
+    opening_balance: Decimal = Query(),
+    closing_balance: Decimal = Query(),
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> ReconciliationResponse:

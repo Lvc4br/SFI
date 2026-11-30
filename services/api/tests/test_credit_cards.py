@@ -328,3 +328,38 @@ def test_credit_card_rejects_purchase_above_available_limit(client: TestClient) 
         },
     )
     assert rejected.status_code == 422
+
+
+
+def test_invoice_overdue_state_is_derived_from_due_date(client: TestClient) -> None:
+    headers = register(client, "card-overdue@example.com")
+    credit_id = create_account(client, headers, "Cartão", "credit")
+    card = client.post(
+        "/api/v1/credit-cards",
+        headers=headers,
+        json={
+            "account_id": credit_id,
+            "name": "Cartão vencido",
+            "credit_limit": "1000.00",
+            "closing_day": 10,
+            "due_day": 17,
+        },
+    ).json()
+    purchase = client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra histórica",
+            "total_amount": "25.00",
+            "installment_count": 1,
+            "occurred_at": "2026-10-05T12:00:00-03:00",
+            "idempotency_key": "card-overdue-purchase-001",
+        },
+    )
+    assert purchase.status_code == 201
+    invoices = client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices",
+        headers=headers,
+    )
+    assert invoices.status_code == 200
+    assert invoices.json()[0]["status"] == "overdue"

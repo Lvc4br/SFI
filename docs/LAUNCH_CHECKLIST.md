@@ -49,3 +49,5 @@ Este documento é um gate de lançamento, não uma declaração de que o produto
 - As migrations 0014–0018 ainda não foram aplicadas no Neon.
 - Não há autorização para alterar produção.
 - Integrações automáticas de mercado/BCB, OCR, aplicativos nativos e vários recursos avançados permanecem fora do escopo implementado até agora.
+
+- [ ] Confirmar preflight CORS para GET, POST, PUT, PATCH e DELETE a partir da origem final do frontend.

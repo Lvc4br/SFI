@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class FiscalDocumentItemResponse(BaseModel):
@@ -36,7 +36,7 @@ class FiscalDocumentResponse(BaseModel):
     xml_sha256: str
     status: str
     created_at: datetime
-    items: list[FiscalDocumentItemResponse] = []
+    items: list[FiscalDocumentItemResponse] = Field(default_factory=list)
 
 
 class InventoryProductResponse(BaseModel):

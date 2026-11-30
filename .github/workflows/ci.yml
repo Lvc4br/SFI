@@ -29,7 +29,7 @@ jobs:
       SFI_TEST_POSTGRES_URL: postgresql+asyncpg://sfi:sfi_test_password@localhost:5432/sfi_ci
       SFI_JWT_SECRET_KEY: ci-only-secret-key-that-is-long-enough-32-bytes
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -51,7 +51,7 @@ jobs:
   web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
         with:
           version: 10.20.0

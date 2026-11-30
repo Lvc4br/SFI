@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
+from sfi_api.models.credit_card import CreditCardInvoicePayment
 from sfi_api.models.finance import Account, Budget, Category, Transaction, Transfer
 from sfi_api.models.recurrence import Recurrence
 from sfi_api.models.shopping import ShoppingListItem
@@ -962,6 +963,18 @@ async def reverse_transfer(
     )
     if transfer is None:
         raise HTTPException(status_code=404, detail="Transferência não encontrada.")
+
+    card_payment = await session.scalar(
+        select(CreditCardInvoicePayment.id).where(
+            CreditCardInvoicePayment.user_id == user.id,
+            CreditCardInvoicePayment.transfer_id == transfer.id,
+        )
+    )
+    if card_payment is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Pagamentos de fatura devem ser estornados pela operação específica do cartão.",
+        )
 
     existing_reversal = await session.scalar(
         select(TransferReversal).where(

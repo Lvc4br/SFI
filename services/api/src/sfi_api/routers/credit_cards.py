@@ -66,7 +66,17 @@ async def create_credit_card(
             status_code=409,
             detail="Esta conta já possui um cartão cadastrado.",
         ) from None
-    return CreditCardResponse.model_validate(card)
+    return CreditCardResponse(
+        id=card.id,
+        account_id=card.account_id,
+        name=card.name,
+        credit_limit=card.credit_limit,
+        currency=account.currency,
+        closing_day=card.closing_day,
+        due_day=card.due_day,
+        timezone=card.timezone,
+        created_at=card.created_at,
+    )
 
 
 @router.get("", response_model=list[CreditCardResponse])
@@ -74,12 +84,26 @@ async def list_credit_cards(
     session: AsyncSession = Depends(get_session),
     user: User = Depends(get_current_user),
 ) -> list[CreditCardResponse]:
-    cards = await session.scalars(
-        select(CreditCard)
-        .where(CreditCard.user_id == user.id)
+    cards = await session.execute(
+        select(CreditCard, Account.currency)
+        .join(Account, Account.id == CreditCard.account_id)
+        .where(CreditCard.user_id == user.id, Account.user_id == user.id)
         .order_by(CreditCard.created_at.desc())
     )
-    return [CreditCardResponse.model_validate(card) for card in cards.all()]
+    return [
+        CreditCardResponse(
+            id=card.id,
+            account_id=card.account_id,
+            name=card.name,
+            credit_limit=card.credit_limit,
+            currency=currency,
+            closing_day=card.closing_day,
+            due_day=card.due_day,
+            timezone=card.timezone,
+            created_at=card.created_at,
+        )
+        for card, currency in cards.all()
+    ]
 
 
 @router.get("/{card_id}/invoices", response_model=list[CreditCardInvoiceResponse])

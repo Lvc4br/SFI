@@ -18,3 +18,6 @@
 - Offline é somente uma tela informativa; nenhuma informação financeira é armazenada offline.
 - Aplicativos nativos Android/iOS e desktop via Capacitor/Tauri ainda não foram construídos.
 - Push notifications, sincronização em background e biometria nativa ainda pendentes.
+
+## Segurança do cache
+- O service worker nunca intercepta ou armazena respostas da API; dados financeiros continuam dependentes de conexão autenticada.

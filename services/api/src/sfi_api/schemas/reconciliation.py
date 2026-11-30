@@ -45,3 +45,12 @@ class ReconciliationSummaryResponse(BaseModel):
     unmatched_items: int
     unmatched_book_transactions: int
     statement_difference: Decimal
+
+
+
+class ReconciliationCandidateResponse(BaseModel):
+    id: uuid.UUID
+    description: str
+    amount: Decimal
+    transaction_type: str
+    occurred_at: datetime

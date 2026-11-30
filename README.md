@@ -110,6 +110,7 @@ O script confirma o host de destino e pede que você digite `APLICAR`; depois ex
 - [Fase 2.5 — recorrências e projeção de fluxo de caixa](docs/PHASE_2_5_RECURRENCES_FORECAST.md)
 - [Fase 2.6 — estorno pareado de transferências](docs/PHASE_2_6_PAIRED_TRANSFER_REVERSALS.md)
 - [Fase 2.7 — filtros do histórico de movimentações](docs/PHASE_2_7_TRANSACTION_FILTERS.md)
+- [Fase 2.8 — indicadores visuais do dashboard](docs/PHASE_2_8_DASHBOARD_INSIGHTS.md)
 
 ## Executar localmente (ambiente de desenvolvimento)
 
@@ -173,8 +174,11 @@ As migrations PostgreSQL são verificadas na CI com um banco efêmero; não exec
 
 ## Status
 
-**Fase 2 — núcleo financeiro em evolução.** A fundação Web/API, autenticação com rotação e revogação de sessões, contas, categorias, movimentações, saldos, resumo financeiro, orçamentos mensais, transferências, histórico paginado, estornos auditáveis, recorrências, previsão de fluxo de caixa e listas de compras estão implementados no núcleo. A branch de desenvolvimento acrescenta limites de calendário por fuso IANA, visões histórica/ajustada do ledger, idempotência, rate limiting, RLS em 13 tabelas, papel runtime de menor privilégio, recuperação de senha e exportação JSON. CI #2355 aprovou 96 testes, migrations até `0013_rate_limit_buckets`, provisionamento do papel runtime e verificação RLS em PostgreSQL 16; frontend e CodeQL também passaram. No Neon de desenvolvimento, as migrations continuam aplicadas somente até `0010_shopping_lists`; a nova cadeia ainda não foi aplicada nesse ambiente, e produção permanece separada e intocada. Permanecem pendentes, entre outros, conciliação, importação de extratos, importação CSV/XLSX, leitura fiscal XML/OCR, cartões/faturas, gráficos completos do dashboard, exclusão/retention de dados, hardening final de sessões, validação operacional de backup, auditoria visual e clientes Desktop/Mobile. O produto ainda não está pronto para beta público nem produção.
+**Fase 2 — núcleo financeiro em consolidação.** O núcleo Web/API inclui autenticação, contas, categorias, movimentações, saldos, resumo, orçamentos, transferências, estornos, recorrências, projeção de fluxo de caixa, listas de compras e filtros do histórico. A fundação financeira, migrations e controles de RLS/rate limiting foram integrados à `main` pela PR #41. A PR #59 reúne a proteção de proxy confiável e sessões de navegador com cookies HttpOnly; o dashboard visual, a documentação operacional do Neon e o teste de isolamento de sessão estão sendo consolidados e revalidados sobre essa base.
 
+No Neon de desenvolvimento isolado `sfi-development/development`, as migrations estão aplicadas até `0013_rate_limit_buckets`, com RLS forçado nas 13 tabelas multiusuário e papel `sfi_runtime` provisionado. Isso não comprova ainda a operação de uma API hospedada com esse papel. Produção permanece separada e intocada.
+
+Permanecem pendentes conciliação e importação de extratos, importação CSV/XLSX, leitura fiscal XML/OCR, ciclo completo de cartões e faturas, evolução temporal avançada dos relatórios, exclusão e retenção de dados, SMTP real, validação de proxy do provedor, backup/restauração operacional, hospedagem de staging e clientes Desktop/Mobile. O produto ainda não está pronto para beta público ou produção.
 
 ### Preservação funcional e estado do desenvolvimento
 

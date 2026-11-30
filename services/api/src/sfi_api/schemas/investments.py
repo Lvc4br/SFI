@@ -12,6 +12,14 @@ class InvestmentAssetCreate(BaseModel):
     asset_type: Literal["stock", "etf", "reit", "bond", "fund", "crypto", "other"]
     currency: str = Field(default="BRL", pattern=r"^[A-Z]{3}$")
 
+    @field_validator("symbol", "name")
+    @classmethod
+    def clean_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Preencha o símbolo e o nome do ativo.")
+        return value
+
 
 class InvestmentAssetResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -64,6 +72,14 @@ class MarketQuoteCreate(BaseModel):
     source: str = Field(min_length=1, max_length=80)
     as_of: datetime
 
+    @field_validator("source")
+    @classmethod
+    def clean_source(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Informe a origem da cotação.")
+        return value
+
     @field_validator("as_of")
     @classmethod
     def require_timezone(cls, value: datetime) -> datetime:
@@ -104,6 +120,14 @@ class EconomicIndicatorCreate(BaseModel):
     unit: str = Field(min_length=1, max_length=24)
     reference_date: date
     source: str = Field(min_length=1, max_length=80)
+
+    @field_validator("indicator_code", "indicator_name", "unit", "source")
+    @classmethod
+    def clean_indicator_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Preencha os dados do indicador.")
+        return value
 
 
 class EconomicIndicatorResponse(BaseModel):

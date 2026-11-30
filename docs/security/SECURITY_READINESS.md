@@ -1,6 +1,6 @@
 # SFI — prontidão de segurança
 
-**Última verificação:** 30/11/2026 — auditoria do Neon `sfi-development/development` após autorização explícita para aplicar migrations e provisionar runtime. PRs #41–#45 e #48 mantêm validações CI/E2E descritas abaixo.  
+**Última verificação:** 30/11/2026 — auditoria do Neon `sfi-development/development` e integração das PRs #41 e #59 na `main`. CI, Browser Session E2E e CodeQL passaram no head integrado da PR #59.  
 **Escopo:** desenvolvimento exclusivamente; produção não foi alterada.
 
 Este documento separa controles encontrados no código de controles apenas planejados. A existência de uma diretriz arquitetural não significa que ela esteja implantada.
@@ -19,11 +19,11 @@ Este documento separa controles encontrados no código de controles apenas plane
 | Proteção RLS | Aplicada e verificada no Neon de desenvolvimento | Alembic `0013_rate_limit_buckets`; 13/13 tabelas com RLS habilitado e forçado e 13 políticas `sfi_user_isolation`. `password_reset_tokens` também está protegida. |
 | Papel de runtime com menor privilégio | Provisionado no Neon de desenvolvimento | `sfi_runtime` existe com NOLOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOINHERIT e NOBYPASSRLS. DML concedido; role membership para `sfi_owner` permite SET ROLE. A CI executa os testes PostgreSQL com `sfi_runtime`; falta comprovar a execução da API hospedada usando esse role no Neon. |
 | Rate limiting da API | Implementado e testado em CI; configuração de hospedagem pendente | `rate_limit_buckets` existe no Neon de desenvolvimento; testes PostgreSQL concorrentes aprovados (12 tentativas: 10 respostas 401 e 2 respostas 429 com `Retry-After`). Falta validar IP real e edge no provedor final. |
-| IP atrás de proxy | Implementado na branch; provedor pendente | PR #42 valida IP/CIDR confiável e ignora `X-Forwarded-For` quando o peer não é confiável. Falta configurar e testar os CIDRs reais da hospedagem. |
+| IP atrás de proxy | Implementado na `main` | PR #59 integrou IP/CIDR confiável e ignora `X-Forwarded-For` quando o peer não é confiável. Falta configurar e testar os CIDRs reais da hospedagem. |
 | Recuperação de senha | Parcial | Token aleatório armazenado como hash, uso único, validade de 30 minutos e revogação de sessões. Falta configurar e testar entrega SMTP real. |
 | Exportação e exclusão de dados | Parcial | `GET /api/v1/privacy/export` entrega JSON autenticado e limitado ao usuário; exclusão de conta e retenção ainda pendentes. |
-| Armazenamento de tokens no navegador | Implementado na branch — PR #43 draft | Access/refresh em cookies `HttpOnly`; frontend usa `credentials: include`, CSRF HMAC e validação de Origin. CI #2519 e Browser Session E2E #41 passaram; o E2E confirma cookies HttpOnly, ausência de tokens em storage, refresh concorrente em duas abas e logout. Fallback sem Web Locks e configuração real de hospedagem ainda pendentes. |
-| Dashboard visual | Implementado na branch — PR #44 draft | CI #2526 e Browser Session E2E #42 aprovadas. Indicadores de despesas por categoria e saldos por conta usam o resumo da API, sem conversão de moedas ou alteração financeira. |
+| Armazenamento de tokens no navegador | Implementado na `main` | PR #59 integrou access/refresh em cookies `HttpOnly`; frontend usa `credentials: include`, CSRF HMAC e validação de Origin. CI, Browser Session E2E e CodeQL passaram; o E2E confirma cookies HttpOnly, ausência de tokens em storage, refresh concorrente em duas abas, fallback sem Web Locks e logout. A topologia real de hospedagem ainda precisa ser validada. |
+| Dashboard visual | Implementado na `main` | PR #59 integrou indicadores de despesas por categoria e saldos por conta, usando o resumo da API, sem conversão de moedas ou alteração financeira. |
 | Cabeçalhos de segurança | Parcial | API envia nosniff, frame protection, referrer e permissions policy; em produção também CSP restritiva e HSTS. CSP do frontend e headers do host ainda precisam ser verificados. |
 | Backup e restauração | Pendente de evidência | Não foi realizada simulação documentada de restauração. |
 
@@ -35,7 +35,7 @@ Este documento separa controles encontrados no código de controles apenas plane
 - RLS verificado nas 13 tabelas multiusuário: habilitado, forçado e com policy presente.
 - `sfi_runtime` provisionado, não-login e sem BYPASSRLS; privilégios DML verificados.
 - Tabela rate-limit existe e acessível.
-- **Ainda pendente:** executar a API hospedada com runtime role e comprovar readiness, isolamento e fluxos de login/refresh/reset no Neon. A CI PostgreSQL descartável já valida `sfi_runtime`, dois tenants e negação por padrão; a PR #48 também testa a mesma `AsyncSession` alternando A → B → A após commit/rollback (API, web e Browser Session E2E aprovados).
+- **Ainda pendente:** executar a API hospedada com runtime role e comprovar readiness, isolamento e fluxos de login/refresh/reset no Neon. A CI PostgreSQL descartável já valida `sfi_runtime`, dois tenants e negação por padrão; o teste de isolamento com a mesma `AsyncSession` alternando A → B → A após commit/rollback também foi integrado na PR #59; CI, E2E e CodeQL passaram.
 
 **Critério de aceite:** uma consulta executada com o papel de runtime não pode ler ou alterar dados de outro usuário, mesmo quando uma condição de proprietário for esquecida em uma consulta da aplicação. A CI verifica esse comportamento em PostgreSQL descartável; a validação de runtime e isolamento de usuários no Neon ainda continua pendente.
 
@@ -51,7 +51,7 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 - A migração para cookies `HttpOnly` está implementada na PR #43. Produção exige `SFI_SESSION_COOKIE_SECURE=true`; `SameSite` é configurável e `SameSite=None` exige Secure.
 - Browser Session E2E #41 confirmou renovação concorrente em duas abas com uma única chamada de refresh, sem revogação acidental da família.
-- Falta validar o fallback em navegadores sem Web Locks e confirmar a topologia real de domínios, HTTPS, CORS e cookies no provedor de hospedagem.
+- O Browser Session E2E cobre o fallback sem Web Locks. Ainda falta confirmar a topologia real de domínios, HTTPS, CORS e cookies no provedor de hospedagem.
 
 **Critério de aceite:** testes multiaba e concorrentes não causam logout falso nem permitem reutilização de refresh token revogado.
 

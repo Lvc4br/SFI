@@ -258,6 +258,7 @@ async def consume_inventory(
             existing.product_id != product_id
             or existing.movement_type != "consumption"
             or existing.quantity != payload.quantity
+            or existing.occurred_at != payload.occurred_at
         ):
             raise HTTPException(status_code=409, detail="Chave de idempotência reutilizada com outros dados.")
         response.status_code = status.HTTP_200_OK

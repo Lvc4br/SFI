@@ -88,6 +88,7 @@ async def _invoice_totals(session: AsyncSession, user_id, invoice: CreditCardInv
     paid = await session.scalar(select(func.coalesce(func.sum(CreditCardInvoicePayment.amount), 0)).where(
         CreditCardInvoicePayment.user_id == user_id,
         CreditCardInvoicePayment.invoice_id == invoice.id,
+        CreditCardInvoicePayment.reversed_at.is_(None),
     ))
     total_amount = Decimal(total or 0).quantize(CENT)
     paid_amount = Decimal(paid or 0).quantize(CENT)

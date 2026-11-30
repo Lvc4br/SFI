@@ -132,6 +132,19 @@ def test_savings_goals_and_patrimony_net_worth_are_tenant_scoped(client: TestCli
     assert goal_state["current_amount"] == "3000.00"
     assert goal_state["status"] == "completed"
 
+    debt = client.post(
+        "/api/v1/wealth/debts",
+        headers=owner,
+        json={
+            "name": "Financiamento separado",
+            "debt_type": "vehicle",
+            "original_amount": "5000.00",
+            "currency": "BRL",
+            "start_date": "2026-11-01",
+        },
+    )
+    assert debt.status_code == 201
+
     asset = client.post(
         "/api/v1/wealth/patrimony",
         headers=owner,
@@ -163,8 +176,9 @@ def test_savings_goals_and_patrimony_net_worth_are_tenant_scoped(client: TestCli
     assert net_worth.status_code == 200
     brl = net_worth.json()["totals_by_currency"][0]
     assert brl["assets"] == "50000.00"
-    assert brl["liabilities"] == "10000.00"
-    assert brl["net_worth"] == "40000.00"
+    assert brl["debts"] == "5000.00"
+    assert brl["liabilities"] == "15000.00"
+    assert brl["net_worth"] == "35000.00"
 
     assert client.get("/api/v1/wealth/goals", headers=other).json() == []
     assert client.get("/api/v1/wealth/patrimony", headers=other).json() == []

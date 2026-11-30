@@ -92,3 +92,17 @@ def test_ai_insights_send_only_aggregated_totals_after_consent(
     assert "Descrição privada" not in str(totals)
     limited = client.post("/api/v1/ai/insights", headers=headers)
     assert limited.status_code == 429
+
+
+
+def test_cors_allows_ai_consent_put_preflight(client: TestClient) -> None:
+    response = client.options(
+        "/api/v1/ai/consent",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "content-type,authorization",
+        },
+    )
+    assert response.status_code == 200
+    assert "PUT" in response.headers["access-control-allow-methods"]

@@ -41,6 +41,8 @@ export function clearTokens(): void {}
 
 let csrfToken: string | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
+let lastRefreshAt = 0;
+let lastRefreshSucceeded = false;
 
 async function ensureCsrf(): Promise<string> {
   if (csrfToken) return csrfToken;
@@ -52,7 +54,9 @@ async function ensureCsrf(): Promise<string> {
 }
 
 async function refreshAccessToken(): Promise<boolean> {
+  if (lastRefreshSucceeded && Date.now() - lastRefreshAt < 1500) return true;
   if (!refreshInFlight) {
+    lastRefreshSucceeded = false;
     refreshInFlight = (async () => {
       const rotate = async (): Promise<boolean> => {
         try {
@@ -104,7 +108,13 @@ async function refreshAccessToken(): Promise<boolean> {
       } finally {
         refreshInFlight = null;
       }
-    })();
+    })().then((succeeded) => {
+      if (succeeded) {
+        lastRefreshSucceeded = true;
+        lastRefreshAt = Date.now();
+      }
+      return succeeded;
+    });
   }
   return refreshInFlight;
 }

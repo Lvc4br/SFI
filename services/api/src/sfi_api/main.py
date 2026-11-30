@@ -9,10 +9,10 @@ from sfi_api.routers.ai import router as ai_router
 from sfi_api.routers.auth import router as auth_router
 from sfi_api.routers.credit_cards import router as credit_cards_router
 from sfi_api.routers.dashboard import router as dashboard_router
-from sfi_api.routers.fiscal_inventory import router as fiscal_inventory_router
 from sfi_api.routers.finance import router as finance_router
-from sfi_api.routers.planning import router as planning_router
+from sfi_api.routers.fiscal_inventory import router as fiscal_inventory_router
 from sfi_api.routers.investments import router as investments_router
+from sfi_api.routers.planning import router as planning_router
 from sfi_api.routers.privacy import router as privacy_router
 from sfi_api.routers.recurrence import router as recurrence_router
 from sfi_api.routers.transfer_history import router as transfer_history_router
@@ -42,7 +42,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.parsed_cors_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=[
         "Authorization",
         "Content-Type",

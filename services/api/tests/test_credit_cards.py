@@ -264,6 +264,11 @@ def test_invoice_payment_reversal_reopens_invoice_and_is_idempotent(client: Test
     )
     assert payment.status_code == 201
     payment_id = payment.json()["id"]
+    generic_reversal = client.post(
+        f"/api/v1/finance/transfers/{payment.json()['transfer_id']}/reverse?idempotency_key=generic-card-payment-reversal-001",
+        headers=headers,
+    )
+    assert generic_reversal.status_code == 409
 
     reversal_path = f"/api/v1/credit-cards/{card['id']}/invoices/{invoice_id}/payments/{payment_id}/reverse"
     reversal = client.post(

@@ -5,7 +5,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +24,12 @@ from sfi_api.schemas.credit_cards import (
 
 router = APIRouter(prefix="/credit-cards", tags=["credit-cards"])
 CENT = Decimal("0.01")
+
+
+def _utc(value: datetime) -> datetime:
+    if value.tzinfo is None or value.utcoffset() is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 def _month_shift(year: int, month: int, offset: int) -> tuple[int, int]:
@@ -90,7 +96,7 @@ async def _invoice_totals(session: AsyncSession, user_id, invoice: CreditCardInv
         invoice_status = "paid"
     elif paid_amount > 0:
         invoice_status = "partially_paid"
-    elif now > invoice.due_date and outstanding > 0:
+    elif now > _utc(invoice.due_date) and outstanding > 0:
         invoice_status = "overdue"
     elif invoice.closed_at is None and now <= invoice.period_end:
         invoice_status = "open"
@@ -169,7 +175,7 @@ async def create_card_purchase(
             and existing.description == payload.description
             and existing.amount == payload.amount
             and existing.installments_count == payload.installments_count
-            and existing.purchased_at == payload.purchased_at
+            and _utc(existing.purchased_at) == payload.purchased_at.astimezone(UTC)
         )
         if not same:
             raise HTTPException(status_code=409, detail="Chave de idempotência já usada com outros dados.")
@@ -189,6 +195,17 @@ async def create_card_purchase(
             raise HTTPException(status_code=404, detail="Categoria não encontrada.")
         if category.category_type != "expense":
             raise HTTPException(status_code=422, detail="Compras no cartão exigem uma categoria de despesa.")
+
+    credit_used_expr = case(
+        (Transaction.transaction_type == "expense", Transaction.amount),
+        else_=-Transaction.amount,
+    )
+    credit_used = await session.scalar(select(func.coalesce(func.sum(credit_used_expr), 0)).where(
+        Transaction.user_id == user.id,
+        Transaction.account_id == account.id,
+    ))
+    if Decimal(credit_used or 0) + payload.amount > card.credit_limit:
+        raise HTTPException(status_code=422, detail="A compra ultrapassa o limite disponível do cartão.")
 
     # The original purchase is recorded exactly once as an expense. Installments
     # are future obligations only; paying an invoice is a transfer, not a second expense.

@@ -25,6 +25,8 @@ from sfi_api.schemas.credit_card import (
     CreditCardCreate,
     CreditCardInvoicePaymentCreate,
     CreditCardInvoicePaymentResponse,
+    CreditCardInvoicePaymentReversalCreate,
+    CreditCardInvoicePaymentReversalResponse,
     CreditCardInvoiceResponse,
     CreditCardPurchaseCreate,
     CreditCardPurchaseResponse,
@@ -212,6 +214,7 @@ async def create_credit_card_purchase(
         select(func.coalesce(func.sum(CreditCardInvoicePayment.amount), 0)).where(
             CreditCardInvoicePayment.user_id == user.id,
             CreditCardInvoicePayment.invoice_id.in_(card_invoice_ids),
+            CreditCardInvoicePayment.reversed_at.is_(None),
         )
     )
     credit_used = Decimal(committed_total) - Decimal(settled_total)
@@ -370,6 +373,7 @@ async def pay_credit_card_invoice(
         select(func.coalesce(func.sum(CreditCardInvoicePayment.amount), 0)).where(
             CreditCardInvoicePayment.invoice_id == invoice_id,
             CreditCardInvoicePayment.user_id == user.id,
+            CreditCardInvoicePayment.reversed_at.is_(None),
         )
     )
     outstanding = Decimal(invoice_total) - Decimal(paid_total)
@@ -439,3 +443,139 @@ async def pay_credit_card_invoice(
         await session.rollback()
         raise HTTPException(status_code=409, detail="Conflito ao registrar o pagamento. Atualize a fatura e tente novamente.") from None
     return CreditCardInvoicePaymentResponse.model_validate(payment)
+
+
+
+@router.post(
+    "/{card_id}/invoices/{invoice_id}/payments/{payment_id}/reverse",
+    response_model=CreditCardInvoicePaymentReversalResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def reverse_credit_card_invoice_payment(
+    card_id: uuid.UUID,
+    invoice_id: uuid.UUID,
+    payment_id: uuid.UUID,
+    payload: CreditCardInvoicePaymentReversalCreate,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> CreditCardInvoicePaymentReversalResponse:
+    invoice = await session.scalar(
+        select(CreditCardInvoice).where(
+            CreditCardInvoice.id == invoice_id,
+            CreditCardInvoice.credit_card_id == card_id,
+            CreditCardInvoice.user_id == user.id,
+        ).with_for_update()
+    )
+    if invoice is None:
+        raise HTTPException(status_code=404, detail="Fatura não encontrada.")
+    payment = await session.scalar(
+        select(CreditCardInvoicePayment).where(
+            CreditCardInvoicePayment.id == payment_id,
+            CreditCardInvoicePayment.invoice_id == invoice_id,
+            CreditCardInvoicePayment.user_id == user.id,
+        )
+    )
+    if payment is None:
+        raise HTTPException(status_code=404, detail="Pagamento não encontrado.")
+    if payment.reversed_at is not None:
+        if payment.reversal_idempotency_key == payload.idempotency_key:
+            return CreditCardInvoicePaymentReversalResponse(
+                payment=CreditCardInvoicePaymentResponse.model_validate(payment),
+                reversal_transfer_id=payment.reversal_transfer_id,
+                reversed_at=payment.reversed_at,
+            )
+        raise HTTPException(status_code=409, detail="Este pagamento já foi estornado.")
+    duplicate_key = await session.scalar(
+        select(CreditCardInvoicePayment).where(
+            CreditCardInvoicePayment.user_id == user.id,
+            CreditCardInvoicePayment.reversal_idempotency_key == payload.idempotency_key,
+        )
+    )
+    if duplicate_key is not None:
+        raise HTTPException(status_code=409, detail="Esta chave de idempotência já foi utilizada.")
+
+    card = await session.scalar(
+        select(CreditCard).where(CreditCard.id == card_id, CreditCard.user_id == user.id)
+    )
+    destination = await session.scalar(
+        select(Account).where(Account.id == card.account_id, Account.user_id == user.id)
+    )
+    source = await session.scalar(
+        select(Account).where(Account.id == payment.source_account_id, Account.user_id == user.id)
+    )
+    if source is None or destination is None:
+        raise HTTPException(status_code=409, detail="As contas vinculadas ao pagamento não estão disponíveis.")
+
+    reversed_at = datetime.now(UTC)
+    transfer_id = uuid.uuid4()
+    reversal_transfer = Transfer(
+        id=transfer_id,
+        user_id=user.id,
+        source_account_id=destination.id,
+        destination_account_id=source.id,
+        amount=payment.amount,
+        currency=destination.currency,
+        description=f"Estorno pagamento fatura {invoice.period}",
+        idempotency_key="ccpay-rev-" + hashlib.sha256(payload.idempotency_key.encode()).hexdigest(),
+        occurred_at=reversed_at,
+    )
+    session.add_all([
+        reversal_transfer,
+        Transaction(
+            user_id=user.id,
+            account_id=destination.id,
+            category_id=None,
+            transfer_id=transfer_id,
+            transaction_type="expense",
+            amount=payment.amount,
+            currency=destination.currency,
+            description=f"Estorno pagamento fatura {invoice.period}",
+            idempotency_key=f"ccpay-rev-{transfer_id.hex}-out",
+            occurred_at=reversed_at,
+        ),
+        Transaction(
+            user_id=user.id,
+            account_id=source.id,
+            category_id=None,
+            transfer_id=transfer_id,
+            transaction_type="income",
+            amount=payment.amount,
+            currency=source.currency,
+            description=f"Estorno pagamento fatura {invoice.period}",
+            idempotency_key=f"ccpay-rev-{transfer_id.hex}-in",
+            occurred_at=reversed_at,
+        ),
+    ])
+    payment.reversed_at = reversed_at
+    payment.reversal_idempotency_key = payload.idempotency_key
+    payment.reversal_transfer_id = transfer_id
+    invoice_total = await session.scalar(
+        select(func.coalesce(func.sum(CreditCardInstallment.amount), 0)).where(
+            CreditCardInstallment.invoice_id == invoice_id,
+            CreditCardInstallment.user_id == user.id,
+        )
+    )
+    paid_before_reversal = await session.scalar(
+        select(func.coalesce(func.sum(CreditCardInvoicePayment.amount), 0)).where(
+            CreditCardInvoicePayment.invoice_id == invoice_id,
+            CreditCardInvoicePayment.user_id == user.id,
+            CreditCardInvoicePayment.reversed_at.is_(None),
+        )
+    )
+    remaining_paid = Decimal(paid_before_reversal) - payment.amount
+    invoice.status = (
+        "closed" if remaining_paid == 0
+        else "paid" if remaining_paid == Decimal(invoice_total)
+        else "partially_paid"
+    )
+    try:
+        await session.commit()
+        await session.refresh(payment)
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Conflito ao estornar o pagamento.") from None
+    return CreditCardInvoicePaymentReversalResponse(
+        payment=CreditCardInvoicePaymentResponse.model_validate(payment),
+        reversal_transfer_id=transfer_id,
+        reversed_at=reversed_at,
+    )

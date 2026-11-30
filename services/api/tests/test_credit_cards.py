@@ -86,6 +86,14 @@ def test_credit_card_purchase_splits_exact_cents_and_creates_invoices(client):
         "33.33", "33.33", "33.34"
     ]
     assert sum(float(invoice["total_amount"]) for invoice in invoices.json()) == 100.0
+    first_invoice = invoices.json()[0]
+    lines = client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices/{first_invoice['id']}/installments",
+        headers=headers,
+    )
+    assert lines.status_code == 200
+    assert len(lines.json()) == 1
+    assert lines.json()[0]["description"] == "Notebook"
 
 
 def test_invoice_partial_payment_is_a_transfer_not_a_second_expense(client):

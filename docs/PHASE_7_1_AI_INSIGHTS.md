@@ -28,3 +28,7 @@ A chave deve permanecer em secret manager/variável de ambiente do servidor; nun
 - Consentimento persistido por usuário com RLS ENABLE + FORCE.
 - Nenhuma migration aplicada no Neon.
 - O provedor externo recebe somente dados agregados após consentimento explícito.
+
+## Proteção contra custo
+- Cada usuário pode gerar no máximo uma análise por minuto.
+- Se o servidor não estiver configurado, a solicitação falha antes de consultar os lançamentos ou enviar dados.

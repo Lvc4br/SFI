@@ -37,6 +37,10 @@ RLS_REQUIRED_TABLES = (
     "savings_goals",
     "goal_contributions",
     "patrimony_items",
+    "fiscal_documents",
+    "inventory_products",
+    "fiscal_document_items",
+    "inventory_movements",
 )
 
 
@@ -167,8 +171,7 @@ async def check_database() -> bool:
                                  'credit_cards', 'credit_card_purchases',
                                  'credit_card_installments', 'credit_card_invoices',
                                  'credit_card_invoice_payments', 'debts', 'debt_payments',
-                                 'savings_goals', 'goal_contributions', 'patrimony_items'
-                             )
+                                 'savings_goals', 'goal_contributions', 'patrimony_items',\n                                 'fiscal_documents', 'inventory_products',\n                                 'fiscal_document_items', 'inventory_movements'\n                             )
                              AND c.relrowsecurity
                              AND c.relforcerowsecurity
                              AND EXISTS (

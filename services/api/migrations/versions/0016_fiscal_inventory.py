@@ -60,6 +60,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["transaction_id", "user_id"], ["transactions.id", "transactions.user_id"], name="fk_fiscal_documents_transaction_owner", ondelete="RESTRICT"),
         sa.UniqueConstraint("id", "user_id", name="uq_fiscal_documents_id_user"),
         sa.UniqueConstraint("user_id", "access_key", name="uq_fiscal_documents_access_key"),
+        sa.UniqueConstraint("transaction_id", "user_id", name="uq_fiscal_documents_transaction"),
         sa.CheckConstraint("total_amount >= 0", name="ck_fiscal_documents_total_nonnegative"),
         sa.CheckConstraint("status IN ('imported','reviewed')", name="ck_fiscal_documents_status"),
     )

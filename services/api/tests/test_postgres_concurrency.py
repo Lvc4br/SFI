@@ -322,6 +322,7 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(
             assert [str(row.id) for row in visible_cards] == [owner_card.json()["id"]]
 
         async with session_factory() as session:
+            await set_tenant_context(session, owner_id)
             role = await session.execute(
                 text(
                     """

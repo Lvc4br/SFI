@@ -303,6 +303,36 @@ async def create_credit_card_purchase(
 
 
 
+@router.get(
+    "/{card_id}/invoices/{invoice_id}/payments",
+    response_model=list[CreditCardInvoicePaymentResponse],
+)
+async def list_credit_card_invoice_payments(
+    card_id: uuid.UUID,
+    invoice_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> list[CreditCardInvoicePaymentResponse]:
+    invoice = await session.scalar(
+        select(CreditCardInvoice.id).where(
+            CreditCardInvoice.id == invoice_id,
+            CreditCardInvoice.credit_card_id == card_id,
+            CreditCardInvoice.user_id == user.id,
+        )
+    )
+    if invoice is None:
+        raise HTTPException(status_code=404, detail="Fatura não encontrada.")
+    payments = await session.scalars(
+        select(CreditCardInvoicePayment)
+        .where(
+            CreditCardInvoicePayment.invoice_id == invoice_id,
+            CreditCardInvoicePayment.user_id == user.id,
+        )
+        .order_by(CreditCardInvoicePayment.paid_at.desc())
+    )
+    return [CreditCardInvoicePaymentResponse.model_validate(item) for item in payments.all()]
+
+
 @router.post(
     "/{card_id}/invoices/{invoice_id}/payments",
     response_model=CreditCardInvoicePaymentResponse,

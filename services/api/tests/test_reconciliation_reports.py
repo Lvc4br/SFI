@@ -122,6 +122,13 @@ def test_advanced_reports_aggregate_by_month_and_category(client: TestClient) ->
         json={"name": "Moradia", "category_type": "expense"},
     )
     assert category.status_code == 201
+    period = date.today().strftime("%Y-%m")
+    budget = client.post(
+        "/api/v1/finance/budgets",
+        headers=headers,
+        json={"category_id": category.json()["id"], "period": period, "currency": "BRL", "limit_amount": "1500.00"},
+    )
+    assert budget.status_code == 201
     today = datetime.now(UTC).isoformat()
     client.post(
         "/api/v1/finance/transactions",
@@ -165,3 +172,7 @@ def test_advanced_reports_aggregate_by_month_and_category(client: TestClient) ->
     assert breakdown.status_code == 200
     assert breakdown.json()["totals"][0]["category_name"] == "Moradia"
     assert breakdown.json()["totals"][0]["total"] == "1200.00"
+    performance = client.get(f"/api/v1/reports/budget-performance?period={period}", headers=headers)
+    assert performance.status_code == 200
+    assert performance.json()["items"][0]["spent"] == "1200.00"
+    assert performance.json()["items"][0]["remaining"] == "300.00"

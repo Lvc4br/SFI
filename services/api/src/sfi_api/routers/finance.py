@@ -1123,6 +1123,11 @@ async def reverse_transaction(
                 "Movimentações de transferência devem ser estornadas pelo fluxo de transferência."
             ),
         )
+    if original.idempotency_key.startswith("card-purchase:"):
+        raise HTTPException(
+            status_code=409,
+            detail="O estorno de compras no cartão exige o fluxo de ajuste da fatura, ainda não disponível.",
+        )
     existing = await session.scalar(
         select(Transaction).where(
             Transaction.user_id == user_id,

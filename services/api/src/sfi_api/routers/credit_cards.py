@@ -341,7 +341,19 @@ async def pay_card_invoice(
         Transfer.idempotency_key == payload.idempotency_key,
     ))
     if duplicate:
-        if duplicate.invoice_id != invoice.id or duplicate.amount != payload.amount:
+        original_transfer = await session.scalar(
+            select(Transfer).where(
+                Transfer.id == duplicate.transfer_id,
+                Transfer.user_id == user.id,
+            )
+        )
+        if (
+            duplicate.invoice_id != invoice.id
+            or duplicate.amount != payload.amount
+            or original_transfer is None
+            or original_transfer.source_account_id != payload.source_account_id
+            or _utc(original_transfer.occurred_at) != payload.paid_at
+        ):
             raise HTTPException(status_code=409, detail="Chave de idempotência já utilizada.")
         totals = await _invoice_totals(session, user.id, invoice)
         response.status_code = status.HTTP_200_OK

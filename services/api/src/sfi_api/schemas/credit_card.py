@@ -53,3 +53,46 @@ class CreditCardInvoiceResponse(BaseModel):
     due_at: datetime
     status: str
     created_at: datetime
+
+
+class CreditCardPurchaseCreate(BaseModel):
+    category_id: uuid.UUID | None = None
+    description: str = Field(min_length=1, max_length=160)
+    total_amount: Decimal = Field(gt=0, max_digits=18, decimal_places=2)
+    installment_count: int = Field(default=1, ge=1, le=60)
+    occurred_at: datetime
+    idempotency_key: str = Field(min_length=16, max_length=100)
+
+    @field_validator("description")
+    @classmethod
+    def clean_description(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Informe a descrição da compra.")
+        return value
+
+    @field_validator("occurred_at")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("A data da compra precisa conter fuso horário.")
+        return value
+
+
+class CreditCardInstallmentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    invoice_id: uuid.UUID
+    installment_number: int
+    amount: Decimal
+
+
+class CreditCardPurchaseResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    credit_card_id: uuid.UUID
+    description: str
+    total_amount: Decimal
+    installment_count: int
+    occurred_at: datetime
+    installments: list[CreditCardInstallmentResponse]

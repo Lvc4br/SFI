@@ -104,7 +104,53 @@ async def list_credit_card_invoices(
         )
         .order_by(CreditCardInvoice.period.desc())
     )
-    return [CreditCardInvoiceResponse.model_validate(invoice) for invoice in invoices.all()]
+    items = []
+    for invoice in invoices.all():
+        effective_status = await _effective_invoice_status(session, invoice, user.id)
+        items.append(
+            CreditCardInvoiceResponse.model_validate(invoice).model_copy(
+                update={"status": effective_status}
+            )
+        )
+    return items
+
+
+async def _effective_invoice_status(
+    session: AsyncSession,
+    invoice: CreditCardInvoice,
+    user_id: uuid.UUID,
+) -> str:
+    if invoice.status == "paid":
+        return "paid"
+    total = await session.scalar(
+        select(func.coalesce(func.sum(CreditCardInstallment.amount), 0)).where(
+            CreditCardInstallment.invoice_id == invoice.id,
+            CreditCardInstallment.user_id == user_id,
+        )
+    )
+    paid = await session.scalar(
+        select(func.coalesce(func.sum(CreditCardInvoicePayment.amount), 0)).where(
+            CreditCardInvoicePayment.invoice_id == invoice.id,
+            CreditCardInvoicePayment.user_id == user_id,
+            CreditCardInvoicePayment.reversed_at.is_(None),
+        )
+    )
+    total_amount = Decimal(total)
+    paid_amount = Decimal(paid)
+    if total_amount > 0 and paid_amount >= total_amount:
+        return "paid"
+    now = datetime.now(UTC)
+    closing_at = invoice.closing_at
+    due_at = invoice.due_at
+    if closing_at.tzinfo is None:
+        closing_at = closing_at.replace(tzinfo=UTC)
+    if due_at.tzinfo is None:
+        due_at = due_at.replace(tzinfo=UTC)
+    if due_at <= now:
+        return "overdue"
+    if closing_at <= now:
+        return "partially_paid" if paid_amount > 0 else "closed"
+    return "partially_paid" if paid_amount > 0 else "open"
 
 
 def _add_months(value: date, months: int) -> date:
@@ -247,7 +293,7 @@ async def create_credit_card_purchase(
             )
             session.add(invoice)
             await session.flush()
-        elif invoice.status != "open":
+        elif invoice.status != "open" or invoice.closing_at <= datetime.now(UTC):
             raise HTTPException(status_code=409, detail="A fatura de destino já foi fechada.")
         invoices.append(invoice)
 

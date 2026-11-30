@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import ipaddress
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, Request
@@ -88,5 +89,40 @@ async def enforce_rate_limit(
 
 
 def request_client_identifier(request: Request) -> str:
+    """Return the peer IP unless a configured trusted proxy supplied a valid chain.
+
+    X-Forwarded-For is attacker-controlled unless the immediate peer is trusted.
+    Walk the chain from right to left and return the first untrusted address.
+    """
     client = request.client
-    return client.host if client is not None and client.host else "unknown"
+    if client is None or not client.host:
+        return "unknown"
+
+    try:
+        peer = ipaddress.ip_address(client.host)
+    except ValueError:
+        return "unknown"
+
+    trusted_networks = get_settings().parsed_trusted_proxy_networks
+    if not any(peer in network for network in trusted_networks):
+        return str(peer)
+
+    forwarded_for = request.headers.get("x-forwarded-for")
+    if not forwarded_for:
+        return str(peer)
+
+    try:
+        chain = [ipaddress.ip_address(item.strip()) for item in forwarded_for.split(",")]
+    except ValueError:
+        # Fail closed to the known peer instead of trusting a malformed header.
+        return str(peer)
+
+    if not chain:
+        return str(peer)
+
+    for address in reversed([*chain, peer]):
+        if not any(address in network for network in trusted_networks):
+            return str(address)
+
+    # All hops are trusted; the leftmost address is the best available client candidate.
+    return str(chain[0])

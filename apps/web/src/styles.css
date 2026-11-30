@@ -146,3 +146,32 @@ button,a{touch-action:manipulation}
 .password-toggle{position:absolute;right:8px;min-width:64px;min-height:36px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--primary);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .password-toggle:hover{background:var(--primary-soft)}
 .password-toggle:focus-visible{outline:3px solid var(--focus-ring,#71834f);outline-offset:2px}
+
+/* Dashboard visual insights */
+.insight-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:24px 0 30px}
+.insight-card{min-width:0;padding:21px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.insight-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:20px}
+.insight-heading h3{margin:7px 0 0;font:700 16px Manrope;letter-spacing:-.3px}
+.insight-period{padding:5px 8px;border-radius:7px;background:var(--surface-muted);color:var(--muted);font-size:10px;white-space:nowrap}
+.insight-empty{min-height:112px;display:flex;align-items:center;margin:0;color:var(--muted);font-size:12px;line-height:1.65}
+.spending-list,.account-overview{display:grid;gap:15px}
+.spending-item{display:grid;gap:7px}
+.spending-label,.account-overview-label{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.spending-label strong,.account-overview-label>strong{font-size:12px}
+.spending-label span{font-size:12px;font-weight:700;white-space:nowrap}
+.spending-item small{color:var(--muted);font-size:10px}
+.spending-track,.account-track{height:7px;overflow:hidden;border-radius:99px;background:var(--surface-muted)}
+.spending-track span,.account-track span{display:block;height:100%;border-radius:inherit;background:var(--primary);transition:width .25s ease}
+.account-overview-item{display:grid;gap:8px}
+.account-overview-label>div{min-width:0;display:grid;gap:4px}
+.account-overview-label>div strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.account-overview-label small{color:var(--muted);font-size:10px}
+.account-overview-label>strong{white-space:nowrap}
+.account-track .negative-fill{background:#c14d43}
+:root[data-theme=dark] .account-track .negative-fill{background:#ff9187}
+@media(max-width:700px){
+  .insight-grid{grid-template-columns:1fr;gap:12px;margin:20px 0 26px}
+  .insight-card{padding:17px}
+  .insight-heading{margin-bottom:17px}
+}
+

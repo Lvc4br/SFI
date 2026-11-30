@@ -1,10 +1,9 @@
 from collections import defaultdict
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
-import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
@@ -124,18 +123,19 @@ async def budget_performance_report(
     )
     items = []
     for budget in budgets.all():
+        month_start = datetime.strptime(period, "%Y-%m").replace(tzinfo=UTC)
+        if month_start.month == 12:
+            month_end = datetime(month_start.year + 1, 1, 1, tzinfo=UTC)
+        else:
+            month_end = datetime(month_start.year, month_start.month + 1, 1, tzinfo=UTC)
         spent = await session.scalar(
-            select(Transaction.amount)
-            .where(
+            select(func.coalesce(func.sum(Transaction.amount), 0)).where(
                 Transaction.user_id == user.id,
                 Transaction.category_id == budget.category_id,
                 Transaction.currency == budget.currency,
                 Transaction.transaction_type == "expense",
-                Transaction.occurred_at >= datetime.strptime(period, "%Y-%m").replace(tzinfo=UTC),
-                Transaction.occurred_at < (
-                    datetime.strptime(period, "%Y-%m").replace(tzinfo=UTC).replace(day=28)
-                    + __import__("datetime").timedelta(days=4)
-                ).replace(day=1),
+                Transaction.occurred_at >= month_start,
+                Transaction.occurred_at < month_end,
                 Transaction.transfer_id.is_(None),
             )
         )

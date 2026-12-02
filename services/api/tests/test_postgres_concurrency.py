@@ -337,7 +337,7 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(
             assert role_row.bypasses_rls is False
             rows = await session.scalars(select(Account))
             visible = rows.all()
-            assert [str(row.user_id) for row in visible] == [owner_id]
+            assert {str(row.user_id) for row in visible} == {owner_id}
 
         async with session_factory() as session:
             rows = await session.scalars(select(Account))

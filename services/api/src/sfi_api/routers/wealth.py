@@ -23,6 +23,14 @@ from sfi_api.schemas.debt_goal_patrimony import (
 
 router = APIRouter(prefix="/wealth", tags=["wealth"])
 
+def _same_instant(left: datetime, right: datetime) -> bool:
+    if left.tzinfo is None or left.utcoffset() is None:
+        left = left.replace(tzinfo=UTC)
+    if right.tzinfo is None or right.utcoffset() is None:
+        right = right.replace(tzinfo=UTC)
+    return left.astimezone(UTC) == right.astimezone(UTC)
+
+
 
 @router.post("/debts", response_model=DebtResponse, status_code=status.HTTP_201_CREATED)
 async def create_debt(
@@ -80,7 +88,7 @@ async def pay_debt(
             existing.debt_id != debt_id
             or existing.account_id != payload.account_id
             or existing.amount != payload.amount
-            or existing.paid_at != payload.paid_at
+            or not _same_instant(existing.paid_at, payload.paid_at)
         ):
             raise HTTPException(status_code=409, detail="Chave de idempotência reutilizada com outros dados.")
         response.status_code = status.HTTP_200_OK
@@ -195,7 +203,7 @@ async def contribute_to_goal(
         )
     )
     if existing is not None:
-        if existing.goal_id != goal_id or existing.amount != payload.amount or existing.occurred_at != payload.occurred_at:
+        if existing.goal_id != goal_id or existing.amount != payload.amount or not _same_instant(existing.occurred_at, payload.occurred_at):
             raise HTTPException(status_code=409, detail="Chave de idempotência reutilizada com outros dados.")
         response.status_code = status.HTTP_200_OK
         return GoalContributionResponse.model_validate(existing)

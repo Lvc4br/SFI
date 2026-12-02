@@ -179,6 +179,8 @@ async def create_savings_goal(
         )
         if account is None:
             raise HTTPException(status_code=404, detail="Conta vinculada à meta não encontrada.")
+        if account.account_type == "credit":
+            raise HTTPException(status_code=422, detail="Vincule a meta a uma conta de reserva, não a um cartão de crédito.")
         if account.currency != payload.currency:
             raise HTTPException(status_code=422, detail="A moeda da meta precisa corresponder à conta vinculada.")
     goal = SavingsGoal(user_id=user.id, **payload.model_dump())

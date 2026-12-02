@@ -280,3 +280,35 @@ def test_net_worth_includes_cash_accounts_and_credit_card_liability(test_client:
     assert brl["liabilities"] == "250.00"
     assert brl["debts"] == "0.00"
     assert brl["net_worth"] == "750.00"
+
+
+def test_existing_debt_can_start_with_lower_current_balance(test_client: TestClient) -> None:
+    headers = register(test_client, "wealth-existing-debt@example.com")
+    debt = test_client.post(
+        "/api/v1/wealth/debts",
+        headers=headers,
+        json={
+            "name": "Financiamento em andamento",
+            "debt_type": "vehicle",
+            "original_amount": "10000.00",
+            "current_balance": "7250.50",
+            "currency": "BRL",
+            "start_date": "2026-01-01",
+        },
+    )
+    assert debt.status_code == 201
+    assert debt.json()["original_amount"] == "10000.00"
+    assert debt.json()["current_balance"] == "7250.50"
+
+    invalid = test_client.post(
+        "/api/v1/wealth/debts",
+        headers=headers,
+        json={
+            "name": "Saldo inválido",
+            "debt_type": "other",
+            "original_amount": "100.00",
+            "current_balance": "101.00",
+            "start_date": "2026-01-01",
+        },
+    )
+    assert invalid.status_code == 422

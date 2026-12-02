@@ -7,7 +7,7 @@ type Goal = { id: string; name: string; target_amount: string; current_amount: s
 type Item = { id: string; item_type: "asset" | "liability"; name: string; category: string; current_value: string; currency: string; valuation_date: string; notes: string | null };
 type NetWorth = { as_of: string; totals_by_currency: { currency: string; assets: string; liabilities: string; debts: string; net_worth: string }[] };
 
-const moneyInput = (value: string) => value.trim().replace(/\./g, "").replace(",", ".");
+const moneyInput = (value: string) => value.trim().includes(",") ? value.trim().replace(/\./g, "").replace(",", ".") : value.trim();
 
 export function WealthPanel({ accounts, onRefresh }: { accounts: Account[]; onRefresh?: () => Promise<void> }) {
   const [debts, setDebts] = useState<Debt[]>([]);

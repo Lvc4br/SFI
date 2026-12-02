@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-from fastapi.testtest_client import TestClient
+from fastapi.testclient import TestClient
 
 
 def register(test_client: TestClient, email: str) -> dict[str, str]:

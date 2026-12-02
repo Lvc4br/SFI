@@ -15,7 +15,7 @@ Contas, categorias, receitas/despesas, transferências, orçamento, fluxo de cai
 Cursos, aulas, glossário, progresso, motor financeiro, calculadoras e avaliações. **Saída:** fórmulas validadas e conteúdo revisado.
 
 ## Fase 4 — Dívidas, metas e patrimônio
-Cartões, faturas, dívidas, parcelamentos, reservas, objetivos, ativos, passivos e relatórios básicos. **Saída:** valores reais, estimados e futuros claramente separados.
+Cartões, faturas, dívidas, parcelamentos, reservas, objetivos, ativos, passivos e relatórios básicos. **Progresso:** PR #70 implementa a fundação de cartões, compras parceladas, faturas, pagamentos parciais, migration 0014, RLS e testes API; ainda aguarda CI/revisão/merge e interface Web. **Pendências:** limites disponíveis e evolução de limite, estornos de compras/pagamentos, dívidas fora de cartão, metas/reservas, ativos/passivos e relatórios patrimoniais. **Saída:** valores reais, estimados e futuros claramente separados.
 
 ## Fase 5 — Compras e documentos fiscais
 Listas, produtos/variantes, upload, parser XML, OCR, revisão humana, despesas e histórico de preços. **Saída:** importação idempotente e conciliação correta.

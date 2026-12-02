@@ -179,7 +179,7 @@ As migrations PostgreSQL são verificadas na CI com um banco efêmero; não exec
 
 No Neon de desenvolvimento isolado `sfi-development/development`, as migrations estão aplicadas até `0013_rate_limit_buckets`, com RLS nas 13 tabelas e papel `sfi_runtime` provisionado. CI, testes PostgreSQL, Browser Session E2E e CodeQL passaram nos commits de integração. Isso ainda não comprova a operação de uma API hospedada com o papel runtime.
 
-Permanecem pendentes conciliação e importação de extratos, importação CSV/XLSX, leitura fiscal XML/OCR, ciclo completo de cartões e faturas, evolução temporal avançada dos relatórios, exclusão e retenção de dados, SMTP real, CIDRs do provedor, staging hospedado, teste operacional de backup/restauração e clientes Desktop/Mobile. O produto ainda não está pronto para beta público ou produção.
+A importação CSV genérica está disponível na `main`. O módulo de cartões, compras parceladas, faturas e pagamentos está em implementação na PR #70 (API, migration 0014, RLS e testes); a interface Web, conciliação bancária e mapeamento automático de extratos ainda precisam ser concluídos. Também permanecem pendentes importação XLSX, leitura fiscal XML/OCR, evolução temporal avançada dos relatórios, exclusão e retenção de dados, SMTP real, CIDRs do provedor, staging hospedado, teste operacional de backup/restauração e clientes Desktop/Mobile. O produto ainda não está pronto para beta público ou produção.
 
 ### Preservação funcional e estado do desenvolvimento
 

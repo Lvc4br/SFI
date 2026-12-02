@@ -14,7 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
-from sfi_api.models.finance import Account, Budget, Category, Transaction, Transfer
+from sfi_api.models.finance import (
+    Account,
+    Budget,
+    Category,
+    CreditCardInvoicePayment,
+    Transaction,
+    Transfer,
+)
 from sfi_api.models.recurrence import Recurrence
 from sfi_api.models.shopping import ShoppingListItem
 from sfi_api.models.transfer_reversal import TransferReversal
@@ -692,24 +699,19 @@ async def _budget_response(
     end = datetime(year + (month == 12), month % 12 + 1, 1, tzinfo=timezone).astimezone(UTC)
     net_spent = case(
         (Transaction.transaction_type == "expense", Transaction.amount),
-        (
-            (Transaction.transaction_type == "income")
-            & Transaction.reversal_of_transaction_id.is_not(None),
-            -Transaction.amount,
-        ),
         else_=Decimal("0.00"),
+    )
+    reversed_transactions = select(Transaction.reversal_of_transaction_id).where(
+        Transaction.user_id == user_id,
+        Transaction.reversal_of_transaction_id.is_not(None),
     )
     spent = await session.scalar(
         select(func.coalesce(func.sum(net_spent), 0)).where(
             Transaction.user_id == user_id,
             Transaction.category_id == budget.category_id,
-            (
-                (Transaction.transaction_type == "expense")
-                | (
-                    (Transaction.transaction_type == "income")
-                    & Transaction.reversal_of_transaction_id.is_not(None)
-                )
-            ),
+            Transaction.transaction_type == "expense",
+            Transaction.reversal_of_transaction_id.is_(None),
+            Transaction.id.not_in(reversed_transactions),
             Transaction.currency == budget.currency,
             Transaction.occurred_at >= start,
             Transaction.occurred_at < end,
@@ -1018,6 +1020,14 @@ async def reverse_transfer(
             detail="O histórico da transferência está inconsistente; estorno não realizado.",
         )
 
+    invoice_payment = await session.scalar(
+        select(CreditCardInvoicePayment).where(
+            CreditCardInvoicePayment.user_id == user_id,
+            CreditCardInvoicePayment.transfer_id == transfer.id,
+            CreditCardInvoicePayment.reversed_at.is_(None),
+        )
+    )
+
     occurred_at = datetime.now(UTC)
     reversal = TransferReversal(
         user_id=user_id,
@@ -1054,6 +1064,8 @@ async def reverse_transfer(
             occurred_at=occurred_at,
         )
         session.add_all([source_compensation, destination_compensation])
+        if invoice_payment is not None:
+            invoice_payment.reversed_at = occurred_at
         await session.commit()
         await session.refresh(reversal)
         await session.refresh(source_compensation)
@@ -1112,6 +1124,11 @@ async def reverse_transaction(
             detail=(
                 "Movimentações de transferência devem ser estornadas pelo fluxo de transferência."
             ),
+        )
+    if original.idempotency_key.startswith("card-purchase:"):
+        raise HTTPException(
+            status_code=409,
+            detail="O estorno de compras no cartão exige o fluxo de ajuste da fatura, ainda não disponível.",
         )
     existing = await session.scalar(
         select(Transaction).where(

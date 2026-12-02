@@ -46,11 +46,11 @@ Adicionar um domínio de cartão de crédito integrado ao livro financeiro exist
 
 ## Modelo persistente proposto
 
-1. `credit_cards`: `id`, `user_id`, `account_id`, `credit_limit`, `closing_day`, `due_day`, `is_active`, timestamps; unique por conta e FKs compostas de propriedade.
-2. `credit_card_purchases`: `id`, `user_id`, `card_id`, `transaction_id`, `description`, `total_amount`, `purchase_date`, `installment_count`, `category_id`, `idempotency_key`; uma movimentação de despesa vinculada.
-3. `credit_card_installments`: `id`, `user_id`, `purchase_id`, `invoice_id`, `installment_number`, `amount`, `due_date`, status; unique por compra e número.
-4. `credit_card_invoices`: `id`, `user_id`, `card_id`, `period_start`, `period_end`, `closing_date`, `due_date`, moeda e timestamps; unique por cartão e ciclo.
-5. `credit_card_invoice_payments`: `id`, `user_id`, `invoice_id`, `transfer_id`, `amount`, `idempotency_key`, timestamps; vínculo único com transferência e FKs compostas.
+1. `credit_cards`: `id`, `user_id`, `account_id`, `name`, `credit_limit`, `closing_day`, `due_day`, `timezone` e `created_at`; unique por conta e FKs compostas de propriedade.
+2. `credit_card_purchases`: `id`, `user_id`, `credit_card_id`, `category_id`, `description`, `amount`, `installments_count`, `currency`, `purchased_at`, `idempotency_key`; uma movimentação de despesa é criada no livro financeiro.
+3. `credit_card_installments`: `id`, `user_id`, `purchase_id`, `invoice_id`, `installment_number`, `amount`; unique por compra e número.
+4. `credit_card_invoices`: `id`, `user_id`, `credit_card_id`, `period_start`, `period_end`, `due_date`, `closed_at`; unique por cartão e ciclo.
+5. `credit_card_invoice_payments`: `id`, `user_id`, `invoice_id`, `transfer_id`, `amount`, `paid_at`; vínculo único com transferência e FKs compostas. A chave de idempotência é armazenada na transferência associada.
 
 Nomes e detalhes finais podem mudar na implementação após verificar o esquema real das reversões e transferências. Todas as tabelas de propriedade do usuário devem receber RLS ENABLE + FORCE e policy `sfi_user_isolation` na mesma migration, além de entrar no verificador de readiness (`RLS_REQUIRED_TABLES`) e nos testes PostgreSQL.
 
@@ -69,13 +69,11 @@ Nomes e detalhes finais podem mudar na implementação após verificar o esquema
 
 ## API planejada
 
-- `POST/GET/PATCH /finance/credit-cards`
-- `GET /finance/credit-cards/{card_id}/invoices`
-- `GET /finance/credit-cards/{card_id}/invoices/{invoice_id}`
-- `POST /finance/credit-cards/{card_id}/purchases`
-- `POST /finance/credit-cards/{card_id}/invoices/{invoice_id}/payments`
-- `POST /finance/credit-card-purchases/{purchase_id}/reverse`
-- `POST /finance/credit-card-invoice-payments/{payment_id}/reverse`
+- Implementados na PR #70: `POST/GET /api/v1/credit-cards`.
+- Implementado: `POST /api/v1/credit-cards/{card_id}/purchases`.
+- Implementado: `GET /api/v1/credit-cards/{card_id}/invoices`.
+- Implementado: `POST /api/v1/credit-cards/{card_id}/invoices/{invoice_id}/payments`.
+- Pendentes: edição/arquivamento de cartões, estorno auditável de compra e ajustes de fatura fechada. Pagamentos de fatura usam a reversão compensatória de transferência existente; a reversão atual também retira o pagamento do saldo quitado da fatura.
 
 ## Plano de implementação e saída
 
@@ -88,4 +86,4 @@ Nomes e detalhes finais podem mudar na implementação após verificar o esquema
 7. Criar interface web responsiva para cartão, ciclo atual, limite usado/disponível, faturas, parcelas e pagamento parcial/total.
 8. Atualizar documentação, OpenAPI e roadmap.
 
-A fase só será considerada concluída quando as invariantes acima estiverem cobertas por testes e os fluxos completos forem aprovados no CI. Esta especificação não representa uma implementação funcional ainda.
+A implementação inicial está em andamento na PR #70. Ela inclui migration 0014, modelos SQLAlchemy, RLS, endpoints de cartão/compra/fatura/itens/pagamento e testes API. A reversão compensatória de uma transferência de pagamento restaura o saldo pendente da fatura; o estorno genérico de uma compra de cartão é bloqueado até existir um fluxo de ajuste auditável. Permanecem fora deste primeiro corte: interface Web, estornos de compra/pagamento, ajustes auditáveis de fatura fechada e integração automática de extratos. A fase só será considerada concluída quando as invariantes acima estiverem cobertas por testes, a interface estiver integrada e os fluxos completos forem aprovados no CI.

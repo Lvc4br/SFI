@@ -15,7 +15,7 @@ from sfi_api.database import (
     set_password_reset_context,
     set_tenant_context,
 )
-from sfi_api.models.finance import Account
+from sfi_api.models.finance import Account, CreditCard
 from sfi_api.models.password_reset_token import PasswordResetToken
 from sfi_api.models.user import User
 
@@ -279,8 +279,50 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(
         assert owner_account.status_code == 201
         assert other_account.status_code == 201
 
+        owner_credit_account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=owner_headers,
+            json={"name": "Cartão privado A", "account_type": "credit"},
+        )
+        other_credit_account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=other_headers,
+            json={"name": "Cartão privado B", "account_type": "credit"},
+        )
+        owner_card = await client.post(
+            "/api/v1/credit-cards",
+            headers=owner_headers,
+            json={
+                "account_id": owner_credit_account.json()["id"],
+                "name": "Cartão privado A",
+                "credit_limit": "2000.00",
+                "closing_day": 20,
+                "due_day": 5,
+            },
+        )
+        other_card = await client.post(
+            "/api/v1/credit-cards",
+            headers=other_headers,
+            json={
+                "account_id": other_credit_account.json()["id"],
+                "name": "Cartão privado B",
+                "credit_limit": "3000.00",
+                "closing_day": 20,
+                "due_day": 5,
+            },
+        )
+        assert owner_card.status_code == 201
+        assert other_card.status_code == 201
+        assert (await client.get("/api/v1/credit-cards", headers=owner_headers)).json()[0]["id"] == owner_card.json()["id"]
+        assert (await client.get("/api/v1/credit-cards", headers=other_headers)).json()[0]["id"] == other_card.json()["id"]
+
         async with session_factory() as session:
             session.info["user_id"] = owner_id
+            visible_cards = (await session.scalars(select(CreditCard))).all()
+            assert [str(row.id) for row in visible_cards] == [owner_card.json()["id"]]
+
+        async with session_factory() as session:
+            await set_tenant_context(session, owner_id)
             role = await session.execute(
                 text(
                     """
@@ -295,7 +337,7 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(
             assert role_row.bypasses_rls is False
             rows = await session.scalars(select(Account))
             visible = rows.all()
-            assert [str(row.user_id) for row in visible] == [owner_id]
+            assert {str(row.user_id) for row in visible} == {owner_id}
 
         async with session_factory() as session:
             rows = await session.scalars(select(Account))

@@ -11,7 +11,7 @@ from sfi_api.models.finance import (
     Transaction,
     Transfer,
 )
-from sfi_api.models.password_reset_token import PasswordResetToken
+from sfi_api.models.debt_goal_patrimony import (\n    Debt,\n    DebtPayment,\n    GoalContribution,\n    PatrimonyItem,\n    SavingsGoal,\n)\nfrom sfi_api.models.password_reset_token import PasswordResetToken
 from sfi_api.models.rate_limit_bucket import RateLimitBucket
 from sfi_api.models.recurrence import Recurrence
 from sfi_api.models.refresh_token import RefreshToken
@@ -29,7 +29,7 @@ __all__ = [
     "CreditCardInvoice",
     "CreditCardInvoicePayment",
     "CreditCardInstallment",
-    "CreditCardPurchase",
+    "CreditCardPurchase",\n    "Debt",\n    "DebtPayment",\n    "GoalContribution",\n    "PatrimonyItem",\n    "SavingsGoal",
     "RateLimitBucket",
     "Recurrence",
     "PasswordResetToken",

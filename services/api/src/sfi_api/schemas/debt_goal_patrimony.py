@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class DebtCreate(BaseModel):
@@ -11,6 +11,7 @@ class DebtCreate(BaseModel):
     creditor: str | None = Field(default=None, max_length=100)
     debt_type: Literal["personal_loan", "student_loan", "vehicle", "mortgage", "tax", "other"]
     original_amount: Decimal = Field(gt=0, max_digits=18, decimal_places=2)
+    current_balance: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=2)
     currency: str = Field(default="BRL", pattern=r"^[A-Z]{3}$")
     interest_rate_apr: Decimal | None = Field(default=None, ge=0, max_digits=8, decimal_places=4)
     due_day: int | None = Field(default=None, ge=1, le=31)
@@ -24,6 +25,12 @@ class DebtCreate(BaseModel):
         if not value:
             raise ValueError("Informe o nome da dívida.")
         return value
+
+    @model_validator(mode="after")
+    def validate_current_balance(self):
+        if self.current_balance is not None and self.current_balance > self.original_amount:
+            raise ValueError("O saldo atual não pode superar o valor original da dívida.")
+        return self
 
 
 class DebtResponse(BaseModel):

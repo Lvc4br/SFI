@@ -73,6 +73,7 @@ class DebtPaymentResponse(BaseModel):
     transaction_id: uuid.UUID
     amount: Decimal
     paid_at: datetime
+    reversed_at: datetime | None
 
 
 class SavingsGoalCreate(BaseModel):

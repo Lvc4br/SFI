@@ -20,6 +20,7 @@ export function WealthPanel({ accounts, onRefresh }: { accounts: Account[]; onRe
   const [debtName, setDebtName] = useState("");
   const [debtType, setDebtType] = useState("personal_loan");
   const [debtAmount, setDebtAmount] = useState("");
+  const [debtCurrentBalance, setDebtCurrentBalance] = useState("");
   const [debtCreditor, setDebtCreditor] = useState("");
   const [debtApr, setDebtApr] = useState("");
   const [debtDueDay, setDebtDueDay] = useState("");
@@ -82,17 +83,20 @@ export function WealthPanel({ accounts, onRefresh }: { accounts: Account[]; onRe
         <form className="transaction-form" onSubmit={e => { e.preventDefault(); void submit(async () => {
           await request("/wealth/debts", { method: "POST", body: JSON.stringify({
             name: debtName.trim(), creditor: debtCreditor.trim() || null, debt_type: debtType,
-            original_amount: moneyInput(debtAmount), currency: "BRL",
+            original_amount: moneyInput(debtAmount),
+            current_balance: debtCurrentBalance ? moneyInput(debtCurrentBalance) : null,
+            currency: "BRL",
             interest_rate_apr: debtApr ? moneyInput(debtApr) : null,
             due_day: debtDueDay ? Number(debtDueDay) : null,
             start_date: new Date().toISOString().slice(0, 10),
           })});
-          setDebtName(""); setDebtCreditor(""); setDebtAmount(""); setDebtApr(""); setDebtDueDay("");
+          setDebtName(""); setDebtCreditor(""); setDebtAmount(""); setDebtCurrentBalance(""); setDebtApr(""); setDebtDueDay("");
         }, "Dívida cadastrada."); }}>
           <label>Descrição<input required maxLength={100} value={debtName} onChange={e => setDebtName(e.target.value)} placeholder="Ex.: Empréstimo pessoal"/></label>
           <label>Credor (opcional)<input maxLength={100} value={debtCreditor} onChange={e => setDebtCreditor(e.target.value)} placeholder="Banco ou instituição"/></label>
           <label>Tipo<select value={debtType} onChange={e => setDebtType(e.target.value)}><option value="personal_loan">Empréstimo pessoal</option><option value="student_loan">Estudantil</option><option value="vehicle">Veículo</option><option value="mortgage">Imobiliário</option><option value="tax">Imposto</option><option value="other">Outro</option></select></label>
-          <label>Saldo inicial (R$)<input required inputMode="decimal" value={debtAmount} onChange={e => setDebtAmount(e.target.value)} placeholder="0,00"/></label>
+          <label>Valor original (R$)<input required inputMode="decimal" value={debtAmount} onChange={e => setDebtAmount(e.target.value)} placeholder="0,00"/></label>
+          <label>Saldo atual (R$) · opcional<input inputMode="decimal" value={debtCurrentBalance} onChange={e => setDebtCurrentBalance(e.target.value)} placeholder="Igual ao valor original"/></label>
           <label>Taxa anual APR (%) · informativa<input inputMode="decimal" value={debtApr} onChange={e => setDebtApr(e.target.value)} placeholder="Ex.: 12,5"/></label>
           <label>Dia de vencimento<input type="number" min="1" max="31" value={debtDueDay} onChange={e => setDebtDueDay(e.target.value)} placeholder="Opcional"/></label>
           <button className="primary-button" disabled={busy}>Cadastrar dívida</button>

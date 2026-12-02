@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint, Numeric,
+    CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, Numeric,
     SmallInteger, String, UniqueConstraint, Uuid, func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -15,6 +15,7 @@ from sfi_api.models.base import Base
 class Debt(Base):
     __tablename__ = "debts"
     __table_args__ = (
+        Index("ix_debts_user_status_created", "user_id", "status", "created_at"),
         UniqueConstraint("id", "user_id", name="uq_debts_id_user"),
         CheckConstraint("original_amount > 0", name="ck_debts_original_positive"),
         CheckConstraint("current_balance >= 0 AND current_balance <= original_amount", name="ck_debts_balance_range"),
@@ -42,6 +43,7 @@ class Debt(Base):
 class DebtPayment(Base):
     __tablename__ = "debt_payments"
     __table_args__ = (
+        Index("ix_debt_payments_user_debt_paid", "user_id", "debt_id", "paid_at"),
         ForeignKeyConstraint(["debt_id", "user_id"], ["debts.id", "debts.user_id"], name="fk_debt_payments_debt_owner", ondelete="RESTRICT"),
         ForeignKeyConstraint(["account_id", "user_id"], ["accounts.id", "accounts.user_id"], name="fk_debt_payments_account_owner", ondelete="RESTRICT"),
         ForeignKeyConstraint(["transaction_id", "user_id"], ["transactions.id", "transactions.user_id"], name="fk_debt_payments_transaction_owner", ondelete="RESTRICT"),
@@ -64,6 +66,7 @@ class DebtPayment(Base):
 class SavingsGoal(Base):
     __tablename__ = "savings_goals"
     __table_args__ = (
+        Index("ix_savings_goals_user_status", "user_id", "status"),
         UniqueConstraint("id", "user_id", name="uq_savings_goals_id_user"),
         ForeignKeyConstraint(["target_account_id", "user_id"], ["accounts.id", "accounts.user_id"], name="fk_savings_goals_target_account_owner", ondelete="RESTRICT"),
         CheckConstraint("target_amount > 0", name="ck_savings_goals_target_positive"),
@@ -86,6 +89,7 @@ class SavingsGoal(Base):
 class GoalContribution(Base):
     __tablename__ = "goal_contributions"
     __table_args__ = (
+        Index("ix_goal_contributions_user_goal_date", "user_id", "goal_id", "occurred_at"),
         ForeignKeyConstraint(["goal_id", "user_id"], ["savings_goals.id", "savings_goals.user_id"], name="fk_goal_contributions_goal_owner", ondelete="RESTRICT"),
         UniqueConstraint("user_id", "idempotency_key", name="uq_goal_contribution_idempotency"),
         CheckConstraint("amount > 0", name="ck_goal_contributions_amount_positive"),
@@ -102,6 +106,7 @@ class GoalContribution(Base):
 class PatrimonyItem(Base):
     __tablename__ = "patrimony_items"
     __table_args__ = (
+        Index("ix_patrimony_items_user_valuation", "user_id", "valuation_date"),
         CheckConstraint("item_type IN ('asset','liability')", name="ck_patrimony_item_type"),
         CheckConstraint("current_value >= 0", name="ck_patrimony_value_nonnegative"),
     )

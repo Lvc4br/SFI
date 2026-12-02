@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -261,24 +261,30 @@ async def get_net_worth(
         select(Account).where(Account.user_id == user.id)
     )
     accounts = list(accounts_result.all())
-    transactions_result = await session.scalars(
-        select(Transaction).where(Transaction.user_id == user.id)
-    )
-    transactions = list(transactions_result.all())
-    account_types = {account.id: account.account_type for account in accounts}
-    balances = {account.id: account.opening_balance for account in accounts}
-    for transaction in transactions:
-        current = balances.get(transaction.account_id)
-        if current is None:
-            continue
-        is_credit = account_types[transaction.account_id] == "credit"
-        increases_balance = (
-            transaction.transaction_type == "expense"
-            if is_credit
-            else transaction.transaction_type == "income"
+    transaction_totals = await session.execute(
+        select(
+            Transaction.account_id,
+            func.coalesce(
+                func.sum(
+                    case(
+                        (Transaction.transaction_type == "income", Transaction.amount),
+                        else_=-Transaction.amount,
+                    )
+                ),
+                0,
+            ),
         )
-        balances[transaction.account_id] = (
-            current + transaction.amount if increases_balance else current - transaction.amount
+        .where(Transaction.user_id == user.id)
+        .group_by(Transaction.account_id)
+    )
+    net_by_account = {account_id: Decimal(amount) for account_id, amount in transaction_totals.all()}
+    balances = {}
+    for account in accounts:
+        net = net_by_account.get(account.id, Decimal("0.00"))
+        balances[account.id] = (
+            account.opening_balance - net
+            if account.account_type == "credit"
+            else account.opening_balance + net
         )
     totals: dict[str, dict[str, Decimal]] = defaultdict(
         lambda: {"assets": Decimal("0.00"), "liabilities": Decimal("0.00"), "debts": Decimal("0.00")}

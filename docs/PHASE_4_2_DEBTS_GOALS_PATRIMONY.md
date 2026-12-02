@@ -1,8 +1,9 @@
 # Fase 4.2 — Dívidas, metas e patrimônio
 
 ## Dívidas
-- O saldo inicial é igual ao valor original.
-- Pagamentos são lançamentos de despesa vinculados à conta de pagamento e à dívida.
+- O saldo atual pode ser informado ao cadastrar uma dívida existente; por padrão, começa igual ao valor original e não pode superá-lo.
+- Pagamentos são lançamentos de despesa vinculados à conta de pagamento e à dívida; o saldo é reduzido atomicamente.
+- O estorno da despesa restaura o saldo da dívida e marca o pagamento original como revertido.
 - O saldo é reduzido atomicamente; pagamento acima do saldo é recusado.
 - A chave de idempotência impede débito duplicado em retries.
 - A dívida passa a paid quando o saldo chega a zero.
@@ -16,7 +17,7 @@
 
 ## Patrimônio
 - Itens podem ser ativos ou passivos, com valor, moeda e data de avaliação.
-- O patrimônio líquido é calculado por moeda: saldos positivos de contas bancárias/carteiras e ativos manuais, menos saldos negativos de contas e cartões de crédito, passivos manuais e saldos das dívidas cadastradas.
+- O patrimônio líquido é calculado por moeda: saldos positivos de contas bancárias/carteiras e ativos manuais, menos saldos negativos de contas não crédito, saldos devedores de contas de crédito, passivos manuais e saldos das dívidas cadastradas.
 - Dívidas ativas e pagas são incluídas com o saldo atual; dívidas arquivadas são omitidas.
 - Não registre novamente como ativo manual o saldo de uma conta bancária/carteira nem como passivo manual o saldo de um cartão ou dívida já cadastrado; isso duplicaria valores.
 - Avaliações são informadas pelo usuário; não há cotação automática nesta etapa.

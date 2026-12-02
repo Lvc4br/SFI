@@ -119,6 +119,11 @@ def upgrade() -> None:
         sa.CheckConstraint("item_type IN ('asset','liability')", name="ck_patrimony_item_type"),
         sa.CheckConstraint("current_value >= 0", name="ck_patrimony_value_nonnegative"),
     )
+    op.create_index("ix_debts_user_status_created", "debts", ["user_id", "status", "created_at"])
+    op.create_index("ix_debt_payments_user_debt_paid", "debt_payments", ["user_id", "debt_id", "paid_at"])
+    op.create_index("ix_savings_goals_user_status", "savings_goals", ["user_id", "status"])
+    op.create_index("ix_goal_contributions_user_goal_date", "goal_contributions", ["user_id", "goal_id", "occurred_at"])
+    op.create_index("ix_patrimony_items_user_valuation", "patrimony_items", ["user_id", "valuation_date"])
     for table in TENANT_TABLES:
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
         op.execute(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")

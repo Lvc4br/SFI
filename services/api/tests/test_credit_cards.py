@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 from fastapi.testclient import TestClient
 
 
-def _register(client: TestClient, email: str) -> dict[str, str]:
-    response = client.post(
+def _register(test_client: TestClient, email: str) -> dict[str, str]:
+    response = test_client.post(
         "/api/v1/auth/register",
         json={"email": email, "password": "SenhaTeste123"},
     )
@@ -12,14 +12,14 @@ def _register(client: TestClient, email: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-def _create_card(client: TestClient, headers: dict[str, str]):
-    account = client.post(
+def _create_card(test_client: TestClient, headers: dict[str, str]):
+    account = test_client.post(
         "/api/v1/finance/accounts",
         headers=headers,
         json={"name": "Cartão principal", "account_type": "credit"},
     )
     assert account.status_code == 201
-    card = client.post(
+    card = test_client.post(
         "/api/v1/credit-cards",
         headers=headers,
         json={
@@ -35,17 +35,17 @@ def _create_card(client: TestClient, headers: dict[str, str]):
     return account.json(), card.json()
 
 
-def test_credit_card_purchase_splits_exact_cents_and_creates_invoices(client):
-    headers = _register(client, "credit-card-owner@example.com")
-    _, card = _create_card(client, headers)
-    category = client.post(
+def test_credit_card_purchase_splits_exact_cents_and_creates_invoices(test_client):
+    headers = _register(test_client, "credit-card-owner@example.com")
+    _, card = _create_card(test_client, headers)
+    category = test_client.post(
         "/api/v1/finance/categories",
         headers=headers,
         json={"name": "Eletrônicos", "category_type": "expense"},
     )
     assert category.status_code == 201
 
-    purchase = client.post(
+    purchase = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/purchases",
         headers=headers,
         json={
@@ -59,7 +59,7 @@ def test_credit_card_purchase_splits_exact_cents_and_creates_invoices(client):
     )
     assert purchase.status_code == 201
     assert purchase.json()["amount"] == "100.00"
-    retry_purchase = client.post(
+    retry_purchase = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/purchases",
         headers=headers,
         json={
@@ -74,7 +74,7 @@ def test_credit_card_purchase_splits_exact_cents_and_creates_invoices(client):
     assert retry_purchase.status_code == 200
     assert retry_purchase.json()["id"] == purchase.json()["id"]
 
-    invoices = client.get(
+    invoices = test_client.get(
         f"/api/v1/credit-cards/{card['id']}/invoices",
         headers=headers,
     )
@@ -87,7 +87,7 @@ def test_credit_card_purchase_splits_exact_cents_and_creates_invoices(client):
     ]
     assert sum(float(invoice["total_amount"]) for invoice in invoices.json()) == 100.0
     first_invoice = invoices.json()[0]
-    lines = client.get(
+    lines = test_client.get(
         f"/api/v1/credit-cards/{card['id']}/invoices/{first_invoice['id']}/installments",
         headers=headers,
     )
@@ -96,17 +96,17 @@ def test_credit_card_purchase_splits_exact_cents_and_creates_invoices(client):
     assert lines.json()[0]["description"] == "Notebook"
 
 
-def test_invoice_partial_payment_is_a_transfer_not_a_second_expense(client):
-    headers = _register(client, "credit-card-payment@example.com")
-    _, card = _create_card(client, headers)
-    bank = client.post(
+def test_invoice_partial_payment_is_a_transfer_not_a_second_expense(test_client):
+    headers = _register(test_client, "credit-card-payment@example.com")
+    _, card = _create_card(test_client, headers)
+    bank = test_client.post(
         "/api/v1/finance/accounts",
         headers=headers,
         json={"name": "Conta corrente", "account_type": "checking", "opening_balance": "1000.00"},
     )
     assert bank.status_code == 201
 
-    purchase = client.post(
+    purchase = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/purchases",
         headers=headers,
         json={
@@ -118,10 +118,10 @@ def test_invoice_partial_payment_is_a_transfer_not_a_second_expense(client):
         },
     )
     assert purchase.status_code == 201
-    invoices = client.get(f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers)
+    invoices = test_client.get(f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers)
     invoice = invoices.json()[0]
 
-    payment = client.post(
+    payment = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/payments",
         headers=headers,
         json={
@@ -134,7 +134,7 @@ def test_invoice_partial_payment_is_a_transfer_not_a_second_expense(client):
     assert payment.status_code == 201
     assert payment.json()["outstanding_amount"] == "80.00"
     assert payment.json()["status"] == "partially_paid"
-    overpayment = client.post(
+    overpayment = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/payments",
         headers=headers,
         json={
@@ -146,14 +146,14 @@ def test_invoice_partial_payment_is_a_transfer_not_a_second_expense(client):
     )
     assert overpayment.status_code == 422
 
-    transactions = client.get("/api/v1/finance/transactions", headers=headers)
+    transactions = test_client.get("/api/v1/finance/transactions", headers=headers)
     assert transactions.status_code == 200
     purchase_expenses = [
         item for item in transactions.json()
         if item["description"] == "Compra à vista" and item["transfer_id"] is None
     ]
     assert len(purchase_expenses) == 1
-    retry = client.post(
+    retry = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/payments",
         headers=headers,
         json={
@@ -164,7 +164,7 @@ def test_invoice_partial_payment_is_a_transfer_not_a_second_expense(client):
         },
     )
     assert retry.status_code == 200
-    conflicting_retry = client.post(
+    conflicting_retry = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/payments",
         headers=headers,
         json={
@@ -176,13 +176,13 @@ def test_invoice_partial_payment_is_a_transfer_not_a_second_expense(client):
     )
     assert conflicting_retry.status_code == 409
 
-    reversed_payment = client.post(
+    reversed_payment = test_client.post(
         f"/api/v1/finance/transfers/{payment.json()['transfer_id']}/reverse",
         headers=headers,
         params={"idempotency_key": "card-payment-reversal-001"},
     )
     assert reversed_payment.status_code == 201
-    refreshed_invoices = client.get(
+    refreshed_invoices = test_client.get(
         f"/api/v1/credit-cards/{card['id']}/invoices",
         headers=headers,
     )
@@ -191,13 +191,13 @@ def test_invoice_partial_payment_is_a_transfer_not_a_second_expense(client):
     assert refreshed_invoice["outstanding_amount"] == "120.00"
 
 
-def test_credit_card_and_invoice_data_are_isolated_between_users(client):
-    owner_headers = _register(client, "credit-card-private@example.com")
-    other_headers = _register(client, "credit-card-other@example.com")
-    _, card = _create_card(client, owner_headers)
+def test_credit_card_and_invoice_data_are_isolated_between_users(test_client):
+    owner_headers = _register(test_client, "credit-card-private@example.com")
+    other_headers = _register(test_client, "credit-card-other@example.com")
+    _, card = _create_card(test_client, owner_headers)
 
-    assert client.get("/api/v1/credit-cards", headers=other_headers).json() == []
-    foreign_purchase = client.post(
+    assert test_client.get("/api/v1/credit-cards", headers=other_headers).json() == []
+    foreign_purchase = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/purchases",
         headers=other_headers,
         json={
@@ -210,14 +210,14 @@ def test_credit_card_and_invoice_data_are_isolated_between_users(client):
     assert foreign_purchase.status_code == 404
 
 
-def test_credit_card_rejects_non_credit_account_and_income_category(client):
-    headers = _register(client, "credit-card-validation@example.com")
-    cash = client.post(
+def test_credit_card_rejects_non_credit_account_and_income_category(test_client):
+    headers = _register(test_client, "credit-card-validation@example.com")
+    cash = test_client.post(
         "/api/v1/finance/accounts",
         headers=headers,
         json={"name": "Dinheiro", "account_type": "cash"},
     )
-    invalid_card = client.post(
+    invalid_card = test_client.post(
         "/api/v1/credit-cards",
         headers=headers,
         json={
@@ -230,13 +230,13 @@ def test_credit_card_rejects_non_credit_account_and_income_category(client):
     )
     assert invalid_card.status_code == 422
 
-    _, card = _create_card(client, headers)
-    income = client.post(
+    _, card = _create_card(test_client, headers)
+    income = test_client.post(
         "/api/v1/finance/categories",
         headers=headers,
         json={"name": "Salário", "category_type": "income"},
     )
-    invalid_purchase = client.post(
+    invalid_purchase = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/purchases",
         headers=headers,
         json={
@@ -249,10 +249,10 @@ def test_credit_card_rejects_non_credit_account_and_income_category(client):
     assert invalid_purchase.status_code == 422
 
 
-def test_credit_card_rejects_purchase_above_available_limit(client):
-    headers = _register(client, "credit-card-limit@example.com")
-    _, card = _create_card(client, headers)
-    rejected = client.post(
+def test_credit_card_rejects_purchase_above_available_limit(test_client):
+    headers = _register(test_client, "credit-card-limit@example.com")
+    _, card = _create_card(test_client, headers)
+    rejected = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/purchases",
         headers=headers,
         json={
@@ -266,10 +266,10 @@ def test_credit_card_rejects_purchase_above_available_limit(client):
     assert "limite disponível" in rejected.json()["detail"]
 
 
-def test_card_purchase_cannot_use_generic_transaction_reversal(client):
-    headers = _register(client, "credit-card-reversal-guard@example.com")
-    _, card = _create_card(client, headers)
-    purchase = client.post(
+def test_card_purchase_cannot_use_generic_transaction_reversal(test_client):
+    headers = _register(test_client, "credit-card-reversal-guard@example.com")
+    _, card = _create_card(test_client, headers)
+    purchase = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/purchases",
         headers=headers,
         json={
@@ -280,12 +280,12 @@ def test_card_purchase_cannot_use_generic_transaction_reversal(client):
         },
     )
     assert purchase.status_code == 201
-    transactions = client.get("/api/v1/finance/transactions", headers=headers)
+    transactions = test_client.get("/api/v1/finance/transactions", headers=headers)
     purchase_transaction = next(
         item for item in transactions.json()
         if item["description"] == "Compra protegida"
     )
-    reversal = client.post(
+    reversal = test_client.post(
         f"/api/v1/finance/transactions/{purchase_transaction['id']}/reverse",
         headers=headers,
         params={"idempotency_key": "card-reversal-guard-reverse-001"},
@@ -293,9 +293,9 @@ def test_card_purchase_cannot_use_generic_transaction_reversal(client):
     assert reversal.status_code == 409
 
 
-def test_credit_card_available_limit_includes_opening_balance(client):
-    headers = _register(client, "credit-card-opening-balance@example.com")
-    account = client.post(
+def test_credit_card_available_limit_includes_opening_balance(test_client):
+    headers = _register(test_client, "credit-card-opening-balance@example.com")
+    account = test_client.post(
         "/api/v1/finance/accounts",
         headers=headers,
         json={
@@ -305,7 +305,7 @@ def test_credit_card_available_limit_includes_opening_balance(client):
         },
     )
     assert account.status_code == 201
-    card = client.post(
+    card = test_client.post(
         "/api/v1/credit-cards",
         headers=headers,
         json={
@@ -317,7 +317,7 @@ def test_credit_card_available_limit_includes_opening_balance(client):
         },
     )
     assert card.status_code == 201
-    rejected = client.post(
+    rejected = test_client.post(
         f"/api/v1/credit-cards/{card.json()['id']}/purchases",
         headers=headers,
         json={

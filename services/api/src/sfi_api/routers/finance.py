@@ -699,24 +699,19 @@ async def _budget_response(
     end = datetime(year + (month == 12), month % 12 + 1, 1, tzinfo=timezone).astimezone(UTC)
     net_spent = case(
         (Transaction.transaction_type == "expense", Transaction.amount),
-        (
-            (Transaction.transaction_type == "income")
-            & Transaction.reversal_of_transaction_id.is_not(None),
-            -Transaction.amount,
-        ),
         else_=Decimal("0.00"),
+    )
+    reversed_transactions = select(Transaction.reversal_of_transaction_id).where(
+        Transaction.user_id == user_id,
+        Transaction.reversal_of_transaction_id.is_not(None),
     )
     spent = await session.scalar(
         select(func.coalesce(func.sum(net_spent), 0)).where(
             Transaction.user_id == user_id,
             Transaction.category_id == budget.category_id,
-            (
-                (Transaction.transaction_type == "expense")
-                | (
-                    (Transaction.transaction_type == "income")
-                    & Transaction.reversal_of_transaction_id.is_not(None)
-                )
-            ),
+            Transaction.transaction_type == "expense",
+            Transaction.reversal_of_transaction_id.is_(None),
+            Transaction.id.not_in(reversed_transactions),
             Transaction.currency == budget.currency,
             Transaction.occurred_at >= start,
             Transaction.occurred_at < end,

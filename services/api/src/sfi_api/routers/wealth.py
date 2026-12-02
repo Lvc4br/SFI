@@ -257,12 +257,39 @@ async def get_net_worth(
     )
     items = list(items_result.all())
     debts = list(debt_result.all())
+    accounts_result = await session.scalars(
+        select(Account).where(Account.user_id == user.id)
+    )
+    accounts = list(accounts_result.all())
+    transactions_result = await session.scalars(
+        select(Transaction).where(Transaction.user_id == user.id)
+    )
+    transactions = list(transactions_result.all())
+    balances = {account.id: account.opening_balance for account in accounts}
+    for transaction in transactions:
+        current = balances.get(transaction.account_id)
+        if current is not None:
+            if transaction.transaction_type == "income":
+                balances[transaction.account_id] = current + transaction.amount
+            else:
+                balances[transaction.account_id] = current - transaction.amount
     totals: dict[str, dict[str, Decimal]] = defaultdict(
         lambda: {"assets": Decimal("0.00"), "liabilities": Decimal("0.00"), "debts": Decimal("0.00")}
     )
     for item in items:
         key = item.currency
         totals[key]["assets" if item.item_type == "asset" else "liabilities"] += item.current_value
+    for account in accounts:
+        balance = balances[account.id]
+        if account.account_type == "credit":
+            if balance >= 0:
+                totals[account.currency]["liabilities"] += balance
+            else:
+                totals[account.currency]["assets"] += -balance
+        elif balance >= 0:
+            totals[account.currency]["assets"] += balance
+        else:
+            totals[account.currency]["liabilities"] += -balance
     for debt in debts:
         totals[debt.currency]["debts"] += debt.current_balance
     currency_totals = [

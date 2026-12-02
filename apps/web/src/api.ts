@@ -9,7 +9,7 @@ export const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "inicio", label: "Início", icon: "⌂" },
   { id: "movimentacoes", label: "Movimentações", icon: "↕" },
   { id: "cartoes", label: "Cartões", icon: "▣" },
-  { id: "patrimonio", label: "Dívidas e metas", icon: "◈" },
+  { id: "patrimonio", label: "Patrimônio", icon: "◈" },
   { id: "planejar", label: "Planejar", icon: "▤" },
   { id: "perfil", label: "Perfil", icon: "◎" },
 ];

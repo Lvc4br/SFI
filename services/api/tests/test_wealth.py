@@ -312,3 +312,24 @@ def test_existing_debt_can_start_with_lower_current_balance(test_client: TestCli
         },
     )
     assert invalid.status_code == 422
+
+
+def test_savings_goal_cannot_link_to_credit_account(test_client: TestClient) -> None:
+    headers = register(test_client, "wealth-goal-credit-account@example.com")
+    account = test_client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Cartão", "account_type": "credit"},
+    )
+    assert account.status_code == 201
+    response = test_client.post(
+        "/api/v1/wealth/goals",
+        headers=headers,
+        json={
+            "name": "Reserva",
+            "target_amount": "1000.00",
+            "currency": "BRL",
+            "target_account_id": account.json()["id"],
+        },
+    )
+    assert response.status_code == 422

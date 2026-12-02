@@ -40,8 +40,8 @@ async def create_debt(
 ) -> DebtResponse:
     debt = Debt(
         user_id=user.id,
-        current_balance=payload.original_amount,
-        **payload.model_dump(),
+        current_balance=payload.current_balance if payload.current_balance is not None else payload.original_amount,
+        **payload.model_dump(exclude={"current_balance"}),
     )
     session.add(debt)
     await session.commit()

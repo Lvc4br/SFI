@@ -38,9 +38,15 @@ async def create_debt(
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> DebtResponse:
+    initial_balance = (
+        payload.current_balance
+        if payload.current_balance is not None
+        else payload.original_amount
+    )
     debt = Debt(
         user_id=user.id,
-        current_balance=payload.current_balance if payload.current_balance is not None else payload.original_amount,
+        current_balance=initial_balance,
+        status="paid" if initial_balance == 0 else "active",
         **payload.model_dump(exclude={"current_balance"}),
     )
     session.add(debt)

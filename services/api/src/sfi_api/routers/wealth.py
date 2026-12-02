@@ -11,14 +11,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
-from sfi_api.models.debt_goal_patrimony import Debt, DebtPayment, GoalContribution, PatrimonyItem, SavingsGoal
+from sfi_api.models.debt_goal_patrimony import (
+    Debt,
+    DebtPayment,
+    GoalContribution,
+    PatrimonyItem,
+    SavingsGoal,
+)
 from sfi_api.models.finance import Account, Transaction
 from sfi_api.models.user import User
 from sfi_api.schemas.debt_goal_patrimony import (
-    DebtCreate, DebtPaymentCreate, DebtPaymentResponse, DebtResponse,
-    GoalContributionCreate, GoalContributionResponse, NetWorthCurrencyTotal,
-    NetWorthResponse, PatrimonyItemCreate, PatrimonyItemResponse,
-    SavingsGoalCreate, SavingsGoalResponse,
+    DebtCreate,
+    DebtPaymentCreate,
+    DebtPaymentResponse,
+    DebtResponse,
+    GoalContributionCreate,
+    GoalContributionResponse,
+    NetWorthCurrencyTotal,
+    NetWorthResponse,
+    PatrimonyItemCreate,
+    PatrimonyItemResponse,
+    SavingsGoalCreate,
+    SavingsGoalResponse,
 )
 
 router = APIRouter(prefix="/wealth", tags=["wealth"])

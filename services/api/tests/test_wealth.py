@@ -235,3 +235,48 @@ def test_reversing_debt_payment_restores_outstanding_balance(test_client: TestCl
     assert retry.json()["reversed_at"] is not None
     unchanged = test_client.get("/api/v1/wealth/debts", headers=headers).json()[0]
     assert unchanged["current_balance"] == "300.00"
+
+
+def test_net_worth_includes_cash_accounts_and_credit_card_liability(test_client: TestClient) -> None:
+    headers = register(test_client, "wealth-net-worth-accounts@example.com")
+    cash = test_client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta corrente", "account_type": "checking", "opening_balance": "1000.00"},
+    )
+    credit = test_client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Cartão", "account_type": "credit"},
+    )
+    assert cash.status_code == credit.status_code == 201
+    card = test_client.post(
+        "/api/v1/credit-cards",
+        headers=headers,
+        json={
+            "account_id": credit.json()["id"],
+            "name": "Cartão principal",
+            "credit_limit": "2000.00",
+            "closing_day": 25,
+            "due_day": 5,
+        },
+    )
+    assert card.status_code == 201
+    purchase = test_client.post(
+        f"/api/v1/credit-cards/{card.json()['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra no crédito",
+            "amount": "250.00",
+            "installments_count": 1,
+            "idempotency_key": "wealth-net-worth-card-purchase-001",
+        },
+    )
+    assert purchase.status_code == 201
+    response = test_client.get("/api/v1/wealth/net-worth", headers=headers)
+    assert response.status_code == 200
+    brl = response.json()["totals_by_currency"][0]
+    assert brl["assets"] == "1000.00"
+    assert brl["liabilities"] == "250.00"
+    assert brl["debts"] == "0.00"
+    assert brl["net_worth"] == "750.00"

@@ -15,6 +15,7 @@ from sfi_api.database import (
     set_password_reset_context,
     set_tenant_context,
 )
+from sfi_api.models.debt_goal_patrimony import Debt, PatrimonyItem, SavingsGoal
 from sfi_api.models.finance import Account, CreditCard
 from sfi_api.models.password_reset_token import PasswordResetToken
 from sfi_api.models.user import User
@@ -315,6 +316,52 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(
         assert other_card.status_code == 201
         assert (await client.get("/api/v1/credit-cards", headers=owner_headers)).json()[0]["id"] == owner_card.json()["id"]
         assert (await client.get("/api/v1/credit-cards", headers=other_headers)).json()[0]["id"] == other_card.json()["id"]
+
+        owner_debt = await client.post(
+            "/api/v1/wealth/debts",
+            headers=owner_headers,
+            json={"name": "Dívida privada A", "debt_type": "personal_loan", "original_amount": "100.00", "start_date": "2026-11-01"},
+        )
+        other_debt = await client.post(
+            "/api/v1/wealth/debts",
+            headers=other_headers,
+            json={"name": "Dívida privada B", "debt_type": "personal_loan", "original_amount": "200.00", "start_date": "2026-11-01"},
+        )
+        owner_goal = await client.post(
+            "/api/v1/wealth/goals",
+            headers=owner_headers,
+            json={"name": "Meta privada A", "target_amount": "500.00", "currency": "BRL"},
+        )
+        other_goal = await client.post(
+            "/api/v1/wealth/goals",
+            headers=other_headers,
+            json={"name": "Meta privada B", "target_amount": "600.00", "currency": "BRL"},
+        )
+        owner_asset = await client.post(
+            "/api/v1/wealth/patrimony",
+            headers=owner_headers,
+            json={"item_type": "asset", "name": "Bem privado A", "category": "other", "current_value": "1000.00", "valuation_date": "2026-11-01"},
+        )
+        other_asset = await client.post(
+            "/api/v1/wealth/patrimony",
+            headers=other_headers,
+            json={"item_type": "asset", "name": "Bem privado B", "category": "other", "current_value": "2000.00", "valuation_date": "2026-11-01"},
+        )
+        assert owner_debt.status_code == other_debt.status_code == 201
+        assert owner_goal.status_code == other_goal.status_code == 201
+        assert owner_asset.status_code == other_asset.status_code == 201
+        assert len((await client.get("/api/v1/wealth/debts", headers=owner_headers)).json()) == 1
+        assert len((await client.get("/api/v1/wealth/debts", headers=other_headers)).json()) == 1
+        assert len((await client.get("/api/v1/wealth/goals", headers=owner_headers)).json()) == 1
+        assert len((await client.get("/api/v1/wealth/goals", headers=other_headers)).json()) == 1
+        assert len((await client.get("/api/v1/wealth/patrimony", headers=owner_headers)).json()) == 1
+        assert len((await client.get("/api/v1/wealth/patrimony", headers=other_headers)).json()) == 1
+
+        async with session_factory() as session:
+            await set_tenant_context(session, owner_id)
+            assert {str(row.user_id) for row in (await session.scalars(select(Debt))).all()} == {owner_id}
+            assert {str(row.user_id) for row in (await session.scalars(select(SavingsGoal))).all()} == {owner_id}
+            assert {str(row.user_id) for row in (await session.scalars(select(PatrimonyItem))).all()} == {owner_id}
 
         async with session_factory() as session:
             session.info["user_id"] = owner_id

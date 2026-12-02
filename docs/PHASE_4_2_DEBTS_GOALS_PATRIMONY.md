@@ -16,9 +16,9 @@
 
 ## Patrimônio
 - Itens podem ser ativos ou passivos, com valor, moeda e data de avaliação.
-- O patrimônio líquido é calculado por moeda: ativos menos passivos manuais menos saldos das dívidas cadastradas.
+- O patrimônio líquido é calculado por moeda: saldos positivos de contas bancárias/carteiras e ativos manuais, menos saldos negativos de contas e cartões de crédito, passivos manuais e saldos das dívidas cadastradas.
 - Dívidas ativas e pagas são incluídas com o saldo atual; dívidas arquivadas são omitidas.
-- Não some novamente como passivo manual uma dívida já cadastrada no módulo de dívidas.
+- Não registre novamente como ativo manual o saldo de uma conta bancária/carteira nem como passivo manual o saldo de um cartão ou dívida já cadastrado; isso duplicaria valores.
 - Avaliações são informadas pelo usuário; não há cotação automática nesta etapa.
 
 ## Segurança
@@ -37,3 +37,6 @@
 - Pagamentos de dívidas são despesas vinculadas à conta escolhida e reduzem o saldo da dívida na mesma transação.
 - Aportes em metas são apenas acompanhamento de progresso e não movimentam contas.
 - Bens e passivos são avaliações informadas pelo usuário; histórico de avaliações e juros compostos ainda não são calculados.
+
+
+Os saldos das contas são derivados do saldo inicial mais receitas menos despesas registradas. Em contas de crédito, saldo positivo é tratado como passivo; em contas não crédito, saldo positivo é tratado como ativo. O cálculo não converte moedas entre si.

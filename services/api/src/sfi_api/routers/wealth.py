@@ -265,14 +265,21 @@ async def get_net_worth(
         select(Transaction).where(Transaction.user_id == user.id)
     )
     transactions = list(transactions_result.all())
+    account_types = {account.id: account.account_type for account in accounts}
     balances = {account.id: account.opening_balance for account in accounts}
     for transaction in transactions:
         current = balances.get(transaction.account_id)
-        if current is not None:
-            if transaction.transaction_type == "income":
-                balances[transaction.account_id] = current + transaction.amount
-            else:
-                balances[transaction.account_id] = current - transaction.amount
+        if current is None:
+            continue
+        is_credit = account_types[transaction.account_id] == "credit"
+        increases_balance = (
+            transaction.transaction_type == "expense"
+            if is_credit
+            else transaction.transaction_type == "income"
+        )
+        balances[transaction.account_id] = (
+            current + transaction.amount if increases_balance else current - transaction.amount
+        )
     totals: dict[str, dict[str, Decimal]] = defaultdict(
         lambda: {"assets": Decimal("0.00"), "liabilities": Decimal("0.00"), "debts": Decimal("0.00")}
     )

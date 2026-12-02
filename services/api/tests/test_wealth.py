@@ -1,9 +1,9 @@
 # ruff: noqa: E501
-from fastapi.testclient import TestClient
+from fastapi.testtest_client import TestClient
 
 
-def register(client: TestClient, email: str) -> dict[str, str]:
-    response = client.post(
+def register(test_client: TestClient, email: str) -> dict[str, str]:
+    response = test_client.post(
         "/api/v1/auth/register",
         json={"email": email, "password": "SenhaTeste123"},
     )
@@ -11,8 +11,8 @@ def register(client: TestClient, email: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-def create_account(client: TestClient, headers: dict[str, str], name: str) -> str:
-    response = client.post(
+def create_account(test_client: TestClient, headers: dict[str, str], name: str) -> str:
+    response = test_client.post(
         "/api/v1/finance/accounts",
         headers=headers,
         json={"name": name, "account_type": "checking", "opening_balance": "1000.00"},
@@ -21,10 +21,10 @@ def create_account(client: TestClient, headers: dict[str, str], name: str) -> st
     return response.json()["id"]
 
 
-def test_debt_payments_reduce_balance_and_create_one_expense(client: TestClient) -> None:
-    headers = register(client, "wealth-debt@example.com")
-    account_id = create_account(client, headers, "Conta corrente")
-    debt = client.post(
+def test_debt_payments_reduce_balance_and_create_one_expense(test_client: TestClient) -> None:
+    headers = register(test_client, "wealth-debt@example.com")
+    account_id = create_account(test_client, headers, "Conta corrente")
+    debt = test_client.post(
         "/api/v1/wealth/debts",
         headers=headers,
         json={
@@ -46,14 +46,14 @@ def test_debt_payments_reduce_balance_and_create_one_expense(client: TestClient)
         "paid_at": "2026-11-20T12:00:00-03:00",
         "idempotency_key": "wealth-debt-payment-0001",
     }
-    first = client.post(
+    first = test_client.post(
         f"/api/v1/wealth/debts/{debt_id}/payments",
         headers=headers,
         json=payment_payload,
     )
     assert first.status_code == 201
-    assert client.get("/api/v1/wealth/debts", headers=headers).json()[0]["current_balance"] == "150.00"
-    retry = client.post(
+    assert test_client.get("/api/v1/wealth/debts", headers=headers).json()[0]["current_balance"] == "150.00"
+    retry = test_client.post(
         f"/api/v1/wealth/debts/{debt_id}/payments",
         headers=headers,
         json=payment_payload,
@@ -61,7 +61,7 @@ def test_debt_payments_reduce_balance_and_create_one_expense(client: TestClient)
     assert retry.status_code == 200
     assert retry.json()["id"] == first.json()["id"]
 
-    final_payment = client.post(
+    final_payment = test_client.post(
         f"/api/v1/wealth/debts/{debt_id}/payments",
         headers=headers,
         json={
@@ -72,11 +72,11 @@ def test_debt_payments_reduce_balance_and_create_one_expense(client: TestClient)
         },
     )
     assert final_payment.status_code == 201
-    debt_state = client.get("/api/v1/wealth/debts", headers=headers).json()[0]
+    debt_state = test_client.get("/api/v1/wealth/debts", headers=headers).json()[0]
     assert debt_state["current_balance"] == "0.00"
     assert debt_state["status"] == "paid"
 
-    transactions = client.get(
+    transactions = test_client.get(
         "/api/v1/finance/transactions/page?limit=100&offset=0",
         headers=headers,
     ).json()["items"]
@@ -85,10 +85,10 @@ def test_debt_payments_reduce_balance_and_create_one_expense(client: TestClient)
     assert sum(float(item["amount"]) for item in debt_expenses) == 200.0
 
 
-def test_savings_goals_and_patrimony_net_worth_are_tenant_scoped(client: TestClient) -> None:
-    owner = register(client, "wealth-owner@example.com")
-    other = register(client, "wealth-other@example.com")
-    goal = client.post(
+def test_savings_goals_and_patrimony_net_worth_are_tenant_scoped(test_client: TestClient) -> None:
+    owner = register(test_client, "wealth-owner@example.com")
+    other = register(test_client, "wealth-other@example.com")
+    goal = test_client.post(
         "/api/v1/wealth/goals",
         headers=owner,
         json={
@@ -105,20 +105,20 @@ def test_savings_goals_and_patrimony_net_worth_are_tenant_scoped(client: TestCli
         "occurred_at": "2026-11-20T12:00:00-03:00",
         "idempotency_key": "wealth-goal-contribution-001",
     }
-    first = client.post(
+    first = test_client.post(
         f"/api/v1/wealth/goals/{goal_id}/contributions",
         headers=owner,
         json=contribution,
     )
     assert first.status_code == 201
-    retry = client.post(
+    retry = test_client.post(
         f"/api/v1/wealth/goals/{goal_id}/contributions",
         headers=owner,
         json=contribution,
     )
     assert retry.status_code == 200
     assert retry.json()["id"] == first.json()["id"]
-    second = client.post(
+    second = test_client.post(
         f"/api/v1/wealth/goals/{goal_id}/contributions",
         headers=owner,
         json={
@@ -128,11 +128,11 @@ def test_savings_goals_and_patrimony_net_worth_are_tenant_scoped(client: TestCli
         },
     )
     assert second.status_code == 201
-    goal_state = client.get("/api/v1/wealth/goals", headers=owner).json()[0]
+    goal_state = test_client.get("/api/v1/wealth/goals", headers=owner).json()[0]
     assert goal_state["current_amount"] == "3000.00"
     assert goal_state["status"] == "completed"
 
-    debt = client.post(
+    debt = test_client.post(
         "/api/v1/wealth/debts",
         headers=owner,
         json={
@@ -145,7 +145,7 @@ def test_savings_goals_and_patrimony_net_worth_are_tenant_scoped(client: TestCli
     )
     assert debt.status_code == 201
 
-    asset = client.post(
+    asset = test_client.post(
         "/api/v1/wealth/patrimony",
         headers=owner,
         json={
@@ -157,7 +157,7 @@ def test_savings_goals_and_patrimony_net_worth_are_tenant_scoped(client: TestCli
             "valuation_date": "2026-11-01",
         },
     )
-    liability = client.post(
+    liability = test_client.post(
         "/api/v1/wealth/patrimony",
         headers=owner,
         json={
@@ -172,7 +172,7 @@ def test_savings_goals_and_patrimony_net_worth_are_tenant_scoped(client: TestCli
     assert asset.status_code == 201
     assert liability.status_code == 201
 
-    net_worth = client.get("/api/v1/wealth/net-worth", headers=owner)
+    net_worth = test_client.get("/api/v1/wealth/net-worth", headers=owner)
     assert net_worth.status_code == 200
     brl = net_worth.json()["totals_by_currency"][0]
     assert brl["assets"] == "50000.00"
@@ -180,6 +180,58 @@ def test_savings_goals_and_patrimony_net_worth_are_tenant_scoped(client: TestCli
     assert brl["liabilities"] == "15000.00"
     assert brl["net_worth"] == "35000.00"
 
-    assert client.get("/api/v1/wealth/goals", headers=other).json() == []
-    assert client.get("/api/v1/wealth/patrimony", headers=other).json() == []
-    assert client.get("/api/v1/wealth/net-worth", headers=other).json()["totals_by_currency"] == []
+    assert test_client.get("/api/v1/wealth/goals", headers=other).json() == []
+    assert test_client.get("/api/v1/wealth/patrimony", headers=other).json() == []
+    assert test_client.get("/api/v1/wealth/net-worth", headers=other).json()["totals_by_currency"] == []
+
+
+
+def test_reversing_debt_payment_restores_outstanding_balance(test_client: TestClient) -> None:
+    headers = register(test_client, "wealth-debt-reversal@example.com")
+    account_id = create_account(test_client, headers, "Conta corrente")
+    debt = test_client.post(
+        "/api/v1/wealth/debts",
+        headers=headers,
+        json={
+            "name": "Dívida reversível",
+            "debt_type": "personal_loan",
+            "original_amount": "300.00",
+            "currency": "BRL",
+            "start_date": "2026-11-01",
+        },
+    )
+    assert debt.status_code == 201
+    debt_id = debt.json()["id"]
+    payload = {
+        "account_id": account_id,
+        "amount": "75.00",
+        "paid_at": "2026-11-20T12:00:00-03:00",
+        "idempotency_key": "wealth-debt-reversal-pay-001",
+    }
+    payment = test_client.post(
+        f"/api/v1/wealth/debts/{debt_id}/payments",
+        headers=headers,
+        json=payload,
+    )
+    assert payment.status_code == 201
+    assert payment.json()["reversed_at"] is None
+    reversal = test_client.post(
+        f"/api/v1/finance/transactions/{payment.json()['transaction_id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "wealth-debt-reversal-001"},
+    )
+    assert reversal.status_code == 201
+
+    current = test_client.get("/api/v1/wealth/debts", headers=headers).json()[0]
+    assert current["current_balance"] == "300.00"
+    assert current["status"] == "active"
+
+    retry = test_client.post(
+        f"/api/v1/wealth/debts/{debt_id}/payments",
+        headers=headers,
+        json=payload,
+    )
+    assert retry.status_code == 200
+    assert retry.json()["reversed_at"] is not None
+    unchanged = test_client.get("/api/v1/wealth/debts", headers=headers).json()[0]
+    assert unchanged["current_balance"] == "300.00"

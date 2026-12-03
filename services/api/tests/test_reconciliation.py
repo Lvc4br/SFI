@@ -171,3 +171,45 @@ def test_statement_csv_validation_and_ignore(test_client: TestClient) -> None:
     )
     assert ignored.status_code == 200
     assert ignored.json()["status"] == "ignored"
+
+
+def test_reversing_matched_transaction_reopens_statement_entry(test_client: TestClient) -> None:
+    headers = register(test_client, "reconciliation-reversal@example.com")
+    account_id = create_account(test_client, headers)
+    transaction = create_transaction(test_client, headers, account_id)
+    imported = test_client.post(
+        "/api/v1/reconciliation/imports/csv",
+        params={"account_id": account_id},
+        headers={**headers, "X-Timezone": "America/Sao_Paulo"},
+        content=b"date,description,amount,external_id\\n2026-11-15,Mercado,-45.00,BANK-REV-001\\n",
+    )
+    assert imported.status_code == 201
+    entry = test_client.get("/api/v1/reconciliation/entries", headers=headers).json()[0]
+    matched = test_client.post(
+        f"/api/v1/reconciliation/entries/{entry['id']}/match",
+        headers=headers,
+        json={"transaction_id": transaction["id"]},
+    )
+    assert matched.status_code == 200
+
+    reversed_response = test_client.post(
+        f"/api/v1/finance/transactions/{transaction['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "reconciliation-reversal-0001"},
+    )
+    assert reversed_response.status_code == 201
+    reopened = test_client.get("/api/v1/reconciliation/entries", headers=headers).json()[0]
+    assert reopened["status"] == "unmatched"
+    assert reopened["matched_transaction_id"] is None
+
+
+def test_statement_import_rejects_fractional_cents(test_client: TestClient) -> None:
+    headers = register(test_client, "reconciliation-precision@example.com")
+    account_id = create_account(test_client, headers)
+    response = test_client.post(
+        "/api/v1/reconciliation/imports/csv",
+        params={"account_id": account_id},
+        headers=headers,
+        content=b"date,description,amount\\n2026-11-15,Compra,-10.123\\n",
+    )
+    assert response.status_code == 422

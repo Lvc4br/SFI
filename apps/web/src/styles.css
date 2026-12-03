@@ -252,3 +252,42 @@ button,a{touch-action:manipulation}
 .reconciliation-entry-actions select,.reconciliation-import select{min-width:190px;min-height:40px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text)}
 .reconciliation-entry .amount.positive{color:var(--primary)}
 @media(max-width:700px){.reconciliation-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.reconciliation-entry{grid-template-columns:minmax(0,1fr) auto}.reconciliation-status{grid-column:1/-1;justify-self:start}.reconciliation-entry-actions{grid-column:1/-1}.reconciliation-entry-actions select{width:100%}}
+
+
+.fiscal-documents-panel{display:grid;gap:14px;margin:22px 0 30px}
+.fiscal-upload{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;padding:17px}
+.fiscal-upload .filter-field{display:grid;gap:7px;min-width:min(100%,280px);color:var(--muted);font-size:12px;font-weight:700}
+.fiscal-upload input,.fiscal-confirm-form select,.fiscal-reject-form input{min-height:42px;padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text);font-size:12px}
+.fiscal-upload .muted{flex-basis:100%;padding:0;margin:0;font-size:11px}
+.fiscal-documents-grid{display:grid;grid-template-columns:minmax(230px,.85fr) minmax(0,1.4fr);gap:14px;align-items:start}
+.fiscal-document-list{overflow:hidden}
+.fiscal-document-option{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:15px 16px;border:0;border-bottom:1px solid var(--border);background:var(--surface);text-align:left}
+.fiscal-document-option:last-child{border-bottom:0}
+.fiscal-document-option:hover,.fiscal-document-option.active{background:var(--surface-muted)}
+.fiscal-document-option>span:first-child{display:grid;gap:5px;min-width:0}
+.fiscal-document-option strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.fiscal-document-option small{color:var(--muted);font-size:10px}
+.fiscal-document-option>b{grid-column:1/-1;font-size:13px}
+.fiscal-document-status{justify-self:end;align-self:start;padding:4px 7px;border-radius:999px;background:var(--surface-muted);font-size:9px;font-weight:700;white-space:nowrap}
+.fiscal-document-status.confirmed{color:var(--primary)}
+.fiscal-document-status.rejected{color:#b74b42}
+.fiscal-document-detail{padding:18px;min-width:0}
+.fiscal-document-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:15px}
+.fiscal-document-heading h3{margin:6px 0;font:700 16px Manrope}
+.fiscal-document-heading small{color:var(--muted);font-size:11px}
+.fiscal-document-heading>strong{white-space:nowrap;font-size:16px}
+.fiscal-document-metadata{display:grid;gap:6px;margin:15px 0;padding:12px;border-radius:10px;background:var(--surface-muted);color:var(--muted);font-size:10px;overflow-wrap:anywhere}
+.fiscal-document-detail h4{margin:18px 0 7px;font-size:12px}
+.fiscal-item-list{display:grid}
+.fiscal-item-list article{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.fiscal-item-list article>div{display:grid;gap:4px;min-width:0}
+.fiscal-item-list article strong{font-size:11px}
+.fiscal-item-list article small{color:var(--muted);font-size:10px}
+.fiscal-item-list article>strong{white-space:nowrap}
+.fiscal-confirm-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+.fiscal-confirm-form label{display:grid;gap:6px;color:var(--muted);font-size:11px;font-weight:700}
+.fiscal-confirm-form button{grid-column:1/-1}
+.fiscal-reject-form{display:flex;gap:8px;margin-top:12px}
+.fiscal-reject-form input{flex:1;min-width:0}
+@media(max-width:800px){.fiscal-documents-grid{grid-template-columns:1fr}.fiscal-document-list{max-height:290px;overflow:auto}}
+@media(max-width:520px){.fiscal-upload{align-items:stretch;flex-direction:column}.fiscal-upload .primary-button{width:100%}.fiscal-confirm-form{grid-template-columns:1fr}.fiscal-confirm-form button{grid-column:auto}.fiscal-reject-form{flex-direction:column}.fiscal-reject-form button{width:100%}.fiscal-document-heading{flex-direction:column}}

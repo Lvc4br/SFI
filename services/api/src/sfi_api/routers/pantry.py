@@ -213,6 +213,7 @@ async def receive_stock(
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> PantryProductResponse:
     product = await _owned_product(session, product_id, user.id, lock=True)
+    base_quantity, input_unit = _convert_quantity(product, payload.quantity, payload.unit)
     digest = _request_hash("in", payload)
     existing = await _existing_operation(session, user.id, payload.idempotency_key, digest)
     if existing is not None:
@@ -227,7 +228,9 @@ async def receive_stock(
         operation_type="in",
         idempotency_key=payload.idempotency_key,
         request_hash=digest,
-        quantity=payload.quantity,
+        quantity=base_quantity,
+        input_quantity=payload.quantity,
+        input_unit=input_unit,
         note=payload.note,
         occurred_at=payload.occurred_at.astimezone(UTC),
     )
@@ -236,7 +239,7 @@ async def receive_stock(
         product_id=product.id,
         lot_code=payload.lot_code,
         expires_on=payload.expires_on,
-        quantity_remaining=payload.quantity,
+        quantity_remaining=base_quantity,
         unit_cost=payload.unit_cost,
     )
     session.add_all([operation, lot])
@@ -248,7 +251,7 @@ async def receive_stock(
                 operation_id=operation.id,
                 product_id=product.id,
                 lot_id=lot.id,
-                quantity_delta=payload.quantity,
+                quantity_delta=base_quantity,
             )
         )
         await session.commit()
@@ -272,6 +275,7 @@ async def consume_stock(
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> PantryProductResponse:
     product = await _owned_product(session, product_id, user.id, lock=True)
+    base_quantity, input_unit = _convert_quantity(product, payload.quantity, payload.unit)
     digest = _request_hash("out", payload)
     existing = await _existing_operation(session, user.id, payload.idempotency_key, digest)
     if existing is not None:
@@ -294,7 +298,7 @@ async def consume_stock(
     )
     lots = list(result.all())
     available = sum((lot.quantity_remaining for lot in lots), Decimal("0"))
-    if available < payload.quantity:
+    if available < base_quantity:
         raise HTTPException(
             status_code=409,
             detail="Estoque disponível insuficiente. Lotes vencidos não podem ser consumidos.",
@@ -306,12 +310,14 @@ async def consume_stock(
         operation_type="out",
         idempotency_key=payload.idempotency_key,
         request_hash=digest,
-        quantity=payload.quantity,
+        quantity=base_quantity,
+        input_quantity=payload.quantity,
+        input_unit=input_unit,
         note=payload.note,
         occurred_at=payload.occurred_at.astimezone(UTC),
     )
     session.add(operation)
-    remaining = payload.quantity
+    remaining = base_quantity
     try:
         await session.flush()
         for lot in lots:
@@ -350,6 +356,7 @@ async def discard_expired_stock(
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> PantryProductResponse:
     product = await _owned_product(session, product_id, user.id, lock=True)
+    base_quantity, input_unit = _convert_quantity(product, payload.quantity, payload.unit)
     digest = _request_hash("discard", payload)
     existing = await _existing_operation(session, user.id, payload.idempotency_key, digest)
     if existing is not None:
@@ -375,7 +382,7 @@ async def discard_expired_stock(
     expired_quantity = sum(
         (lot.quantity_remaining for lot in lots), Decimal("0")
     )
-    if expired_quantity < payload.quantity:
+    if expired_quantity < base_quantity:
         raise HTTPException(
             status_code=409,
             detail="A quantidade excede o estoque vencido disponível para descarte.",
@@ -387,12 +394,14 @@ async def discard_expired_stock(
         operation_type="discard",
         idempotency_key=payload.idempotency_key,
         request_hash=digest,
-        quantity=payload.quantity,
+        quantity=base_quantity,
+        input_quantity=payload.quantity,
+        input_unit=input_unit,
         note=payload.note,
         occurred_at=payload.occurred_at.astimezone(UTC),
     )
     session.add(operation)
-    remaining = payload.quantity
+    remaining = base_quantity
     try:
         await session.flush()
         for lot in lots:
@@ -431,11 +440,16 @@ async def adjust_stock(
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> PantryProductResponse:
     product = await _owned_product(session, product_id, user.id, lock=True)
+    base_magnitude, input_unit = _convert_quantity(
+        product, abs(payload.quantity_delta), payload.unit
+    )
+    delta = base_magnitude if payload.quantity_delta > 0 else -base_magnitude
     digest = hashlib.sha256(
         "|".join(
             [
                 "adjustment",
                 str(payload.quantity_delta),
+                str(payload.unit),
                 payload.reason,
                 str(payload.lot_id),
                 payload.occurred_at.isoformat(),
@@ -456,7 +470,9 @@ async def adjust_stock(
         operation_type="adjustment",
         idempotency_key=payload.idempotency_key,
         request_hash=digest,
-        quantity=abs(delta),
+        quantity=base_magnitude,
+        input_quantity=abs(payload.quantity_delta),
+        input_unit=input_unit,
         note=payload.reason,
         occurred_at=payload.occurred_at.astimezone(UTC),
     )

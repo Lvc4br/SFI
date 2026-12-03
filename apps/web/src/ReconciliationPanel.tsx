@@ -1,0 +1,135 @@
+import { useCallback, useEffect, useState } from "react";
+import { dateLabel, money, request } from "./api";
+
+type Account = { id: string; name: string; account_type: string; currency: string };
+type Entry = {
+  id: string; account_id: string; occurred_at: string; description: string;
+  transaction_type: "income" | "expense"; amount: string;
+  status: "unmatched" | "matched" | "ignored"; matched_transaction_id: string | null;
+};
+type Candidate = {
+  id: string; description: string; occurred_at: string;
+  transaction_type: "income" | "expense"; amount: string;
+};
+type Summary = {
+  account_id: string; total_entries: number; matched: number;
+  unmatched: number; ignored: number; unmatched_income: string; unmatched_expense: string;
+};
+
+export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
+  const eligibleAccounts = accounts.filter(account => account.account_type !== "credit");
+  const [accountId, setAccountId] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [summaries, setSummaries] = useState<Summary[]>([]);
+  const [candidates, setCandidates] = useState<Record<string, Candidate[]>>({});
+  const [selected, setSelected] = useState<Record<string, string>>({});
+  const [filter, setFilter] = useState<"unmatched" | "matched" | "ignored">("unmatched");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const refresh = useCallback(async () => {
+    const [rows, totals] = await Promise.all([
+      request<Entry[]>(`/reconciliation/entries?account_id=${accountId}&status=${filter}&limit=200`),
+      request<Summary[]>("/reconciliation/summary"),
+    ]);
+    setEntries(rows);
+    setSummaries(totals);
+  }, [accountId, filter]);
+
+  useEffect(() => {
+    if (accountId) void refresh().catch(e => setError(e instanceof Error ? e.message : "Falha ao carregar conciliação."));
+  }, [accountId, refresh]);
+
+  useEffect(() => {
+    if (!accountId && eligibleAccounts.length) setAccountId(eligibleAccounts[0].id);
+  }, [accountId, eligibleAccounts]);
+
+  async function importFile() {
+    if (!file || !accountId) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const content = await file.text();
+      const result = await request<{ rows_processed: number; created: number; skipped: number }>(
+        `/reconciliation/imports/csv?account_id=${encodeURIComponent(accountId)}&file_name=${encodeURIComponent(file.name)}`,
+        { method: "POST", headers: { "Content-Type": "text/csv; charset=utf-8" }, body: content },
+      );
+      setMessage(`Extrato processado: ${result.created} novos lançamentos e ${result.skipped} ignorados por duplicidade.`);
+      setFile(null);
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível importar o extrato."); }
+    finally { setBusy(false); }
+  }
+
+  async function loadCandidates(entry: Entry) {
+    setError("");
+    try {
+      const rows = await request<Candidate[]>(`/reconciliation/entries/${entry.id}/candidates`);
+      setCandidates(current => ({ ...current, [entry.id]: rows }));
+    } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível buscar correspondências."); }
+  }
+
+  async function match(entry: Entry) {
+    const transactionId = selected[entry.id];
+    if (!transactionId) return;
+    setBusy(true); setError("");
+    try {
+      await request<Entry>(`/reconciliation/entries/${entry.id}/match`, {
+        method: "POST", body: JSON.stringify({ transaction_id: transactionId }),
+      });
+      setMessage("Lançamento conciliado.");
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível conciliar."); }
+    finally { setBusy(false); }
+  }
+
+  async function changeStatus(entry: Entry, action: "ignore" | "unmatch") {
+    setBusy(true); setError("");
+    try {
+      await request<Entry>(`/reconciliation/entries/${entry.id}/${action}`, { method: "POST" });
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível atualizar o lançamento."); }
+    finally { setBusy(false); }
+  }
+
+  const summary = summaries.find(item => item.account_id === accountId);
+
+  return <div className="reconciliation-workspace">
+    <div className="section-heading"><div><span className="eyebrow">CONFERÊNCIA DE EXTRATOS</span><h2>Conciliação bancária</h2><p>Compare o extrato do banco com o que já foi registrado no SFI, sem criar despesas duplicadas.</p></div></div>
+    {eligibleAccounts.length === 0 ? <section className="empty-panel"><h2>Cadastre uma conta bancária primeiro.</h2><p>A conciliação de extratos está disponível para contas correntes, poupanças e dinheiro. Cartões são conferidos na área de faturas.</p></section> : <>
+      <section className="list-panel reconciliation-import">
+        <div className="section-heading"><div><span className="eyebrow">1 · IMPORTAR</span><h3>Adicionar extrato CSV</h3><p className="muted">Até 5.000 linhas e 2 MiB. Colunas obrigatórias: date, description, amount. Valor positivo representa entrada; negativo representa saída.</p></div></div>
+        <div className="quick-actions">
+          <label className="filter-field">Conta<select value={accountId} onChange={e => setAccountId(e.target.value)}>{eligibleAccounts.map(account => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}</select></label>
+          <label className="filter-field">Arquivo CSV<input type="file" accept=".csv,text/csv" onChange={e => setFile(e.target.files?.[0] ?? null)}/></label>
+          <button className="primary-button" disabled={!file || busy} onClick={() => void importFile()}>{busy ? "Processando…" : "Importar extrato"}</button>
+        </div>
+        <p className="muted">Datas podem ser YYYY-MM-DD ou data/hora ISO 8601. Arquivos UTF-8; separador vírgula ou ponto e vírgula. O mesmo arquivo não é importado duas vezes.</p>
+      </section>
+      {summary && <div className="reconciliation-summary">
+        <article><span>Extrato</span><strong>{summary.total_entries}</strong></article>
+        <article><span>Conciliados</span><strong>{summary.matched}</strong></article>
+        <article><span>Pendentes</span><strong>{summary.unmatched}</strong></article>
+        <article><span>Ignorados</span><strong>{summary.ignored}</strong></article>
+        <article><span>Entradas pendentes</span><strong>{money(summary.unmatched_income, eligibleAccounts.find(a => a.id === accountId)?.currency ?? "BRL")}</strong></article>
+        <article><span>Saídas pendentes</span><strong>{money(summary.unmatched_expense, eligibleAccounts.find(a => a.id === accountId)?.currency ?? "BRL")}</strong></article>
+      </div>}
+      <div className="reconciliation-list-heading"><div><span className="eyebrow">2 · REVISAR</span><h3>Lançamentos do extrato</h3></div><div className="quick-actions"><button className={filter === "unmatched" ? "primary-button" : "secondary-button"} onClick={() => setFilter("unmatched")}>Pendentes</button><button className={filter === "matched" ? "primary-button" : "secondary-button"} onClick={() => setFilter("matched")}>Conciliados</button><button className={filter === "ignored" ? "primary-button" : "secondary-button"} onClick={() => setFilter("ignored")}>Ignorados</button></div></div>
+      {entries.length === 0 ? <section className="empty-panel"><h2>Nenhum lançamento nesta lista.</h2><p>Importe um extrato ou escolha outro filtro.</p></section> : <section className="list-panel">
+        {entries.map(entry => <article className="reconciliation-entry" key={entry.id}>
+          <div className="reconciliation-entry-main"><strong>{entry.description}</strong><small>{dateLabel(entry.occurred_at)} · {entry.transaction_type === "income" ? "Entrada" : "Saída"}</small></div>
+          <strong className={entry.transaction_type === "income" ? "amount positive" : "amount"}>{money(entry.amount, eligibleAccounts.find(a => a.id === accountId)?.currency ?? "BRL")}</strong>
+          <span className={`reconciliation-status ${entry.status}`}>{entry.status === "matched" ? "Conciliado" : entry.status === "ignored" ? "Ignorado" : "Pendente"}</span>
+          {entry.status === "unmatched" ? <div className="reconciliation-entry-actions">
+            <button className="secondary-button" onClick={() => void loadCandidates(entry)}>Buscar correspondências</button>
+            {candidates[entry.id]?.length ? <><select aria-label="Movimentação correspondente" value={selected[entry.id] ?? ""} onChange={e => setSelected(current => ({ ...current, [entry.id]: e.target.value }))}><option value="">Selecione uma movimentação</option>{candidates[entry.id].map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.description} · {dateLabel(candidate.occurred_at)} · {money(candidate.amount, eligibleAccounts.find(a => a.id === accountId)?.currency ?? "BRL")}</option>)}</select><button className="primary-button" disabled={!selected[entry.id] || busy} onClick={() => void match(entry)}>Conciliar</button></> : null}
+            <button className="text-action" disabled={busy} onClick={() => void changeStatus(entry, "ignore")}>Ignorar</button>
+          </div> : entry.status === "matched" ? <button className="text-action" disabled={busy} onClick={() => void changeStatus(entry, "unmatch")}>Desfazer conciliação</button> : null}
+        </article>)}
+      </section>}
+    </>}
+    {message && <p className="success-message" role="status">{message}</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
+  </div>;
+}

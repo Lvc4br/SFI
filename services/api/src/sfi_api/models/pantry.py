@@ -92,7 +92,7 @@ class PantryOperation(Base):
         UniqueConstraint("id", "product_id", "user_id", name="uq_pantry_operations_id_product_user"),
         CheckConstraint("quantity > 0", name="ck_pantry_operations_quantity_positive"),
         UniqueConstraint("user_id", "idempotency_key", name="uq_pantry_operations_user_key"),
-        CheckConstraint("operation_type IN ('in','out')", name="ck_pantry_operations_type"),
+        CheckConstraint("operation_type IN ('in','out','discard')", name="ck_pantry_operations_type"),
         Index("ix_pantry_operations_user_created", "user_id", "created_at"),
     )
 
@@ -101,7 +101,7 @@ class PantryOperation(Base):
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     product_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
-    operation_type: Mapped[str] = mapped_column(String(3), nullable=False)
+    operation_type: Mapped[str] = mapped_column(String(8), nullable=False)
     idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
     request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)

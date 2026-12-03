@@ -346,3 +346,104 @@ def test_pantry_adjustments_are_signed_audited_and_idempotent(test_client: TestC
     ]
     assert operations.json()[0]["quantity"] == "1.500"
     assert sum(len(item["movements"]) for item in operations.json()) == 4
+
+
+
+def test_pantry_converts_compatible_units_and_preserves_input_unit(test_client: TestClient) -> None:
+    headers = register(test_client, "pantry-unit-conversion@example.com")
+    rice = create_product(
+        test_client, headers, name="Arroz", base_unit="kg", minimum_quantity="0.100"
+    )
+    received = test_client.post(
+        f"/api/v1/pantry/products/{rice['id']}/stock-in",
+        headers=headers,
+        json={
+            "quantity": "500.000",
+            "unit": "g",
+            "expires_on": "2027-01-10",
+            "idempotency_key": "pantry-convert-receive-0001",
+            "occurred_at": "2026-12-03T16:00:00+00:00",
+        },
+    )
+    assert received.status_code == 200
+    assert received.json()["current_quantity"] == "0.500"
+    assert received.json()["lots"][0]["quantity_remaining"] == "0.500"
+
+    incompatible = test_client.post(
+        f"/api/v1/pantry/products/{rice['id']}/stock-in",
+        headers=headers,
+        json={
+            "quantity": "1.000",
+            "unit": "l",
+            "idempotency_key": "pantry-convert-invalid-0001",
+            "occurred_at": "2026-12-03T16:05:00+00:00",
+        },
+    )
+    assert incompatible.status_code == 422
+
+    too_precise = test_client.post(
+        f"/api/v1/pantry/products/{rice['id']}/stock-in",
+        headers=headers,
+        json={
+            "quantity": "0.500",
+            "unit": "g",
+            "idempotency_key": "pantry-convert-precision-0001",
+            "occurred_at": "2026-12-03T16:06:00+00:00",
+        },
+    )
+    assert too_precise.status_code == 422
+
+    consumed = test_client.post(
+        f"/api/v1/pantry/products/{rice['id']}/stock-out",
+        headers=headers,
+        json={
+            "quantity": "250.000",
+            "unit": "g",
+            "idempotency_key": "pantry-convert-consume-0001",
+            "occurred_at": "2026-12-03T16:10:00+00:00",
+        },
+    )
+    assert consumed.status_code == 200
+    assert consumed.json()["current_quantity"] == "0.250"
+
+    adjustment = test_client.post(
+        f"/api/v1/pantry/products/{rice['id']}/adjustments",
+        headers=headers,
+        json={
+            "quantity_delta": "-100.000",
+            "unit": "g",
+            "reason": "Ajuste em gramas",
+            "idempotency_key": "pantry-convert-adjust-0001",
+            "occurred_at": "2026-12-03T16:12:00+00:00",
+        },
+    )
+    assert adjustment.status_code == 200
+    assert adjustment.json()["current_quantity"] == "0.150"
+
+    operations = test_client.get(
+        f"/api/v1/pantry/products/{rice['id']}/operations", headers=headers
+    )
+    assert operations.status_code == 200
+    assert operations.json()[0]["quantity"] == "0.100"
+    assert operations.json()[0]["input_quantity"] == "100.000"
+    assert operations.json()[0]["input_unit"] == "g"
+    assert operations.json()[1]["quantity"] == "0.250"
+    assert operations.json()[1]["input_quantity"] == "250.000"
+    assert operations.json()[1]["input_unit"] == "g"
+    assert operations.json()[2]["quantity"] == "0.500"
+    assert operations.json()[2]["input_quantity"] == "500.000"
+    assert operations.json()[2]["input_unit"] == "g"
+
+    milk = create_product(test_client, headers, name="Leite", base_unit="ml")
+    volume = test_client.post(
+        f"/api/v1/pantry/products/{milk['id']}/stock-in",
+        headers=headers,
+        json={
+            "quantity": "1.500",
+            "unit": "l",
+            "idempotency_key": "pantry-convert-volume-0001",
+            "occurred_at": "2026-12-03T16:15:00+00:00",
+        },
+    )
+    assert volume.status_code == 200
+    assert volume.json()["current_quantity"] == "1500.000"

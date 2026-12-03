@@ -8,6 +8,15 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 PANTRY_UNITS = {"un", "kg", "g", "l", "ml"}
 
 
+def normalize_optional_unit(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = value.strip().lower()
+    if value not in PANTRY_UNITS:
+        raise ValueError("Unidade inválida. Use un, kg, g, l ou ml.")
+    return value
+
+
 class PantryProductCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     base_unit: str
@@ -35,6 +44,7 @@ class PantryProductCreate(BaseModel):
 
 class PantryStockInput(BaseModel):
     quantity: Decimal = Field(gt=0, max_digits=14, decimal_places=3)
+    unit: str | None = None
     expires_on: date | None = None
     lot_code: str | None = Field(default=None, max_length=60)
     unit_cost: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=4)
@@ -52,6 +62,11 @@ class PantryStockInput(BaseModel):
             return None
         return value
 
+    @field_validator("unit")
+    @classmethod
+    def validate_optional_unit(cls, value: str | None) -> str | None:
+        return normalize_optional_unit(value)
+
     @field_validator("occurred_at")
     @classmethod
     def require_timezone(cls, value: datetime) -> datetime:
@@ -62,6 +77,7 @@ class PantryStockInput(BaseModel):
 
 class PantryStockOutput(BaseModel):
     quantity: Decimal = Field(gt=0, max_digits=14, decimal_places=3)
+    unit: str | None = None
     note: str | None = Field(default=None, max_length=240)
     idempotency_key: str = Field(min_length=16, max_length=100)
     occurred_at: datetime
@@ -73,6 +89,11 @@ class PantryStockOutput(BaseModel):
             return None
         value = value.strip()
         return value or None
+
+    @field_validator("unit")
+    @classmethod
+    def validate_optional_unit(cls, value: str | None) -> str | None:
+        return normalize_optional_unit(value)
 
     @field_validator("occurred_at")
     @classmethod
@@ -122,6 +143,8 @@ class PantryOperationResponse(BaseModel):
     product_id: UUID
     operation_type: str
     quantity: Decimal
+    input_quantity: Decimal | None
+    input_unit: str | None
     note: str | None
     occurred_at: datetime
     movements: list[PantryMovementResponse]
@@ -141,6 +164,7 @@ class PantryExpiryAlertResponse(BaseModel):
 
 class PantryAdjustmentInput(BaseModel):
     quantity_delta: Decimal = Field(max_digits=14, decimal_places=3)
+    unit: str | None = None
     reason: str = Field(min_length=5, max_length=240)
     lot_id: UUID | None = None
     idempotency_key: str = Field(min_length=16, max_length=100)
@@ -160,6 +184,11 @@ class PantryAdjustmentInput(BaseModel):
         if len(value) < 5:
             raise ValueError("Informe um motivo com pelo menos cinco caracteres.")
         return value
+
+    @field_validator("unit")
+    @classmethod
+    def validate_optional_unit(cls, value: str | None) -> str | None:
+        return normalize_optional_unit(value)
 
     @field_validator("occurred_at")
     @classmethod

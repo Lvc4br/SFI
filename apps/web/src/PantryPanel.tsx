@@ -38,6 +38,14 @@ type StockMode = "in" | "out" | "discard" | "adjust";
 const unitLabels: Record<PantryProduct["base_unit"], string> = {
   un: "un.", kg: "kg", g: "g", l: "L", ml: "ml",
 };
+
+const compatibleUnits = (baseUnit: PantryProduct["base_unit"]): PantryProduct["base_unit"][] => {
+  if (baseUnit === "kg") return ["kg", "g"];
+  if (baseUnit === "g") return ["g", "kg"];
+  if (baseUnit === "l") return ["l", "ml"];
+  if (baseUnit === "ml") return ["ml", "l"];
+  return ["un"];
+};
 const decimalInput = (value: string) => value.includes(",") ? value.replace(/\./g, "").replace(",", ".") : value;
 const today = () => {
   const value = new Date();
@@ -56,6 +64,7 @@ export function PantryPanel() {
   const [location, setLocation] = useState("");
   const [modes, setModes] = useState<Record<string, StockMode>>({});
   const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [stockUnits, setStockUnits] = useState<Record<string, PantryProduct["base_unit"]>>({});
   const [expiry, setExpiry] = useState<Record<string, string>>({});
   const [lotCodes, setLotCodes] = useState<Record<string, string>>({});
   const [unitCosts, setUnitCosts] = useState<Record<string, string>>({});
@@ -106,12 +115,14 @@ export function PantryPanel() {
     const occurredAt = new Date().toISOString();
     const payload = mode === "adjust" ? {
       quantity_delta: decimalInput(quantity),
+      unit: stockUnits[product.id] || product.base_unit,
       reason: notes[product.id] || "",
       lot_id: null,
       idempotency_key: operationKey,
       occurred_at: occurredAt,
     } : {
       quantity: decimalInput(quantity),
+      unit: stockUnits[product.id] || product.base_unit,
       note: notes[product.id] || null,
       idempotency_key: operationKey,
       occurred_at: occurredAt,
@@ -185,10 +196,11 @@ export function PantryPanel() {
         <form className="pantry-stock-form" onSubmit={e=>void submitStock(e,product)}>
           <div className="type-switch"><button type="button" className={mode==="in"?"selected":""} onClick={()=>setModes(current=>({...current,[product.id]:"in"}))}>Entrada</button><button type="button" className={mode==="out"?"selected":""} onClick={()=>setModes(current=>({...current,[product.id]:"out"}))}>Consumo</button><button type="button" className={mode==="discard"?"selected":""} onClick={()=>setModes(current=>({...current,[product.id]:"discard"}))}>Descarte</button><button type="button" className={mode==="adjust"?"selected":""} onClick={()=>setModes(current=>({...current,[product.id]:"adjust"}))}>Ajuste</button></div>
           <label>{mode==="adjust"?"Variação (+/-)":"Quantidade"}<input required inputMode="decimal" value={quantities[product.id]||""} onChange={e=>setQuantities(v=>({...v,[product.id]:e.target.value}))} placeholder={mode==="adjust"?"+0,500 ou -0,500":"0,000"}/></label>
+          <label>Unidade informada<select value={stockUnits[product.id] || product.base_unit} onChange={e=>setStockUnits(v=>({...v,[product.id]:e.target.value as PantryProduct["base_unit"]}))}>{compatibleUnits(product.base_unit).map(value=><option key={value} value={value}>{unitLabels[value]}</option>)}</select></label>
           {mode==="in" && <>
             <label>Validade (opcional)<input type="date" value={expiry[product.id]||""} onChange={e=>setExpiry(v=>({...v,[product.id]:e.target.value}))}/></label>
             <label>Código do lote<input maxLength={60} value={lotCodes[product.id]||""} onChange={e=>setLotCodes(v=>({...v,[product.id]:e.target.value}))} placeholder="Opcional"/></label>
-            <label>Custo unitário<input inputMode="decimal" value={unitCosts[product.id]||""} onChange={e=>setUnitCosts(v=>({...v,[product.id]:e.target.value}))} placeholder="Opcional"/></label>
+            <label>Custo por unidade base<input inputMode="decimal" value={unitCosts[product.id]||""} onChange={e=>setUnitCosts(v=>({...v,[product.id]:e.target.value}))} placeholder="Opcional"/></label>
           </>}
           <label>{mode==="adjust"?"Motivo do ajuste":"Observação"}<input maxLength={240} required={mode==="adjust"} value={notes[product.id]||""} onChange={e=>setNotes(v=>({...v,[product.id]:e.target.value}))} placeholder={mode==="adjust"?"Ex.: Correção após contagem":"Opcional"}/></label>
           <button className="secondary-button" disabled={busy || !quantities[product.id] || (mode==="discard" && Number(product.expired_quantity)<=0) || (mode==="adjust" && !notes[product.id]?.trim())}>{mode==="in"?"Registrar entrada":mode==="out"?"Registrar consumo":mode==="discard"?"Descartar vencidos":"Registrar ajuste"}</button>

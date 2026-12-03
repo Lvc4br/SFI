@@ -91,6 +91,14 @@ class PantryOperation(Base):
         UniqueConstraint("id", "user_id", name="uq_pantry_operations_id_user"),
         UniqueConstraint("id", "product_id", "user_id", name="uq_pantry_operations_id_product_user"),
         CheckConstraint("quantity > 0", name="ck_pantry_operations_quantity_positive"),
+        CheckConstraint(
+            "input_quantity IS NULL OR input_quantity > 0",
+            name="ck_pantry_operations_input_quantity_positive",
+        ),
+        CheckConstraint(
+            "input_unit IS NULL OR input_unit IN ('un','kg','g','l','ml')",
+            name="ck_pantry_operations_input_unit",
+        ),
         UniqueConstraint("user_id", "idempotency_key", name="uq_pantry_operations_user_key"),
         CheckConstraint("operation_type IN ('in','out','discard','adjustment')", name="ck_pantry_operations_type"),
         Index("ix_pantry_operations_user_created", "user_id", "created_at"),
@@ -105,6 +113,8 @@ class PantryOperation(Base):
     idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
     request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
+    input_quantity: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
+    input_unit: Mapped[str | None] = mapped_column(String(2))
     note: Mapped[str | None] = mapped_column(String(240))
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(

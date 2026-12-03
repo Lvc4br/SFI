@@ -295,7 +295,7 @@ button,a{touch-action:manipulation}
 .pantry-create-form,.pantry-stock-form{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 .pantry-create-form{margin-bottom:16px}
 .pantry-create-form label,.pantry-stock-form label{display:grid;gap:6px;flex:1;min-width:125px;color:var(--muted);font-size:11px;font-weight:700}
-.pantry-create-form input,.pantry-create-form select,.pantry-stock-form input{width:100%;min-width:0;height:42px;padding:0 11px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+.pantry-create-form input,.pantry-create-form select,.pantry-stock-form input,.pantry-stock-form select{width:100%;min-width:0;height:42px;padding:0 11px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
 .pantry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .pantry-card{overflow:hidden;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
 .pantry-card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border)}

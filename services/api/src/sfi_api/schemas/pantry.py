@@ -145,6 +145,7 @@ class PantryOperationResponse(BaseModel):
     quantity: Decimal
     input_quantity: Decimal | None
     input_unit: str | None
+    fiscal_document_item_id: UUID | None
     note: str | None
     occurred_at: datetime
     movements: list[PantryMovementResponse]
@@ -196,3 +197,25 @@ class PantryAdjustmentInput(BaseModel):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("A data precisa conter fuso horário.")
         return value
+
+
+
+class PantryFiscalReceiveInput(BaseModel):
+    product_id: UUID
+    unit: str | None = None
+    expires_on: date | None = None
+    lot_code: str | None = Field(default=None, max_length=80)
+    occurred_at: datetime | None = None
+
+    @field_validator("unit")
+    @classmethod
+    def validate_optional_unit(cls, value: str | None) -> str | None:
+        return normalize_optional_unit(value)
+
+    @field_validator("lot_code")
+    @classmethod
+    def clean_lot_code(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None

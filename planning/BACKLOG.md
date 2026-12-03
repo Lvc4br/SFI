@@ -25,7 +25,7 @@ Upload, antimalware, hash, parser XML, OCR, confiança por campo, revisão, conf
 Catálogo, variantes, códigos, listas, itens, preço-alvo, orçamento e histórico.
 
 ## E09 — Estoque e comparação
-**Integrado:** despensa/lotes/FEFO/RLS (PR #74); descarte de vencidos (PR #75); alertas de validade (PR #76); ajustes auditáveis e alertas de estoque mínimo (PR #77). **Em andamento:** conversão entre unidades compatíveis com histórico da quantidade original (PR #78). **Pendências:** vínculo de itens fiscais, catálogo/variantes, histórico de preços, comparação normalizada, reposição estimada e notificações configuráveis.
+**Integrado:** despensa/lotes/FEFO/RLS (PR #74); descarte de vencidos (PR #75); alertas de validade (PR #76); ajustes auditáveis e estoque mínimo (PR #77); conversão de unidades compatíveis (PR #78). **Em andamento:** associação de itens de NF-e/NFC-e confirmadas à despensa (PR #79). **Pendências:** catálogo/variantes, histórico de preços, comparação normalizada, reposição estimada, notificações configuráveis e saídas fiscais.
 
 ## E10 — Patrimônio e investimentos
 Ativos/passivos, posições, eventos, fontes, rentabilidade e relatórios.

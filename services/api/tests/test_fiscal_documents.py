@@ -93,6 +93,17 @@ def test_nfe_upload_parses_items_and_deduplicates(test_client: TestClient) -> No
     conflict = upload(test_client, headers, nfe_xml(description="Produto alterado"))
     assert conflict.status_code == 409
 
+    authorized = upload(
+        test_client,
+        headers,
+        nfe_xml(
+            access_key="32345678901234567890123456789012345678901234",
+            authorization_status="100",
+        ),
+    )
+    assert authorized.status_code == 201
+    assert authorized.json()["authorization_status"] == "100"
+
 
 def test_nfe_confirmation_creates_one_expense_and_is_idempotent(test_client: TestClient) -> None:
     headers = register(test_client, "fiscal-confirm@example.com")

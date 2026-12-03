@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
+from sfi_api.models.bank_reconciliation import BankStatementEntry
 from sfi_api.models.debt_goal_patrimony import Debt, DebtPayment
 from sfi_api.models.finance import (
     Account,
@@ -1172,6 +1173,17 @@ async def reverse_transaction(
             raise HTTPException(status_code=409, detail="O pagamento da dívida já foi revertido ou está inconsistente.")
         if debt.current_balance + debt_payment.amount > debt.original_amount:
             raise HTTPException(status_code=409, detail="O estorno ultrapassaria o saldo original da dívida.")
+
+    statement_entry = await session.scalar(
+        select(BankStatementEntry).where(
+            BankStatementEntry.user_id == user_id,
+            BankStatementEntry.matched_transaction_id == original.id,
+        ).with_for_update()
+    )
+    if statement_entry is not None:
+        statement_entry.status = "unmatched"
+        statement_entry.matched_transaction_id = None
+        statement_entry.matched_at = None
 
     reversal = Transaction(
         user_id=user_id,

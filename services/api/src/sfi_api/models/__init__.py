@@ -20,6 +20,7 @@ from sfi_api.models.finance import (
     Transfer,
 )
 from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
+from sfi_api.models.pantry import PantryLot, PantryMovement, PantryOperation, PantryProduct
 from sfi_api.models.password_reset_token import PasswordResetToken
 from sfi_api.models.rate_limit_bucket import RateLimitBucket
 from sfi_api.models.recurrence import Recurrence
@@ -47,6 +48,10 @@ __all__ = [
     "DebtPayment",
     "GoalContribution",
     "PatrimonyItem",
+    "PantryLot",
+    "PantryMovement",
+    "PantryOperation",
+    "PantryProduct",
     "SavingsGoal",
     "RateLimitBucket",
     "Recurrence",

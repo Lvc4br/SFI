@@ -291,3 +291,29 @@ button,a{touch-action:manipulation}
 .fiscal-reject-form input{flex:1;min-width:0}
 @media(max-width:800px){.fiscal-documents-grid{grid-template-columns:1fr}.fiscal-document-list{max-height:290px;overflow:auto}}
 @media(max-width:520px){.fiscal-upload{align-items:stretch;flex-direction:column}.fiscal-upload .primary-button{width:100%}.fiscal-confirm-form{grid-template-columns:1fr}.fiscal-confirm-form button{grid-column:auto}.fiscal-reject-form{flex-direction:column}.fiscal-reject-form button{width:100%}.fiscal-document-heading{flex-direction:column}}
+
+.pantry-create-form,.pantry-stock-form{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.pantry-create-form{margin-bottom:16px}
+.pantry-create-form label,.pantry-stock-form label{display:grid;gap:6px;flex:1;min-width:125px;color:var(--muted);font-size:11px;font-weight:700}
+.pantry-create-form input,.pantry-create-form select,.pantry-stock-form input{width:100%;min-width:0;height:42px;padding:0 11px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+.pantry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.pantry-card{overflow:hidden;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.pantry-card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border)}
+.pantry-card-header h3{margin:0 0 5px;font:700 15px Manrope}
+.pantry-card-header span{color:var(--muted);font-size:11px}
+.pantry-status{flex:0 0 auto;padding:5px 8px;border-radius:20px;background:var(--primary-soft);color:var(--primary)!important;font-size:10px!important;font-weight:700}
+.pantry-status.low{background:#fff1e7;color:#a44a13!important}
+.pantry-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:14px 18px;background:var(--surface-muted)}
+.pantry-metrics div{display:grid;gap:5px;min-width:0}
+.pantry-metrics span{color:var(--muted);font-size:10px}
+.pantry-metrics strong{font-size:13px;overflow-wrap:anywhere}
+.pantry-lots{display:grid;gap:8px;padding:14px 18px}
+.pantry-lots>strong{font-size:12px}
+.pantry-lot{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:9px;padding-top:8px;border-top:1px solid var(--border);font-size:10px;color:var(--muted)}
+.pantry-lot em{color:#b54708;font-style:normal;font-weight:700}
+.pantry-stock-form{margin:0 14px 14px;background:var(--surface-muted)}
+.pantry-stock-form .type-switch{flex:0 0 100%;margin:0}
+.pantry-stock-form>button{min-height:42px}
+@media(max-width:900px){.pantry-grid{grid-template-columns:1fr}}
+@media(max-width:700px){.pantry-create-form,.pantry-stock-form{align-items:stretch;flex-direction:column}.pantry-lot{grid-template-columns:1fr auto}.pantry-metrics{padding:12px}.pantry-metrics strong{font-size:12px}}
+:root:not([data-theme=dark]) .pantry-metrics,:root:not([data-theme=dark]) .pantry-stock-form{background:#eeebe2}

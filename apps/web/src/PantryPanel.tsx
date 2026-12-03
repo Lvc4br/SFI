@@ -1,0 +1,153 @@
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { dateLabel, request } from "./api";
+
+type PantryLot = {
+  id: string;
+  lot_code: string | null;
+  expires_on: string | null;
+  quantity_remaining: string;
+  unit_cost: string | null;
+  created_at: string;
+};
+type PantryProduct = {
+  id: string;
+  name: string;
+  base_unit: "un" | "kg" | "g" | "l" | "ml";
+  minimum_quantity: string;
+  location: string | null;
+  current_quantity: string;
+  available_quantity: string;
+  expired_quantity: string;
+  low_stock: boolean;
+  lots: PantryLot[];
+};
+type StockMode = "in" | "out";
+
+const unitLabels: Record<PantryProduct["base_unit"], string> = {
+  un: "un.", kg: "kg", g: "g", l: "L", ml: "ml",
+};
+const decimalInput = (value: string) => value.includes(",") ? value.replace(/\./g, "").replace(",", ".") : value;
+const today = () => {
+  const value = new Date();
+  return [value.getFullYear(), String(value.getMonth() + 1).padStart(2, "0"), String(value.getDate()).padStart(2, "0")].join("-");
+};
+
+export function PantryPanel() {
+  const [products, setProducts] = useState<PantryProduct[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [name, setName] = useState("");
+  const [unit, setUnit] = useState<PantryProduct["base_unit"]>("un");
+  const [minimum, setMinimum] = useState("0");
+  const [location, setLocation] = useState("");
+  const [modes, setModes] = useState<Record<string, StockMode>>({});
+  const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [expiry, setExpiry] = useState<Record<string, string>>({});
+  const [lotCodes, setLotCodes] = useState<Record<string, string>>({});
+  const [unitCosts, setUnitCosts] = useState<Record<string, string>>({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
+
+  const load = useCallback(async () => {
+    try {
+      setError("");
+      const data = await request<PantryProduct[]>("/pantry/products");
+      setProducts(data);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Não foi possível carregar a despensa.");
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function createProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true); setError(""); setSuccess("");
+    try {
+      await request<PantryProduct>("/pantry/products", {
+        method: "POST",
+        body: JSON.stringify({
+          name, base_unit: unit, minimum_quantity: decimalInput(minimum || "0"),
+          location: location.trim() || null,
+        }),
+      });
+      setName(""); setMinimum("0"); setLocation("");
+      setSuccess("Produto adicionado à despensa.");
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Não foi possível cadastrar o produto.");
+    } finally { setBusy(false); }
+  }
+
+  async function submitStock(event: FormEvent<HTMLFormElement>, product: PantryProduct) {
+    event.preventDefault();
+    const mode = modes[product.id] || "in";
+    const quantity = quantities[product.id] || "";
+    if (!quantity) return;
+    setBusy(true); setError(""); setSuccess("");
+    const payload = {
+      quantity: decimalInput(quantity),
+      note: notes[product.id] || null,
+      idempotency_key: "pantry-" + crypto.randomUUID(),
+      occurred_at: new Date().toISOString(),
+      ...(mode === "in" ? {
+        expires_on: expiry[product.id] || null,
+        lot_code: lotCodes[product.id] || null,
+        unit_cost: unitCosts[product.id] ? decimalInput(unitCosts[product.id]) : null,
+      } : {}),
+    };
+    try {
+      await request<PantryProduct>(`/pantry/products/${product.id}/stock-${mode}`, {
+        method: "POST", body: JSON.stringify(payload),
+      });
+      setQuantities(current => ({ ...current, [product.id]: "" }));
+      setExpiry(current => ({ ...current, [product.id]: "" }));
+      setLotCodes(current => ({ ...current, [product.id]: "" }));
+      setUnitCosts(current => ({ ...current, [product.id]: "" }));
+      setNotes(current => ({ ...current, [product.id]: "" }));
+      setSuccess(mode === "in" ? "Entrada de estoque registrada." : "Consumo registrado pelo lote que vence primeiro.");
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Não foi possível movimentar o estoque.");
+    } finally { setBusy(false); }
+  }
+
+  return <section className="pantry-panel">
+    <div className="section-heading planning-subheading">
+      <div><span className="eyebrow">DESPENSA E VALIDADE</span><h2>Estoque doméstico</h2><p>Controle quantidades, lotes e vencimentos. O consumo prioriza o lote que vence primeiro.</p></div>
+    </div>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    {success && <p className="success-message" role="status">{success}</p>}
+    <form className="pantry-create-form" onSubmit={createProduct}>
+      <label>Produto<input required maxLength={120} value={name} onChange={e=>setName(e.target.value)} placeholder="Ex.: Arroz"/></label>
+      <label>Unidade<select value={unit} onChange={e=>setUnit(e.target.value as PantryProduct["base_unit"])}><option value="un">Unidade</option><option value="kg">Quilograma</option><option value="g">Grama</option><option value="l">Litro</option><option value="ml">Mililitro</option></select></label>
+      <label>Estoque mínimo<input inputMode="decimal" value={minimum} onChange={e=>setMinimum(e.target.value)} placeholder="0"/></label>
+      <label>Local<input maxLength={80} value={location} onChange={e=>setLocation(e.target.value)} placeholder="Ex.: Armário"/></label>
+      <button className="primary-button" disabled={busy || !name.trim()}>＋ Adicionar produto</button>
+    </form>
+    {!products.length ? <section className="empty-panel compact-empty"><p>Cadastre os produtos que deseja acompanhar. Depois, registre entradas com validade e consumo.</p></section> :
+      <section className="pantry-grid">{products.map(product=>{ const mode = modes[product.id] || "in"; return <article className="pantry-card" key={product.id}>
+        <header className="pantry-card-header"><div><h3>{product.name}</h3><span>{product.location || "Local não definido"} · mínimo {product.minimum_quantity} {unitLabels[product.base_unit]}</span></div>
+          <span className={product.low_stock?"pantry-status low":"pantry-status"}>{product.low_stock?"Estoque baixo":"Estoque adequado"}</span>
+        </header>
+        <div className="pantry-metrics">
+          <div><span>Estoque total</span><strong>{product.current_quantity} {unitLabels[product.base_unit]}</strong></div>
+          <div><span>Disponível</span><strong>{product.available_quantity} {unitLabels[product.base_unit]}</strong></div>
+          <div><span>Vencido</span><strong className={Number(product.expired_quantity)>0?"negative":""}>{product.expired_quantity} {unitLabels[product.base_unit]}</strong></div>
+        </div>
+        {product.lots.length>0 && <div className="pantry-lots"><strong>Lotes e validade</strong>{product.lots.map(lot=><div className="pantry-lot" key={lot.id}><span>{lot.lot_code || "Lote sem código"}</span><span>{lot.quantity_remaining} {unitLabels[product.base_unit]}</span><span>{lot.expires_on ? dateLabel(lot.expires_on+"T12:00:00") : "Sem validade"}</span>{lot.expires_on && lot.expires_on<today() && <em>Vencido</em>}</div>)}</div>}
+        <form className="pantry-stock-form" onSubmit={e=>void submitStock(e,product)}>
+          <div className="type-switch"><button type="button" className={mode==="in"?"selected":""} onClick={()=>setModes(current=>({...current,[product.id]:"in"}))}>Entrada</button><button type="button" className={mode==="out"?"selected":""} onClick={()=>setModes(current=>({...current,[product.id]:"out"}))}>Consumo</button></div>
+          <label>Quantidade<input required inputMode="decimal" value={quantities[product.id]||""} onChange={e=>setQuantities(v=>({...v,[product.id]:e.target.value}))} placeholder="0,000"/></label>
+          {mode==="in" && <>
+            <label>Validade (opcional)<input type="date" value={expiry[product.id]||""} onChange={e=>setExpiry(v=>({...v,[product.id]:e.target.value}))}/></label>
+            <label>Código do lote<input maxLength={60} value={lotCodes[product.id]||""} onChange={e=>setLotCodes(v=>({...v,[product.id]:e.target.value}))} placeholder="Opcional"/></label>
+            <label>Custo unitário<input inputMode="decimal" value={unitCosts[product.id]||""} onChange={e=>setUnitCosts(v=>({...v,[product.id]:e.target.value}))} placeholder="Opcional"/></label>
+          </>}
+          <label>Observação<input maxLength={240} value={notes[product.id]||""} onChange={e=>setNotes(v=>({...v,[product.id]:e.target.value}))} placeholder="Opcional"/></label>
+          <button className="secondary-button" disabled={busy || !quantities[product.id]}>{mode==="in"?"Registrar entrada":"Registrar consumo"}</button>
+        </form>
+      </article>;})}</section>}
+  </section>;
+}

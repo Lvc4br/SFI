@@ -1,0 +1,163 @@
+from datetime import UTC, datetime
+from fastapi.testclient import TestClient
+
+
+def register(client: TestClient, email: str) -> dict[str, str]:
+    response = client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "SenhaTeste123"},
+    )
+    assert response.status_code == 201
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def create_product(client: TestClient, headers: dict[str, str], **overrides):
+    payload = {
+        "name": "Arroz",
+        "base_unit": "kg",
+        "minimum_quantity": "2.000",
+        "location": "Armário",
+    }
+    payload.update(overrides)
+    response = client.post("/api/v1/pantry/products", headers=headers, json=payload)
+    assert response.status_code == 201
+    return response.json()
+
+
+def stock_in(
+    client: TestClient,
+    headers: dict[str, str],
+    product_id: str,
+    *,
+    key: str,
+    quantity: str,
+    expires_on: str | None,
+    occurred_at: str = "2026-12-03T12:00:00+00:00",
+):
+    return client.post(
+        f"/api/v1/pantry/products/{product_id}/stock-in",
+        headers=headers,
+        json={
+            "quantity": quantity,
+            "expires_on": expires_on,
+            "lot_code": key,
+            "unit_cost": "6.2500",
+            "note": "Compra de mercado",
+            "idempotency_key": key + "-idempotency",
+            "occurred_at": occurred_at,
+        },
+    )
+
+
+def test_pantry_receipt_fefo_consumption_and_idempotency(test_client: TestClient) -> None:
+    headers = register(test_client, "pantry-owner@example.com")
+    product = create_product(test_client, headers)
+    product_id = product["id"]
+
+    first = stock_in(
+        test_client, headers, product_id,
+        key="lote-mais-proximo", quantity="1.000", expires_on="2027-01-10",
+    )
+    assert first.status_code == 200
+    second = stock_in(
+        test_client, headers, product_id,
+        key="lote-mais-distante", quantity="2.000", expires_on="2027-02-10",
+    )
+    assert second.status_code == 200
+    assert second.json()["current_quantity"] == "3.000"
+    assert second.json()["available_quantity"] == "3.000"
+    assert second.json()["low_stock"] is False
+
+    consume_payload = {
+        "quantity": "1.500",
+        "note": "Preparo do almoço",
+        "idempotency_key": "pantry-consume-fefo-0001",
+        "occurred_at": "2026-12-03T13:00:00+00:00",
+    }
+    consumed = test_client.post(
+        f"/api/v1/pantry/products/{product_id}/stock-out",
+        headers=headers,
+        json=consume_payload,
+    )
+    assert consumed.status_code == 200
+    assert consumed.json()["current_quantity"] == "1.500"
+    assert consumed.json()["available_quantity"] == "1.500"
+    assert consumed.json()["low_stock"] is True
+    assert [lot["quantity_remaining"] for lot in consumed.json()["lots"]] == [
+        "0.000", "1.500"
+    ]
+
+    retry = test_client.post(
+        f"/api/v1/pantry/products/{product_id}/stock-out",
+        headers=headers,
+        json=consume_payload,
+    )
+    assert retry.status_code == 200
+    assert retry.json()["current_quantity"] == "1.500"
+
+    conflict = test_client.post(
+        f"/api/v1/pantry/products/{product_id}/stock-out",
+        headers=headers,
+        json={**consume_payload, "quantity": "1.000"},
+    )
+    assert conflict.status_code == 409
+
+    operations = test_client.get(
+        f"/api/v1/pantry/products/{product_id}/operations", headers=headers
+    )
+    assert operations.status_code == 200
+    assert len(operations.json()) == 3
+    assert sum(len(item["movements"]) for item in operations.json()) == 4
+
+
+def test_expired_stock_is_visible_but_never_consumed(test_client: TestClient) -> None:
+    headers = register(test_client, "pantry-expiry@example.com")
+    product = create_product(test_client, headers, name="Leite", base_unit="l")
+    product_id = product["id"]
+    expired = stock_in(
+        test_client, headers, product_id,
+        key="lote-vencido", quantity="1.000", expires_on="2026-12-02",
+    )
+    assert expired.status_code == 200
+    valid = stock_in(
+        test_client, headers, product_id,
+        key="lote-valido", quantity="1.000", expires_on="2027-01-10",
+    )
+    assert valid.status_code == 200
+    assert valid.json()["current_quantity"] == "2.000"
+    assert valid.json()["available_quantity"] == "1.000"
+    assert valid.json()["expired_quantity"] == "1.000"
+
+    blocked = test_client.post(
+        f"/api/v1/pantry/products/{product_id}/stock-out",
+        headers=headers,
+        json={
+            "quantity": "1.500",
+            "idempotency_key": "pantry-consume-expired-0001",
+            "occurred_at": "2026-12-03T13:00:00+00:00",
+        },
+    )
+    assert blocked.status_code == 409
+
+
+def test_pantry_product_and_stock_are_tenant_isolated(test_client: TestClient) -> None:
+    owner = register(test_client, "pantry-private-owner@example.com")
+    other = register(test_client, "pantry-private-other@example.com")
+    product = create_product(test_client, owner, name="Feijão")
+    received = stock_in(
+        test_client, owner, product["id"],
+        key="lote-privado", quantity="4.000", expires_on=None,
+    )
+    assert received.status_code == 200
+
+    hidden = test_client.post(
+        f"/api/v1/pantry/products/{product['id']}/stock-out",
+        headers=other,
+        json={
+            "quantity": "1.000",
+            "idempotency_key": "pantry-foreign-consume-0001",
+            "occurred_at": "2026-12-03T13:00:00+00:00",
+        },
+    )
+    assert hidden.status_code == 404
+    assert test_client.get("/api/v1/pantry/products", headers=other).json() == []

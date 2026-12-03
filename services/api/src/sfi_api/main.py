@@ -10,8 +10,8 @@ from sfi_api.routers.credit_cards import router as credit_cards_router
 from sfi_api.routers.dashboard import router as dashboard_router
 from sfi_api.routers.finance import router as finance_router
 from sfi_api.routers.planning import router as planning_router
-from sfi_api.routers.reconciliation import router as reconciliation_router
 from sfi_api.routers.privacy import router as privacy_router
+from sfi_api.routers.reconciliation import router as reconciliation_router
 from sfi_api.routers.recurrence import router as recurrence_router
 from sfi_api.routers.transfer_history import router as transfer_history_router
 from sfi_api.routers.wealth import router as wealth_router

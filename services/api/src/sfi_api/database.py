@@ -37,6 +37,8 @@ RLS_REQUIRED_TABLES = (
     "savings_goals",
     "goal_contributions",
     "patrimony_items",
+    "bank_statement_imports",
+    "bank_statement_entries",
 )
 
 
@@ -167,7 +169,8 @@ async def check_database() -> bool:
                                  'credit_cards', 'credit_card_invoices',
                                  'credit_card_purchases', 'credit_card_installments',
                                  'credit_card_invoice_payments', 'debts', 'debt_payments',
-                                 'savings_goals', 'goal_contributions', 'patrimony_items'
+                                 'savings_goals', 'goal_contributions', 'patrimony_items',
+                                 'bank_statement_imports', 'bank_statement_entries'
                              )
                              AND c.relrowsecurity
                              AND c.relforcerowsecurity

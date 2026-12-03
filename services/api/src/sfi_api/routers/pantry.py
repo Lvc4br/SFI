@@ -463,7 +463,6 @@ async def adjust_stock(
         response.status_code = status.HTTP_200_OK
         return await _product_response(session, product, _local_date(request))
 
-    delta = payload.quantity_delta
     operation = PantryOperation(
         user_id=user.id,
         product_id=product.id,

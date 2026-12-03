@@ -40,9 +40,14 @@ def _parse_amount(raw: str) -> tuple[str, Decimal]:
     elif "," in value:
         value = value.replace(".", "").replace(",", ".")
     amount = Decimal(value)
-    if not amount.is_finite() or amount == 0:
+    if (
+        not amount.is_finite()
+        or amount == 0
+        or amount.as_tuple().exponent < -2
+        or amount.adjusted() > 15
+    ):
         raise ValueError
-    return ("income" if amount > 0 else "expense", abs(amount).quantize(Decimal("0.01")))
+    return ("income" if amount > 0 else "expense", abs(amount))
 
 
 def _parse_statement_date(raw: str, timezone: ZoneInfo) -> datetime:
@@ -175,10 +180,13 @@ async def import_statement_csv(
             "fingerprint": fingerprint,
         })
 
+    normalized_file_name = file_name.strip()
+    if not normalized_file_name:
+        raise HTTPException(status_code=422, detail="Informe o nome do arquivo.")
     statement_import = BankStatementImport(
         user_id=user.id,
         account_id=account.id,
-        file_name=file_name.strip()[:180],
+        file_name=normalized_file_name[:180],
         file_sha256=digest,
         row_count=len(rows),
     )
@@ -324,8 +332,15 @@ async def match_statement_entry(
     )
     if transaction is None:
         raise HTTPException(status_code=404, detail="Movimentação não encontrada.")
+    reversed_transaction = await session.scalar(
+        select(Transaction.id).where(
+            Transaction.user_id == user.id,
+            Transaction.reversal_of_transaction_id == transaction.id,
+        )
+    )
     if (
-        transaction.account_id != entry.account_id
+        reversed_transaction is not None
+        or transaction.account_id != entry.account_id
         or transaction.transaction_type != entry.transaction_type
         or transaction.amount != entry.amount
         or transaction.currency != (await session.scalar(
@@ -407,8 +422,32 @@ async def reconciliation_summary(
         func.sum(case((BankStatementEntry.status == "matched", 1), else_=0)),
         func.sum(case((BankStatementEntry.status == "unmatched", 1), else_=0)),
         func.sum(case((BankStatementEntry.status == "ignored", 1), else_=0)),
-        func.coalesce(func.sum(case((BankStatementEntry.status == "unmatched", case((BankStatementEntry.transaction_type == "income", BankStatementEntry.amount), else_=0)), else_=0)), 0),
-        func.coalesce(func.sum(case((BankStatementEntry.status == "unmatched", case((BankStatementEntry.transaction_type == "expense", BankStatementEntry.amount), else_=0)), else_=0)), 0),
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        (BankStatementEntry.status == "unmatched")
+                        & (BankStatementEntry.transaction_type == "income"),
+                        BankStatementEntry.amount,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ),
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        (BankStatementEntry.status == "unmatched")
+                        & (BankStatementEntry.transaction_type == "expense"),
+                        BankStatementEntry.amount,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ),
     ).where(BankStatementEntry.user_id == user.id)
     if account_id is not None:
         query = query.where(BankStatementEntry.account_id == account_id)

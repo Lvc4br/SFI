@@ -125,3 +125,15 @@ class PantryOperationResponse(BaseModel):
     note: str | None
     occurred_at: datetime
     movements: list[PantryMovementResponse]
+
+
+class PantryExpiryAlertResponse(BaseModel):
+    product_id: UUID
+    product_name: str
+    base_unit: str
+    lot_id: UUID
+    lot_code: str | None
+    expires_on: date
+    quantity_remaining: Decimal
+    days_until_expiry: int
+    status: str

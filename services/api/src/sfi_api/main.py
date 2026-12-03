@@ -10,6 +10,7 @@ from sfi_api.routers.credit_cards import router as credit_cards_router
 from sfi_api.routers.dashboard import router as dashboard_router
 from sfi_api.routers.finance import router as finance_router
 from sfi_api.routers.fiscal_documents import router as fiscal_documents_router
+from sfi_api.routers.pantry import router as pantry_router
 from sfi_api.routers.planning import router as planning_router
 from sfi_api.routers.privacy import router as privacy_router
 from sfi_api.routers.reconciliation import router as reconciliation_router
@@ -81,6 +82,7 @@ app.include_router(credit_cards_router, prefix=settings.api_prefix)
 app.include_router(transfer_history_router, prefix=settings.api_prefix)
 app.include_router(recurrence_router, prefix=settings.api_prefix)
 app.include_router(planning_router, prefix=settings.api_prefix)
+app.include_router(pantry_router, prefix=settings.api_prefix)
 app.include_router(privacy_router, prefix=settings.api_prefix)
 app.include_router(dashboard_router, prefix=settings.api_prefix)
 app.include_router(wealth_router, prefix=settings.api_prefix)

@@ -120,6 +120,7 @@ def _parse_nfe(raw: bytes, timezone: ZoneInfo) -> dict:
     series = _text(ide, "serie")
 
     items = []
+    seen_lines: set[int] = set()
     for index, detail in enumerate(
         (item for item in list(inf_nfe) if _local_name(item.tag) == "det"),
         start=1,
@@ -129,11 +130,12 @@ def _parse_nfe(raw: bytes, timezone: ZoneInfo) -> dict:
             raise ValueError(f"Item {index}: grupo prod ausente.")
         description = _text(product, "xProd", required=True)
         quantity = _decimal(_text(product, "qCom", required=True), scale=4, positive=True)
-        unit_price = _decimal(_text(product, "vUnCom", required=True), scale=8)
+        unit_price = _decimal(_text(product, "vUnCom", required=True), scale=10)
         line_total = _decimal(_text(product, "vProd", required=True), scale=2)
         line_number = int(detail.attrib.get("nItem") or index)
-        if line_number <= 0 or len(description) > 240:
+        if line_number <= 0 or line_number > MAX_ITEMS or line_number in seen_lines or len(description) > 240:
             raise ValueError(f"Item {index}: identificação inválida.")
+        seen_lines.add(line_number)
         items.append({
             "line_number": line_number,
             "product_code": _text(product, "cProd"),
@@ -156,7 +158,7 @@ def _parse_nfe(raw: bytes, timezone: ZoneInfo) -> dict:
         "authorization_status": authorization_status,
         "issuer_name": issuer_name[:180],
         "issuer_tax_id": _tax_id(emit),
-        "recipient_name": _text(dest, "xNome") if dest is not None else None,
+        "recipient_name": (_text(dest, "xNome") or "")[:180] or None if dest is not None else None,
         "recipient_tax_id": _tax_id(dest) if dest is not None else None,
         "document_number": number[:12],
         "series": series[:4] if series else None,

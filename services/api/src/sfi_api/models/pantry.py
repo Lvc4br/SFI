@@ -19,7 +19,6 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from sfi_api.models.base import Base
-from sfi_api.models.fiscal_document import FiscalDocumentItem
 
 
 class PantryProduct(Base):

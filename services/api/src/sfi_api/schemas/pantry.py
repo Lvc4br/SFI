@@ -100,6 +100,8 @@ class PantryProductResponse(BaseModel):
     location: str | None
     is_active: bool
     current_quantity: Decimal
+    available_quantity: Decimal
+    expired_quantity: Decimal
     low_stock: bool
     lots: list[PantryLotResponse]
     created_at: datetime

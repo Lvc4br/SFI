@@ -1,6 +1,6 @@
-import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -84,7 +84,7 @@ class PantryStockOutput(BaseModel):
 
 class PantryLotResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    id: uuid.UUID
+    id: UUID
     lot_code: str | None
     expires_on: date | None
     quantity_remaining: Decimal

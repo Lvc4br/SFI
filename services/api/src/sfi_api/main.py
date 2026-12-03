@@ -9,6 +9,7 @@ from sfi_api.routers.auth import router as auth_router
 from sfi_api.routers.credit_cards import router as credit_cards_router
 from sfi_api.routers.dashboard import router as dashboard_router
 from sfi_api.routers.finance import router as finance_router
+from sfi_api.routers.fiscal_documents import router as fiscal_documents_router
 from sfi_api.routers.planning import router as planning_router
 from sfi_api.routers.privacy import router as privacy_router
 from sfi_api.routers.reconciliation import router as reconciliation_router
@@ -75,6 +76,7 @@ async def security_headers(request, call_next):
 
 app.include_router(auth_router, prefix=settings.api_prefix)
 app.include_router(finance_router, prefix=settings.api_prefix)
+app.include_router(fiscal_documents_router, prefix=settings.api_prefix)
 app.include_router(credit_cards_router, prefix=settings.api_prefix)
 app.include_router(transfer_history_router, prefix=settings.api_prefix)
 app.include_router(recurrence_router, prefix=settings.api_prefix)

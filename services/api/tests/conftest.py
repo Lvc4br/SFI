@@ -96,6 +96,8 @@ def postgres_test_runner(monkeypatch):
         "savings_goals",
         "goal_contributions",
         "patrimony_items",
+        "fiscal_documents",
+        "fiscal_document_items",
         "bank_statement_imports",
         "bank_statement_entries",
         "credit_cards",

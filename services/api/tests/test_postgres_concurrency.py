@@ -18,6 +18,7 @@ from sfi_api.database import (
 from sfi_api.models.bank_reconciliation import BankStatementEntry, BankStatementImport
 from sfi_api.models.debt_goal_patrimony import Debt, PatrimonyItem, SavingsGoal
 from sfi_api.models.finance import Account, CreditCard
+from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
 from sfi_api.models.password_reset_token import PasswordResetToken
 from sfi_api.models.user import User
 
@@ -366,6 +367,31 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(
         assert owner_statement.status_code == other_statement.status_code == 201
         assert len((await client.get("/api/v1/reconciliation/entries", headers=owner_headers)).json()) == 1
         assert len((await client.get("/api/v1/reconciliation/entries", headers=other_headers)).json()) == 1
+        fiscal_xml = b"""<NFe xmlns="http://www.portalfiscal.inf.br/nfe">
+          <infNFe Id="NFe12345678901234567890123456789012345678901234">
+            <ide><mod>55</mod><dhEmi>2026-11-15T12:00:00-03:00</dhEmi><nNF>123</nNF><serie>1</serie></ide>
+            <emit><CNPJ>12345678000195</CNPJ><xNome>Loja Privada</xNome></emit>
+            <det nItem="1"><prod><cProd>SKU-1</cProd><xProd>Item privado</xProd>
+              <qCom>1.0000</qCom><vUnCom>10.00</vUnCom><vProd>10.00</vProd></prod></det>
+            <total><ICMSTot><vNF>10.00</vNF></ICMSTot></total>
+          </infNFe>
+        </NFe>"""
+        owner_fiscal = await client.post(
+            "/api/v1/fiscal-documents/nfe",
+            headers={**owner_headers, "X-Timezone": "America/Sao_Paulo"},
+            content=fiscal_xml,
+        )
+        other_fiscal = await client.post(
+            "/api/v1/fiscal-documents/nfe",
+            headers={**other_headers, "X-Timezone": "America/Sao_Paulo"},
+            content=fiscal_xml.replace(b"Item privado", b"Item privado B").replace(
+                b"12345678901234567890123456789012345678901234",
+                b"22345678901234567890123456789012345678901234",
+            ),
+        )
+        assert owner_fiscal.status_code == other_fiscal.status_code == 201
+        assert len((await client.get("/api/v1/fiscal-documents", headers=owner_headers)).json()) == 1
+        assert len((await client.get("/api/v1/fiscal-documents", headers=other_headers)).json()) == 1
         assert len((await client.get("/api/v1/wealth/debts", headers=owner_headers)).json()) == 1
         assert len((await client.get("/api/v1/wealth/debts", headers=other_headers)).json()) == 1
         assert len((await client.get("/api/v1/wealth/goals", headers=owner_headers)).json()) == 1
@@ -380,6 +406,8 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(
             assert {str(row.user_id) for row in (await session.scalars(select(PatrimonyItem))).all()} == {owner_id}
             assert {str(row.user_id) for row in (await session.scalars(select(BankStatementImport))).all()} == {owner_id}
             assert {str(row.user_id) for row in (await session.scalars(select(BankStatementEntry))).all()} == {owner_id}
+            assert {str(row.user_id) for row in (await session.scalars(select(FiscalDocument))).all()} == {owner_id}
+            assert {str(row.user_id) for row in (await session.scalars(select(FiscalDocumentItem))).all()} == {owner_id}
 
         async with session_factory() as session:
             session.info["user_id"] = owner_id

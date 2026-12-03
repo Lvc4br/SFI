@@ -60,6 +60,7 @@ def upgrade() -> None:
             ondelete="RESTRICT",
         ),
         sa.UniqueConstraint("id", "user_id", name="uq_pantry_lots_id_user"),
+        sa.UniqueConstraint("id", "product_id", "user_id", name="uq_pantry_lots_id_product_user"),
         sa.CheckConstraint("quantity_remaining >= 0", name="ck_pantry_lots_quantity_nonnegative"),
         sa.CheckConstraint("unit_cost IS NULL OR unit_cost >= 0", name="ck_pantry_lots_cost_nonnegative"),
     )
@@ -88,6 +89,8 @@ def upgrade() -> None:
             ondelete="RESTRICT",
         ),
         sa.UniqueConstraint("id", "user_id", name="uq_pantry_operations_id_user"),
+        sa.UniqueConstraint("id", "product_id", "user_id", name="uq_pantry_operations_id_product_user"),
+        sa.CheckConstraint("quantity > 0", name="ck_pantry_operations_quantity_positive"),
         sa.UniqueConstraint("user_id", "idempotency_key", name="uq_pantry_operations_user_key"),
         sa.CheckConstraint("operation_type IN ('in','out')", name="ck_pantry_operations_type"),
     )
@@ -107,8 +110,8 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(
-            ["operation_id", "user_id"],
-            ["pantry_operations.id", "pantry_operations.user_id"],
+            ["operation_id", "product_id", "user_id"],
+            ["pantry_operations.id", "pantry_operations.product_id", "pantry_operations.user_id"],
             name="fk_pantry_movements_operation_owner",
             ondelete="RESTRICT",
         ),
@@ -119,8 +122,8 @@ def upgrade() -> None:
             ondelete="RESTRICT",
         ),
         sa.ForeignKeyConstraint(
-            ["lot_id", "user_id"],
-            ["pantry_lots.id", "pantry_lots.user_id"],
+            ["lot_id", "product_id", "user_id"],
+            ["pantry_lots.id", "pantry_lots.product_id", "pantry_lots.user_id"],
             name="fk_pantry_movements_lot_owner",
             ondelete="RESTRICT",
         ),

@@ -367,7 +367,15 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(
         assert owner_statement.status_code == other_statement.status_code == 201
         assert len((await client.get("/api/v1/reconciliation/entries", headers=owner_headers)).json()) == 1
         assert len((await client.get("/api/v1/reconciliation/entries", headers=other_headers)).json()) == 1
-        fiscal_xml = b"""<NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe Id="NFe12345678901234567890123456789012345678901234"><ide><mod>55</mod><dhEmi>2026-11-15T12:00:00-03:00</dhEmi><nNF>123</nNF><serie>1</serie></ide><emit><CNPJ>12345678000195</CNPJ><xNome>Loja Privada</xNome></emit><det nItem="1"><prod><cProd>SKU-1</cProd><xProd>Item privado</xProd><qCom>1.0000</qCom><vUnCom>10.00</vUnCom><vProd>10.00</vProd></prod></det><total><ICMSTot><vNF>10.00</vNF></ICMSTot></total></infNFe></NFe>"""
+        fiscal_xml = b"""<NFe xmlns="http://www.portalfiscal.inf.br/nfe">
+          <infNFe Id="NFe12345678901234567890123456789012345678901234">
+            <ide><mod>55</mod><dhEmi>2026-11-15T12:00:00-03:00</dhEmi><nNF>123</nNF><serie>1</serie></ide>
+            <emit><CNPJ>12345678000195</CNPJ><xNome>Loja Privada</xNome></emit>
+            <det nItem="1"><prod><cProd>SKU-1</cProd><xProd>Item privado</xProd>
+              <qCom>1.0000</qCom><vUnCom>10.00</vUnCom><vProd>10.00</vProd></prod></det>
+            <total><ICMSTot><vNF>10.00</vNF></ICMSTot></total>
+          </infNFe>
+        </NFe>"""
         owner_fiscal = await client.post(
             "/api/v1/fiscal-documents/nfe",
             headers={**owner_headers, "X-Timezone": "America/Sao_Paulo"},

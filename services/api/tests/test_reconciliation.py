@@ -181,7 +181,7 @@ def test_reversing_matched_transaction_reopens_statement_entry(test_client: Test
         "/api/v1/reconciliation/imports/csv",
         params={"account_id": account_id},
         headers={**headers, "X-Timezone": "America/Sao_Paulo"},
-        content=b"date,description,amount,external_id\\n2026-11-15,Mercado,-45.00,BANK-REV-001\\n",
+        content=b"date,description,amount,external_id\n2026-11-15,Mercado,-45.00,BANK-REV-001\n",
     )
     assert imported.status_code == 201
     entry = test_client.get("/api/v1/reconciliation/entries", headers=headers).json()[0]
@@ -210,6 +210,6 @@ def test_statement_import_rejects_fractional_cents(test_client: TestClient) -> N
         "/api/v1/reconciliation/imports/csv",
         params={"account_id": account_id},
         headers=headers,
-        content=b"date,description,amount\\n2026-11-15,Compra,-10.123\\n",
+        content=b"date,description,amount\n2026-11-15,Compra,-10.123\n",
     )
     assert response.status_code == 422

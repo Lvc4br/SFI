@@ -110,6 +110,10 @@ def _parse_nfe(raw: bytes, timezone: ZoneInfo) -> dict:
     if model not in {"55", "65"}:
         raise ValueError("Somente NF-e modelo 55 e NFC-e modelo 65 são aceitas.")
     issuer_name = _text(emit, "xNome", required=True)
+    protocol = next((item for item in root.iter() if _local_name(item.tag) == "infProt"), None)
+    authorization_status = _text(protocol, "cStat") if protocol is not None else None
+    if authorization_status is not None and authorization_status not in {"100", "150"}:
+        raise ValueError("A NF-e não possui protocolo de autorização válido.")
     issue_at = _issue_datetime(ide, timezone)
     total_amount = _decimal(_text(icms_total, "vNF", required=True), scale=2, positive=True)
     number = _text(ide, "nNF", required=True)
@@ -148,6 +152,8 @@ def _parse_nfe(raw: bytes, timezone: ZoneInfo) -> dict:
         raise ValueError("A NF-e não contém itens de produto.")
     return {
         "access_key": access_key,
+        "document_model": model,
+        "authorization_status": authorization_status,
         "issuer_name": issuer_name[:180],
         "issuer_tax_id": _tax_id(emit),
         "recipient_name": _text(dest, "xNome") if dest is not None else None,
@@ -196,13 +202,12 @@ async def upload_nfe(
     timezone_name = request.headers.get("X-Timezone", "UTC")
     try:
         timezone = ZoneInfo(timezone_name)
+    except Exception:
+        raise HTTPException(status_code=422, detail="Fuso horário inválido.") from None
+    try:
         parsed = _parse_nfe(raw, timezone)
     except (ValueError, InvalidOperation):
         raise HTTPException(status_code=422, detail="Não foi possível validar os dados da NF-e.") from None
-    except Exception as exc:
-        if isinstance(exc, DefusedXmlException):
-            raise HTTPException(status_code=422, detail="XML com conteúdo proibido.") from None
-        raise
 
     digest = hashlib.sha256(raw).hexdigest()
     existing = await session.scalar(
@@ -229,6 +234,8 @@ async def upload_nfe(
     document = FiscalDocument(
         user_id=user.id,
         access_key=parsed["access_key"],
+        document_model=parsed["document_model"],
+        authorization_status=parsed["authorization_status"],
         xml_sha256=digest,
         file_name=normalized_name[:180],
         raw_xml=xml_content,
@@ -303,7 +310,9 @@ async def confirm_fiscal_document(
     ).with_for_update())
     if document is None:
         raise HTTPException(status_code=404, detail="Documento fiscal não encontrado.")
-    description = payload.description or f"NF-e {document.document_number} - {document.issuer_name}"
+    description = (payload.description or f"NF-e {document.document_number} - {document.issuer_name}").strip()
+    if not description:
+        raise HTTPException(status_code=422, detail="Informe uma descrição válida.")
     description = description[:160]
     if document.status == "confirmed":
         existing = await session.scalar(select(Transaction).where(

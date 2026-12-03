@@ -91,7 +91,12 @@ def _tax_id(node) -> str | None:
 
 def _parse_nfe(raw: bytes, timezone: ZoneInfo) -> dict:
     try:
-        root = SafeET.fromstring(raw)
+        root = SafeET.fromstring(
+            raw,
+            forbid_dtd=True,
+            forbid_entities=True,
+            forbid_external=True,
+        )
     except (DefusedXmlException, SafeET.ParseError, ValueError):
         raise ValueError("XML inválido ou contém construções proibidas.") from None
 

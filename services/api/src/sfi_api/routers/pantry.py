@@ -14,6 +14,7 @@ from sfi_api.dependencies import get_current_user
 from sfi_api.models.pantry import PantryLot, PantryMovement, PantryOperation, PantryProduct
 from sfi_api.models.user import User
 from sfi_api.schemas.pantry import (
+    PantryAdjustmentInput,
     PantryExpiryAlertResponse,
     PantryLotResponse,
     PantryMovementResponse,
@@ -382,6 +383,141 @@ async def discard_expired_stock(
     except IntegrityError:
         await session.rollback()
         raise HTTPException(status_code=409, detail="Esta operação já foi registrada.") from None
+    return await _product_response(session, product, _local_date(request))
+
+
+@router.post(
+    "/products/{product_id}/adjustments",
+    response_model=PantryProductResponse,
+)
+async def adjust_stock(
+    product_id: uuid.UUID,
+    payload: PantryAdjustmentInput,
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> PantryProductResponse:
+    product = await _owned_product(session, product_id, user.id, lock=True)
+    digest = hashlib.sha256(
+        "|".join(
+            [
+                "adjustment",
+                str(payload.quantity_delta),
+                payload.reason,
+                str(payload.lot_id),
+                payload.occurred_at.isoformat(),
+            ]
+        ).encode()
+    ).hexdigest()
+    existing = await _existing_operation(session, user.id, payload.idempotency_key, digest)
+    if existing is not None:
+        if existing.product_id != product.id or existing.operation_type != "adjustment":
+            raise HTTPException(status_code=409, detail="A chave pertence a outra operação.")
+        response.status_code = status.HTTP_200_OK
+        return await _product_response(session, product, _local_date(request))
+
+    delta = payload.quantity_delta
+    operation = PantryOperation(
+        user_id=user.id,
+        product_id=product.id,
+        operation_type="adjustment",
+        idempotency_key=payload.idempotency_key,
+        request_hash=digest,
+        quantity=abs(delta),
+        note=payload.reason,
+        occurred_at=payload.occurred_at.astimezone(UTC),
+    )
+    session.add(operation)
+    try:
+        await session.flush()
+        if delta > 0:
+            if payload.lot_id is not None:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Informe um lote somente para ajustes negativos.",
+                )
+            lot = PantryLot(
+                user_id=user.id,
+                product_id=product.id,
+                lot_code="AJUSTE",
+                quantity_remaining=delta,
+            )
+            session.add(lot)
+            await session.flush()
+            session.add(
+                PantryMovement(
+                    user_id=user.id,
+                    operation_id=operation.id,
+                    product_id=product.id,
+                    lot_id=lot.id,
+                    quantity_delta=delta,
+                )
+            )
+        else:
+            amount = abs(delta)
+            if payload.lot_id is not None:
+                selected_lot = await session.scalar(
+                    select(PantryLot)
+                    .where(
+                        PantryLot.id == payload.lot_id,
+                        PantryLot.product_id == product.id,
+                        PantryLot.user_id == user.id,
+                        PantryLot.quantity_remaining > 0,
+                    )
+                    .with_for_update()
+                )
+                if selected_lot is None:
+                    raise HTTPException(status_code=404, detail="Lote não encontrado.")
+                lots = [selected_lot]
+            else:
+                result = await session.scalars(
+                    select(PantryLot)
+                    .where(
+                        PantryLot.product_id == product.id,
+                        PantryLot.user_id == user.id,
+                        PantryLot.quantity_remaining > 0,
+                    )
+                    .order_by(
+                        PantryLot.expires_on.is_(None),
+                        PantryLot.expires_on,
+                        PantryLot.created_at,
+                    )
+                    .with_for_update()
+                )
+                lots = list(result.all())
+            available = sum(
+                (lot.quantity_remaining for lot in lots), Decimal("0")
+            )
+            if available < amount:
+                raise HTTPException(
+                    status_code=409,
+                    detail="O ajuste negativo excede o estoque registrado.",
+                )
+            remaining = amount
+            for lot in lots:
+                if remaining <= 0:
+                    break
+                adjusted = min(lot.quantity_remaining, remaining)
+                lot.quantity_remaining -= adjusted
+                remaining -= adjusted
+                session.add(
+                    PantryMovement(
+                        user_id=user.id,
+                        operation_id=operation.id,
+                        product_id=product.id,
+                        lot_id=lot.id,
+                        quantity_delta=-adjusted,
+                    )
+                )
+        await session.commit()
+        await session.refresh(product)
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Esta operação já foi registrada.") from None
+    except HTTPException:
+        await session.rollback()
+        raise
     return await _product_response(session, product, _local_date(request))
 
 

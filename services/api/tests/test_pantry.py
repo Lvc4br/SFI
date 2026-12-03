@@ -252,3 +252,97 @@ def test_pantry_expiry_alerts_are_local_and_windowed(test_client: TestClient) ->
     assert hidden.json() == []
     invalid_window = test_client.get("/api/v1/pantry/alerts?days=0", headers=owner)
     assert invalid_window.status_code == 422
+
+
+
+def test_pantry_adjustments_are_signed_audited_and_idempotent(test_client: TestClient) -> None:
+    headers = register(test_client, "pantry-adjustments@example.com")
+    product = create_product(
+        test_client, headers, name="Café", base_unit="kg", minimum_quantity="2.000"
+    )
+    product_id = product["id"]
+    received = stock_in(
+        test_client, headers, product_id,
+        key="adjustment-original-lot", quantity="1.000", expires_on="2027-01-10",
+    )
+    assert received.status_code == 200
+
+    zero_adjustment = test_client.post(
+        f"/api/v1/pantry/products/{product_id}/adjustments",
+        headers=headers,
+        json={
+            "quantity_delta": "0",
+            "reason": "Variação zero inválida",
+            "idempotency_key": "pantry-adjust-zero-0001",
+            "occurred_at": "2026-12-03T14:55:00+00:00",
+        },
+    )
+    assert zero_adjustment.status_code == 422
+
+    positive_payload = {
+        "quantity_delta": "2.000",
+        "reason": "Contagem física adicional",
+        "idempotency_key": "pantry-adjust-positive-0001",
+        "occurred_at": "2026-12-03T15:00:00+00:00",
+    }
+    positive = test_client.post(
+        f"/api/v1/pantry/products/{product_id}/adjustments",
+        headers=headers,
+        json=positive_payload,
+    )
+    assert positive.status_code == 200
+    assert positive.json()["current_quantity"] == "3.000"
+    assert positive.json()["available_quantity"] == "3.000"
+
+    negative_payload = {
+        "quantity_delta": "-1.500",
+        "reason": "Correção após inventário",
+        "idempotency_key": "pantry-adjust-negative-0001",
+        "occurred_at": "2026-12-03T15:10:00+00:00",
+    }
+    negative = test_client.post(
+        f"/api/v1/pantry/products/{product_id}/adjustments",
+        headers=headers,
+        json=negative_payload,
+    )
+    assert negative.status_code == 200
+    assert negative.json()["current_quantity"] == "1.500"
+    assert negative.json()["low_stock"] is True
+
+    retry = test_client.post(
+        f"/api/v1/pantry/products/{product_id}/adjustments",
+        headers=headers,
+        json=negative_payload,
+    )
+    assert retry.status_code == 200
+    assert retry.json()["current_quantity"] == "1.500"
+
+    conflict = test_client.post(
+        f"/api/v1/pantry/products/{product_id}/adjustments",
+        headers=headers,
+        json={**negative_payload, "quantity_delta": "-1.000"},
+    )
+    assert conflict.status_code == 409
+
+    excessive = test_client.post(
+        f"/api/v1/pantry/products/{product_id}/adjustments",
+        headers=headers,
+        json={
+            "quantity_delta": "-2.000",
+            "reason": "Ajuste maior que o saldo",
+            "idempotency_key": "pantry-adjust-excessive-0001",
+            "occurred_at": "2026-12-03T15:20:00+00:00",
+        },
+    )
+    assert excessive.status_code == 409
+
+    operations = test_client.get(
+        f"/api/v1/pantry/products/{product_id}/operations", headers=headers
+    )
+    assert operations.status_code == 200
+    assert len(operations.json()) == 3
+    assert [item["operation_type"] for item in operations.json()] == [
+        "adjustment", "adjustment", "in"
+    ]
+    assert operations.json()[0]["quantity"] == "1.500"
+    assert sum(len(item["movements"]) for item in operations.json()) == 4

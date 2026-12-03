@@ -58,6 +58,18 @@ def test_pantry_receipt_fefo_consumption_and_idempotency(test_client: TestClient
         key="lote-mais-proximo", quantity="1.000", expires_on="2027-01-10",
     )
     assert first.status_code == 200
+    first_retry = stock_in(
+        test_client, headers, product_id,
+        key="lote-mais-proximo", quantity="1.000", expires_on="2027-01-10",
+    )
+    assert first_retry.status_code == 200
+    assert first_retry.json()["current_quantity"] == "1.000"
+    first_conflict = stock_in(
+        test_client, headers, product_id,
+        key="lote-mais-proximo", quantity="1.100", expires_on="2027-01-10",
+    )
+    assert first_conflict.status_code == 409
+
     second = stock_in(
         test_client, headers, product_id,
         key="lote-mais-distante", quantity="2.000", expires_on="2027-02-10",

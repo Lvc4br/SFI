@@ -113,8 +113,8 @@ class FiscalDocumentItem(Base):
     ncm: Mapped[str | None] = mapped_column(String(8))
     cfop: Mapped[str | None] = mapped_column(String(4))
     unit: Mapped[str | None] = mapped_column(String(8))
-    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
-    unit_price: Mapped[Decimal] = mapped_column(Numeric(18, 10), nullable=False)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(28, 4), nullable=False)
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(28, 10), nullable=False)
     total_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

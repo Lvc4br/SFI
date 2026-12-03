@@ -204,10 +204,38 @@ export function FiscalDocumentsPanel({
             <span>Status: {statusLabel(selected.status)}</span>
           </div>
           <h4>Itens identificados</h4>
-          <div className="fiscal-item-list">{(selected.items ?? []).map(item => <article key={item.id}>
-            <div><strong>{item.description}</strong><small>{item.product_code ?? "Sem código"}{item.ncm ? ` · NCM ${item.ncm}` : ""} · {item.quantity} {item.unit ?? ""}</small></div>
-            <strong>{money(item.total_amount, selected.currency)}</strong>
-          </article>)}</div>
+          <div className="fiscal-item-list">{(selected.items ?? []).map(item => {
+            const selectedProduct = pantryProducts.find(row => row.id === (stockProductByItem[item.id] || pantryProducts[0]?.id));
+            const options = selectedProduct ? compatibleUnits(selectedProduct.base_unit) : [];
+            const mappedUnit = fiscalUnit(item.unit);
+            const selectedUnit = stockUnitByItem[item.id] || (mappedUnit && options.includes(mappedUnit) ? mappedUnit : selectedProduct?.base_unit || "un");
+            return <article key={item.id}>
+              <div><strong>{item.description}</strong><small>{item.product_code ?? "Sem código"}{item.ncm ? ` · NCM ${item.ncm}` : ""} · {item.quantity} {item.unit ?? ""}</small></div>
+              <strong>{money(item.total_amount, selected.currency)}</strong>
+              {selected.status === "confirmed" && selected.transaction_type === "expense" && (item.stock_imported
+                ? <span className="fiscal-stock-imported">Adicionado à Despensa</span>
+                : pantryProducts.length === 0
+                  ? <small className="muted">Cadastre um produto na Despensa para importar este item.</small>
+                  : <div className="fiscal-stock-form">
+                      <select aria-label={"Produto de estoque para " + item.description} value={selectedProduct?.id || ""} onChange={e => {
+                        const product = pantryProducts.find(row => row.id === e.target.value);
+                        setStockProductByItem(v => ({...v,[item.id]:e.target.value}));
+                        if (product) {
+                          const unit = fiscalUnit(item.unit);
+                          setStockUnitByItem(v => ({...v,[item.id]:unit && compatibleUnits(product.base_unit).includes(unit) ? unit : product.base_unit}));
+                        }
+                      }}>
+                        {pantryProducts.map(product=><option key={product.id} value={product.id}>{product.name} · {product.base_unit}</option>)}
+                      </select>
+                      <select aria-label={"Unidade para " + item.description} value={selectedUnit} onChange={e=>setStockUnitByItem(v=>({...v,[item.id]:e.target.value as PantryProduct["base_unit"]}))} disabled={!selectedProduct}>
+                        {options.map(unit=><option key={unit} value={unit}>{unit}</option>)}
+                      </select>
+                      <input aria-label={"Validade para " + item.description} type="date" value={stockExpiryByItem[item.id]||""} onChange={e=>setStockExpiryByItem(v=>({...v,[item.id]:e.target.value}))}/>
+                      <button className="secondary-button" disabled={busy || !selectedProduct} onClick={()=>void importItem(item)}>Adicionar ao estoque</button>
+                    </div>
+              )}
+            </article>;
+          })}</div>
           {selected.status === "pending_review" ? <>
             <div className="fiscal-confirm-form">
               <label>Conta de pagamento<select value={accountId} onChange={e => setAccountId(e.target.value)}><option value="">Selecione</option>{eligibleAccounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>

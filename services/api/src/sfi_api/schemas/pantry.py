@@ -108,6 +108,7 @@ class PantryProductResponse(BaseModel):
 
 
 class PantryMovementResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     operation_id: uuid.UUID
     product_id: uuid.UUID

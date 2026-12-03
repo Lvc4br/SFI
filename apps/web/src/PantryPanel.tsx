@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { dateLabel, request } from "./api";
 
 type PantryLot = {
@@ -56,7 +57,7 @@ export function PantryPanel() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function createProduct(event: React.FormEvent<HTMLFormElement>) {
+  async function createProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError(""); setSuccess("");
     try {

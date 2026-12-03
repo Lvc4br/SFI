@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
+from sfi_api.models.debt_goal_patrimony import Debt, DebtPayment
 from sfi_api.models.finance import (
     Account,
     Budget,
@@ -1153,6 +1154,25 @@ async def reverse_transaction(
     if duplicate_key:
         raise HTTPException(status_code=409, detail="Esta chave de idempotência já foi utilizada.")
 
+    debt_payment = await session.scalar(
+        select(DebtPayment).where(
+            DebtPayment.user_id == user_id,
+            DebtPayment.transaction_id == original.id,
+        ).with_for_update()
+    )
+    debt = None
+    if debt_payment is not None:
+        debt = await session.scalar(
+            select(Debt).where(
+                Debt.id == debt_payment.debt_id,
+                Debt.user_id == user_id,
+            ).with_for_update()
+        )
+        if debt is None or debt_payment.reversed_at is not None:
+            raise HTTPException(status_code=409, detail="O pagamento da dívida já foi revertido ou está inconsistente.")
+        if debt.current_balance + debt_payment.amount > debt.original_amount:
+            raise HTTPException(status_code=409, detail="O estorno ultrapassaria o saldo original da dívida.")
+
     reversal = Transaction(
         user_id=user_id,
         account_id=original.account_id,
@@ -1166,6 +1186,12 @@ async def reverse_transaction(
         reversal_of_transaction_id=original.id,
     )
     session.add(reversal)
+    if debt_payment is not None and debt is not None:
+        debt.current_balance += debt_payment.amount
+        if debt.status == "paid":
+            debt.status = "active"
+        debt.updated_at = datetime.now(UTC)
+        debt_payment.reversed_at = datetime.now(UTC)
     try:
         await session.commit()
         await session.refresh(reversal)

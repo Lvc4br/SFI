@@ -1,4 +1,11 @@
 from sfi_api.models.base import Base
+from sfi_api.models.debt_goal_patrimony import (
+    Debt,
+    DebtPayment,
+    GoalContribution,
+    PatrimonyItem,
+    SavingsGoal,
+)
 from sfi_api.models.finance import (
     Account,
     Budget,
@@ -30,6 +37,11 @@ __all__ = [
     "CreditCardInvoicePayment",
     "CreditCardInstallment",
     "CreditCardPurchase",
+    "Debt",
+    "DebtPayment",
+    "GoalContribution",
+    "PatrimonyItem",
+    "SavingsGoal",
     "RateLimitBucket",
     "Recurrence",
     "PasswordResetToken",

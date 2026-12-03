@@ -406,16 +406,33 @@ def test_pantry_converts_compatible_units_and_preserves_input_unit(test_client: 
     assert consumed.status_code == 200
     assert consumed.json()["current_quantity"] == "0.250"
 
+    adjustment = test_client.post(
+        f"/api/v1/pantry/products/{rice['id']}/adjustments",
+        headers=headers,
+        json={
+            "quantity_delta": "-100.000",
+            "unit": "g",
+            "reason": "Ajuste em gramas",
+            "idempotency_key": "pantry-convert-adjust-0001",
+            "occurred_at": "2026-12-03T16:12:00+00:00",
+        },
+    )
+    assert adjustment.status_code == 200
+    assert adjustment.json()["current_quantity"] == "0.150"
+
     operations = test_client.get(
         f"/api/v1/pantry/products/{rice['id']}/operations", headers=headers
     )
     assert operations.status_code == 200
-    assert operations.json()[0]["quantity"] == "0.250"
-    assert operations.json()[0]["input_quantity"] == "250.000"
+    assert operations.json()[0]["quantity"] == "0.100"
+    assert operations.json()[0]["input_quantity"] == "100.000"
     assert operations.json()[0]["input_unit"] == "g"
-    assert operations.json()[1]["quantity"] == "0.500"
-    assert operations.json()[1]["input_quantity"] == "500.000"
+    assert operations.json()[1]["quantity"] == "0.250"
+    assert operations.json()[1]["input_quantity"] == "250.000"
     assert operations.json()[1]["input_unit"] == "g"
+    assert operations.json()[2]["quantity"] == "0.500"
+    assert operations.json()[2]["input_quantity"] == "500.000"
+    assert operations.json()[2]["input_unit"] == "g"
 
     milk = create_product(test_client, headers, name="Leite", base_unit="ml")
     volume = test_client.post(

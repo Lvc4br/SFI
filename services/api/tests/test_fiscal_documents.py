@@ -389,4 +389,4 @@ def test_fiscal_item_stock_import_requires_confirmed_expense_and_known_unit(
         headers=headers,
         json={"product_id": product["id"], "unit": "un"},
     )
-    assert overridden.status_code == 200
+    assert overridden.status_code == 200, overridden.json()

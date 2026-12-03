@@ -41,7 +41,7 @@ export function PantryPanel() {
   const [unit, setUnit] = useState<PantryProduct["base_unit"]>("un");
   const [minimum, setMinimum] = useState("0");
   const [location, setLocation] = useState("");
-  const [mode, setMode] = useState<StockMode>("in");
+  const [modes, setModes] = useState<Record<string, StockMode>>({});
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [expiry, setExpiry] = useState<Record<string, string>>({});
   const [lotCodes, setLotCodes] = useState<Record<string, string>>({});
@@ -81,6 +81,7 @@ export function PantryPanel() {
 
   async function submitStock(event: FormEvent<HTMLFormElement>, product: PantryProduct) {
     event.preventDefault();
+    const mode = modes[product.id] || "in";
     const quantity = quantities[product.id] || "";
     if (!quantity) return;
     setBusy(true); setError(""); setSuccess("");
@@ -125,7 +126,7 @@ export function PantryPanel() {
       <button className="primary-button" disabled={busy || !name.trim()}>＋ Adicionar produto</button>
     </form>
     {!products.length ? <section className="empty-panel compact-empty"><p>Cadastre os produtos que deseja acompanhar. Depois, registre entradas com validade e consumo.</p></section> :
-      <section className="pantry-grid">{products.map(product=><article className="pantry-card" key={product.id}>
+      <section className="pantry-grid">{products.map(product=>{ const mode = modes[product.id] || "in"; return <article className="pantry-card" key={product.id}>
         <header className="pantry-card-header"><div><h3>{product.name}</h3><span>{product.location || "Local não definido"} · mínimo {product.minimum_quantity} {unitLabels[product.base_unit]}</span></div>
           <span className={product.low_stock?"pantry-status low":"pantry-status"}>{product.low_stock?"Estoque baixo":"Estoque adequado"}</span>
         </header>
@@ -136,7 +137,7 @@ export function PantryPanel() {
         </div>
         {product.lots.length>0 && <div className="pantry-lots"><strong>Lotes e validade</strong>{product.lots.map(lot=><div className="pantry-lot" key={lot.id}><span>{lot.lot_code || "Lote sem código"}</span><span>{lot.quantity_remaining} {unitLabels[product.base_unit]}</span><span>{lot.expires_on ? dateLabel(lot.expires_on+"T12:00:00") : "Sem validade"}</span>{lot.expires_on && lot.expires_on<today() && <em>Vencido</em>}</div>)}</div>}
         <form className="pantry-stock-form" onSubmit={e=>void submitStock(e,product)}>
-          <div className="type-switch"><button type="button" className={mode==="in"?"selected":""} onClick={()=>setMode("in")}>Entrada</button><button type="button" className={mode==="out"?"selected":""} onClick={()=>setMode("out")}>Consumo</button></div>
+          <div className="type-switch"><button type="button" className={mode==="in"?"selected":""} onClick={()=>setModes(current=>({...current,[product.id]:"in"}))}>Entrada</button><button type="button" className={mode==="out"?"selected":""} onClick={()=>setModes(current=>({...current,[product.id]:"out"}))}>Consumo</button></div>
           <label>Quantidade<input required inputMode="decimal" value={quantities[product.id]||""} onChange={e=>setQuantities(v=>({...v,[product.id]:e.target.value}))} placeholder="0,000"/></label>
           {mode==="in" && <>
             <label>Validade (opcional)<input type="date" value={expiry[product.id]||""} onChange={e=>setExpiry(v=>({...v,[product.id]:e.target.value}))}/></label>
@@ -146,6 +147,6 @@ export function PantryPanel() {
           <label>Observação<input maxLength={240} value={notes[product.id]||""} onChange={e=>setNotes(v=>({...v,[product.id]:e.target.value}))} placeholder="Opcional"/></label>
           <button className="secondary-button" disabled={busy || !quantities[product.id]}>{mode==="in"?"Registrar entrada":"Registrar consumo"}</button>
         </form>
-      </article>)}</section>}
+      </article>;})}</section>}
   </section>;
 }

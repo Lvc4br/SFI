@@ -52,7 +52,12 @@ def nfe_xml(
       <ide><mod>{model}</mod><dhEmi>2026-11-15T12:00:00-03:00</dhEmi><nNF>123</nNF><serie>1</serie></ide>
       <emit><CNPJ>12345678000195</CNPJ><xNome>Loja Exemplo</xNome></emit>
       <dest><CPF>12345678901</CPF><xNome>Comprador</xNome></dest>
-      <det nItem="1"><prod><cProd>SKU-1</cProd><xProd>{description}</xProd><NCM>12345678</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>1.0000</qCom><vUnCom>{amount}</vUnCom><vProd>{amount}</vProd></prod></det>
+      <det nItem="1">
+        <prod><cProd>SKU-1</cProd><xProd>{description}</xProd><NCM>12345678</NCM>
+          <CFOP>5102</CFOP><uCom>UN</uCom><qCom>1.0000</qCom>
+          <vUnCom>{amount}</vUnCom><vProd>{amount}</vProd>
+        </prod>
+      </det>
       <total><ICMSTot><vNF>{amount}</vNF></ICMSTot></total>
     </infNFe>
   </NFe>

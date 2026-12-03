@@ -7,6 +7,7 @@ from sfi_api.models.debt_goal_patrimony import (
     PatrimonyItem,
     SavingsGoal,
 )
+from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
 from sfi_api.models.finance import (
     Account,
     Budget,
@@ -36,6 +37,8 @@ __all__ = [
     "Budget",
     "Category",
     "CreditCard",
+    "FiscalDocument",
+    "FiscalDocumentItem",
     "CreditCardInvoice",
     "CreditCardInvoicePayment",
     "CreditCardInstallment",

@@ -27,6 +27,7 @@ type StockMode = "in" | "out";
 const unitLabels: Record<PantryProduct["base_unit"], string> = {
   un: "un.", kg: "kg", g: "g", l: "L", ml: "ml",
 };
+const decimalInput = (value: string) => value.includes(",") ? value.replace(/\\./g, "").replace(",", ".") : value;
 const today = () => {
   const value = new Date();
   return [value.getFullYear(), String(value.getMonth() + 1).padStart(2, "0"), String(value.getDate()).padStart(2, "0")].join("-");
@@ -67,7 +68,7 @@ export function PantryPanel() {
       await request<PantryProduct>("/pantry/products", {
         method: "POST",
         body: JSON.stringify({
-          name, base_unit: unit, minimum_quantity: minimum || "0",
+          name, base_unit: unit, minimum_quantity: decimalInput(minimum || "0"),
           location: location.trim() || null,
         }),
       });
@@ -86,14 +87,14 @@ export function PantryPanel() {
     if (!quantity) return;
     setBusy(true); setError(""); setSuccess("");
     const payload = {
-      quantity,
+      quantity: decimalInput(quantity),
       note: notes[product.id] || null,
       idempotency_key: "pantry-" + crypto.randomUUID(),
       occurred_at: new Date().toISOString(),
       ...(mode === "in" ? {
         expires_on: expiry[product.id] || null,
         lot_code: lotCodes[product.id] || null,
-        unit_cost: unitCosts[product.id] || null,
+        unit_cost: unitCosts[product.id] ? decimalInput(unitCosts[product.id]) : null,
       } : {}),
     };
     try {

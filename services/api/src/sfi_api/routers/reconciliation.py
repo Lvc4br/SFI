@@ -7,7 +7,7 @@ from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -264,6 +264,10 @@ async def statement_match_candidates(
     ))
     if entry is None:
         raise HTTPException(status_code=404, detail="Lançamento do extrato não encontrado.")
+    reversed_ids = select(Transaction.reversal_of_transaction_id).where(
+        Transaction.user_id == user.id,
+        Transaction.reversal_of_transaction_id.is_not(None),
+    )
     matched_ids = select(BankStatementEntry.matched_transaction_id).where(
         BankStatementEntry.user_id == user.id,
         BankStatementEntry.matched_transaction_id.is_not(None),
@@ -281,6 +285,7 @@ async def statement_match_candidates(
             Transaction.transfer_id.is_(None),
             Transaction.reversal_of_transaction_id.is_(None),
             ~Transaction.id.in_(matched_ids),
+            ~Transaction.id.in_(reversed_ids),
         ).order_by(Transaction.occurred_at.desc()).limit(20)
     )
     return [
@@ -399,27 +404,17 @@ async def reconciliation_summary(
     query = select(
         BankStatementEntry.account_id,
         func.count(BankStatementEntry.id),
-        func.sum(func.cast(BankStatementEntry.status == "matched", type_=__import__("sqlalchemy").Integer)),
-        func.sum(func.cast(BankStatementEntry.status == "unmatched", type_=__import__("sqlalchemy").Integer)),
-        func.sum(func.cast(BankStatementEntry.status == "ignored", type_=__import__("sqlalchemy").Integer)),
+        func.sum(case((BankStatementEntry.status == "matched", 1), else_=0)),
+        func.sum(case((BankStatementEntry.status == "unmatched", 1), else_=0)),
+        func.sum(case((BankStatementEntry.status == "ignored", 1), else_=0)),
+        func.coalesce(func.sum(case((BankStatementEntry.status == "unmatched", case((BankStatementEntry.transaction_type == "income", BankStatementEntry.amount), else_=0)), else_=0)), 0),
+        func.coalesce(func.sum(case((BankStatementEntry.status == "unmatched", case((BankStatementEntry.transaction_type == "expense", BankStatementEntry.amount), else_=0)), else_=0)), 0),
     ).where(BankStatementEntry.user_id == user.id)
     if account_id is not None:
         query = query.where(BankStatementEntry.account_id == account_id)
     rows = await session.execute(query.group_by(BankStatementEntry.account_id))
     results = []
-    for account, total, matched, unmatched, ignored in rows:
-        income = await session.scalar(select(func.coalesce(func.sum(BankStatementEntry.amount), 0)).where(
-            BankStatementEntry.user_id == user.id,
-            BankStatementEntry.account_id == account,
-            BankStatementEntry.status == "unmatched",
-            BankStatementEntry.transaction_type == "income",
-        ))
-        expense = await session.scalar(select(func.coalesce(func.sum(BankStatementEntry.amount), 0)).where(
-            BankStatementEntry.user_id == user.id,
-            BankStatementEntry.account_id == account,
-            BankStatementEntry.status == "unmatched",
-            BankStatementEntry.transaction_type == "expense",
-        ))
+    for account, total, matched, unmatched, ignored, income, expense in rows:
         results.append(ReconciliationSummary(
             account_id=account,
             total_entries=total,

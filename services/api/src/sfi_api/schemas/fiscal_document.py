@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class FiscalDocumentItemResponse(BaseModel):
@@ -53,6 +53,7 @@ class FiscalDocumentConfirm(BaseModel):
     category_id: uuid.UUID | None = None
     description: str | None = Field(default=None, min_length=1, max_length=160)
 
+    @field_validator("description")
     @classmethod
     def clean_description(cls, value: str | None) -> str | None:
         if value is None:
@@ -66,6 +67,7 @@ class FiscalDocumentConfirm(BaseModel):
 class FiscalDocumentReject(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
 
+    @field_validator("reason")
     @classmethod
     def clean_reason(cls, value: str) -> str:
         value = value.strip()

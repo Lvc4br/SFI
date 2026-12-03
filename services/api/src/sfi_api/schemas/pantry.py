@@ -140,11 +140,18 @@ class PantryExpiryAlertResponse(BaseModel):
 
 
 class PantryAdjustmentInput(BaseModel):
-    quantity_delta: Decimal = Field(ne=0, max_digits=14, decimal_places=3)
+    quantity_delta: Decimal = Field(max_digits=14, decimal_places=3)
     reason: str = Field(min_length=5, max_length=240)
     lot_id: UUID | None = None
     idempotency_key: str = Field(min_length=16, max_length=100)
     occurred_at: datetime
+
+    @field_validator("quantity_delta")
+    @classmethod
+    def require_nonzero_delta(cls, value: Decimal) -> Decimal:
+        if value == 0:
+            raise ValueError("A variação do ajuste não pode ser zero.")
+        return value
 
     @field_validator("reason")
     @classmethod

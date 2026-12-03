@@ -37,7 +37,7 @@ As respostas de produto distinguem current_quantity, available_quantity e expire
 ## Limites conhecidos / próximos incrementos
 
 - A unidade base é escolhida no cadastro e não há conversão automática entre kg/g ou l/ml nesta etapa.
-- Não há ajuste manual nem descarte de vencidos; isso exige movimento compensatório auditável em etapa posterior.
+- O descarte de lotes vencidos foi adicionado na fase 6.2; ajustes manuais ainda exigem movimento compensatório auditável.
 - A entrada ainda não é criada automaticamente a partir dos itens de NF-e/NFC-e.
 - Não há catálogo de produtos/variantes nem comparação de preços entre estabelecimentos.
 - Não há alertas/notificações de vencimento; a interface exibe a validade e o status.

@@ -1,0 +1,173 @@
+from fastapi.testclient import TestClient
+
+
+def register(test_client: TestClient, email: str) -> dict[str, str]:
+    response = test_client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "SenhaTeste123"},
+    )
+    assert response.status_code == 201
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def create_account(test_client: TestClient, headers: dict[str, str]) -> str:
+    response = test_client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta corrente", "account_type": "checking"},
+    )
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def create_transaction(
+    test_client: TestClient,
+    headers: dict[str, str],
+    account_id: str,
+    amount: str = "45.00",
+) -> dict:
+    response = test_client.post(
+        "/api/v1/finance/transactions",
+        headers=headers,
+        json={
+            "account_id": account_id,
+            "transaction_type": "expense",
+            "amount": amount,
+            "description": "Mercado",
+            "occurred_at": "2026-11-15T12:00:00-03:00",
+            "idempotency_key": "reconciliation-test-transaction-001",
+        },
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
+def test_statement_import_is_idempotent_and_can_match_transaction(test_client: TestClient) -> None:
+    headers = register(test_client, "reconciliation-basic@example.com")
+    account_id = create_account(test_client, headers)
+    transaction = create_transaction(test_client, headers, account_id)
+    csv_content = "date;description;amount;external_id\n2026-11-15;Mercado;-45,00;BANK-001\n"
+
+    imported = test_client.post(
+        "/api/v1/reconciliation/imports/csv",
+        params={"account_id": account_id, "file_name": "novembro.csv"},
+        headers={**headers, "X-Timezone": "America/Sao_Paulo"},
+        content=csv_content.encode(),
+    )
+    assert imported.status_code == 201
+    assert imported.json()["rows_processed"] == 1
+    assert imported.json()["created"] == 1
+    assert imported.json()["skipped"] == 0
+
+    duplicate_file = test_client.post(
+        "/api/v1/reconciliation/imports/csv",
+        params={"account_id": account_id, "file_name": "novembro.csv"},
+        headers={**headers, "X-Timezone": "America/Sao_Paulo"},
+        content=csv_content.encode(),
+    )
+    assert duplicate_file.status_code == 200
+    assert duplicate_file.json()["created"] == 0
+    assert duplicate_file.json()["skipped"] == 1
+
+    entries = test_client.get(
+        "/api/v1/reconciliation/entries",
+        params={"account_id": account_id, "status": "unmatched"},
+        headers=headers,
+    )
+    assert entries.status_code == 200
+    assert len(entries.json()) == 1
+    entry_id = entries.json()[0]["id"]
+
+    candidates = test_client.get(
+        f"/api/v1/reconciliation/entries/{entry_id}/candidates",
+        headers=headers,
+    )
+    assert candidates.status_code == 200
+    assert [item["id"] for item in candidates.json()] == [transaction["id"]]
+
+    matched = test_client.post(
+        f"/api/v1/reconciliation/entries/{entry_id}/match",
+        headers=headers,
+        json={"transaction_id": transaction["id"]},
+    )
+    assert matched.status_code == 200
+    assert matched.json()["status"] == "matched"
+
+    summary = test_client.get(
+        "/api/v1/reconciliation/summary",
+        params={"account_id": account_id},
+        headers=headers,
+    )
+    assert summary.status_code == 200
+    assert summary.json()[0]["matched"] == 1
+    assert summary.json()[0]["unmatched"] == 0
+
+    unmatched = test_client.post(
+        f"/api/v1/reconciliation/entries/{entry_id}/unmatch",
+        headers=headers,
+    )
+    assert unmatched.status_code == 200
+    assert unmatched.json()["status"] == "unmatched"
+
+
+def test_statement_match_rejects_wrong_amount_and_other_user(test_client: TestClient) -> None:
+    owner_headers = register(test_client, "reconciliation-owner@example.com")
+    other_headers = register(test_client, "reconciliation-other@example.com")
+    account_id = create_account(test_client, owner_headers)
+    transaction = create_transaction(test_client, owner_headers, account_id, amount="45.00")
+    csv_content = "date,description,amount\n2026-11-15,Compra,-46.00\n"
+    imported = test_client.post(
+        "/api/v1/reconciliation/imports/csv",
+        params={"account_id": account_id},
+        headers={**owner_headers, "X-Timezone": "America/Sao_Paulo"},
+        content=csv_content.encode(),
+    )
+    assert imported.status_code == 201
+    entry = test_client.get("/api/v1/reconciliation/entries", headers=owner_headers).json()[0]
+
+    foreign = test_client.get(
+        f"/api/v1/reconciliation/entries/{entry['id']}/candidates",
+        headers=other_headers,
+    )
+    assert foreign.status_code == 404
+    mismatch = test_client.post(
+        f"/api/v1/reconciliation/entries/{entry['id']}/match",
+        headers=owner_headers,
+        json={"transaction_id": transaction["id"]},
+    )
+    assert mismatch.status_code == 422
+
+
+def test_statement_csv_validation_and_ignore(test_client: TestClient) -> None:
+    headers = register(test_client, "reconciliation-validation@example.com")
+    account_id = create_account(test_client, headers)
+    missing_columns = test_client.post(
+        "/api/v1/reconciliation/imports/csv",
+        params={"account_id": account_id},
+        headers=headers,
+        content=b"date,amount\n2026-11-15,-10.00\n",
+    )
+    assert missing_columns.status_code == 422
+
+    invalid_date = test_client.post(
+        "/api/v1/reconciliation/imports/csv",
+        params={"account_id": account_id},
+        headers=headers,
+        content=b"date,description,amount\nnot-a-date,Compra,-10.00\n",
+    )
+    assert invalid_date.status_code == 422
+
+    valid = test_client.post(
+        "/api/v1/reconciliation/imports/csv",
+        params={"account_id": account_id},
+        headers={**headers, "X-Timezone": "America/Sao_Paulo"},
+        content=b"date,description,amount\n2026-11-15,Taxa banc\xc3\xa1ria,-10.00\n",
+    )
+    assert valid.status_code == 201
+    entry = test_client.get("/api/v1/reconciliation/entries", headers=headers).json()[0]
+    ignored = test_client.post(
+        f"/api/v1/reconciliation/entries/{entry['id']}/ignore",
+        headers=headers,
+    )
+    assert ignored.status_code == 200
+    assert ignored.json()["status"] == "ignored"

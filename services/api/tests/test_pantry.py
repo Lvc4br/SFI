@@ -215,3 +215,40 @@ def test_pantry_product_and_stock_are_tenant_isolated(test_client: TestClient) -
     )
     assert hidden.status_code == 404
     assert test_client.get("/api/v1/pantry/products", headers=other).json() == []
+
+
+
+def test_pantry_expiry_alerts_are_local_and_windowed(test_client: TestClient) -> None:
+    owner = register(test_client, "pantry-alert-owner@example.com")
+    other = register(test_client, "pantry-alert-other@example.com")
+    expired_product = create_product(test_client, owner, name="Leite vencido", base_unit="l")
+    soon_product = create_product(test_client, owner, name="Pão", base_unit="un")
+    later_product = create_product(test_client, owner, name="Macarrão", base_unit="kg")
+
+    assert stock_in(
+        test_client, owner, expired_product["id"],
+        key="alert-expired-lot", quantity="1.000", expires_on="2026-12-02",
+    ).status_code == 200
+    assert stock_in(
+        test_client, owner, soon_product["id"],
+        key="alert-soon-lot", quantity="2.000", expires_on="2026-12-20",
+    ).status_code == 200
+    assert stock_in(
+        test_client, owner, later_product["id"],
+        key="alert-later-lot", quantity="3.000", expires_on="2027-02-01",
+    ).status_code == 200
+
+    alerts = test_client.get("/api/v1/pantry/alerts?days=30", headers=owner)
+    assert alerts.status_code == 200
+    assert [item["product_name"] for item in alerts.json()] == [
+        "Leite vencido",
+        "Pão",
+    ]
+    assert [item["status"] for item in alerts.json()] == ["expired", "expiring"]
+    assert [item["days_until_expiry"] for item in alerts.json()] == [-1, 17]
+
+    hidden = test_client.get("/api/v1/pantry/alerts?days=30", headers=other)
+    assert hidden.status_code == 200
+    assert hidden.json() == []
+    invalid_window = test_client.get("/api/v1/pantry/alerts?days=0", headers=owner)
+    assert invalid_window.status_code == 422

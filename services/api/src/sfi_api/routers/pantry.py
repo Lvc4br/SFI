@@ -1,10 +1,10 @@
 import hashlib
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +14,7 @@ from sfi_api.dependencies import get_current_user
 from sfi_api.models.pantry import PantryLot, PantryMovement, PantryOperation, PantryProduct
 from sfi_api.models.user import User
 from sfi_api.schemas.pantry import (
+    PantryExpiryAlertResponse,
     PantryLotResponse,
     PantryMovementResponse,
     PantryOperationResponse,
@@ -382,6 +383,51 @@ async def discard_expired_stock(
         await session.rollback()
         raise HTTPException(status_code=409, detail="Esta operação já foi registrada.") from None
     return await _product_response(session, product, _local_date(request))
+
+
+@router.get("/alerts", response_model=list[PantryExpiryAlertResponse])
+async def list_expiry_alerts(
+    request: Request,
+    days: int = Query(default=30, ge=1, le=365),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> list[PantryExpiryAlertResponse]:
+    today = _local_date(request)
+    rows = (
+        await session.execute(
+            select(PantryProduct, PantryLot)
+            .join(
+                PantryLot,
+                (PantryLot.product_id == PantryProduct.id)
+                & (PantryLot.user_id == PantryProduct.user_id),
+            )
+            .where(
+                PantryProduct.user_id == user.id,
+                PantryProduct.is_active.is_(True),
+                PantryLot.quantity_remaining > 0,
+                PantryLot.expires_on.is_not(None),
+                PantryLot.expires_on <= today + timedelta(days=days),
+            )
+            .order_by(PantryLot.expires_on, PantryProduct.name, PantryLot.created_at)
+        )
+    ).all()
+    alerts = []
+    for product, lot in rows:
+        days_until_expiry = (lot.expires_on - today).days
+        alerts.append(
+            PantryExpiryAlertResponse(
+                product_id=product.id,
+                product_name=product.name,
+                base_unit=product.base_unit,
+                lot_id=lot.id,
+                lot_code=lot.lot_code,
+                expires_on=lot.expires_on,
+                quantity_remaining=lot.quantity_remaining,
+                days_until_expiry=days_until_expiry,
+                status="expired" if days_until_expiry < 0 else "expiring",
+            )
+        )
+    return alerts
 
 
 @router.get(

@@ -137,3 +137,26 @@ class PantryExpiryAlertResponse(BaseModel):
     quantity_remaining: Decimal
     days_until_expiry: int
     status: str
+
+
+class PantryAdjustmentInput(BaseModel):
+    quantity_delta: Decimal = Field(ne=0, max_digits=14, decimal_places=3)
+    reason: str = Field(min_length=5, max_length=240)
+    lot_id: UUID | None = None
+    idempotency_key: str = Field(min_length=16, max_length=100)
+    occurred_at: datetime
+
+    @field_validator("reason")
+    @classmethod
+    def clean_reason(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 5:
+            raise ValueError("Informe um motivo com pelo menos cinco caracteres.")
+        return value
+
+    @field_validator("occurred_at")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("A data precisa conter fuso horário.")
+        return value

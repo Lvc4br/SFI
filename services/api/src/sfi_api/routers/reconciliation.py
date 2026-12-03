@@ -318,12 +318,10 @@ async def match_statement_entry(
     entry = await session.scalar(
         select(BankStatementEntry).where(
             BankStatementEntry.id == entry_id, BankStatementEntry.user_id == user.id
-        ).with_for_update()
+        )
     )
     if entry is None:
         raise HTTPException(status_code=404, detail="Lançamento do extrato não encontrado.")
-    if entry.status != "unmatched":
-        raise HTTPException(status_code=409, detail="Somente lançamentos não conciliados podem ser vinculados.")
     transaction = await session.scalar(
         select(Transaction).where(
             Transaction.id == payload.transaction_id,
@@ -332,10 +330,24 @@ async def match_statement_entry(
     )
     if transaction is None:
         raise HTTPException(status_code=404, detail="Movimentação não encontrada.")
+    entry = await session.scalar(
+        select(BankStatementEntry).where(
+            BankStatementEntry.id == entry_id, BankStatementEntry.user_id == user.id
+        ).with_for_update()
+    )
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Lançamento do extrato não encontrado.")
+    if entry.status != "unmatched":
+        raise HTTPException(status_code=409, detail="Somente lançamentos não conciliados podem ser vinculados.")
     reversed_transaction = await session.scalar(
         select(Transaction.id).where(
             Transaction.user_id == user.id,
             Transaction.reversal_of_transaction_id == transaction.id,
+        )
+    )
+    account_currency = await session.scalar(
+        select(Account.currency).where(
+            Account.id == entry.account_id, Account.user_id == user.id
         )
     )
     if (
@@ -343,13 +355,14 @@ async def match_statement_entry(
         or transaction.account_id != entry.account_id
         or transaction.transaction_type != entry.transaction_type
         or transaction.amount != entry.amount
-        or transaction.currency != (await session.scalar(
-            select(Account.currency).where(Account.id == entry.account_id, Account.user_id == user.id)
-        ))
+        or transaction.currency != account_currency
         or transaction.transfer_id is not None
         or transaction.reversal_of_transaction_id is not None
     ):
-        raise HTTPException(status_code=422, detail="A movimentação não corresponde à conta, tipo ou valor do extrato.")
+        raise HTTPException(
+            status_code=422,
+            detail="A movimentação não corresponde à conta, tipo ou valor do extrato.",
+        )
     already_matched = await session.scalar(
         select(BankStatementEntry.id).where(
             BankStatementEntry.user_id == user.id,

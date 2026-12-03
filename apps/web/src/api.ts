@@ -7,7 +7,7 @@ const API_URL = import.meta.env.VITE_API_URL ?? "";
 const API = API_URL + "/api/v1";
 export const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "inicio", label: "Início", icon: "⌂" },
-  { id: "movimentacoes", label: "Movimentações", icon: "↕" },
+  { id: "movimentacoes", label: "Movimentos", icon: "↕" },
   { id: "cartoes", label: "Cartões", icon: "▣" },
   { id: "patrimonio", label: "Patrimônio", icon: "◈" },
   { id: "reconciliacao", label: "Conciliação", icon: "⇄" },

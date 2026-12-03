@@ -59,6 +59,7 @@ class PantryLot(Base):
             ondelete="RESTRICT",
         ),
         UniqueConstraint("id", "user_id", name="uq_pantry_lots_id_user"),
+        UniqueConstraint("id", "product_id", "user_id", name="uq_pantry_lots_id_product_user"),
         CheckConstraint("quantity_remaining >= 0", name="ck_pantry_lots_quantity_nonnegative"),
         CheckConstraint("unit_cost IS NULL OR unit_cost >= 0", name="ck_pantry_lots_cost_nonnegative"),
         Index("ix_pantry_lots_user_product_expiry", "user_id", "product_id", "expires_on"),
@@ -88,6 +89,8 @@ class PantryOperation(Base):
             ondelete="RESTRICT",
         ),
         UniqueConstraint("id", "user_id", name="uq_pantry_operations_id_user"),
+        UniqueConstraint("id", "product_id", "user_id", name="uq_pantry_operations_id_product_user"),
+        CheckConstraint("quantity > 0", name="ck_pantry_operations_quantity_positive"),
         UniqueConstraint("user_id", "idempotency_key", name="uq_pantry_operations_user_key"),
         CheckConstraint("operation_type IN ('in','out')", name="ck_pantry_operations_type"),
         Index("ix_pantry_operations_user_created", "user_id", "created_at"),
@@ -113,8 +116,8 @@ class PantryMovement(Base):
     __tablename__ = "pantry_movements"
     __table_args__ = (
         ForeignKeyConstraint(
-            ["operation_id", "user_id"],
-            ["pantry_operations.id", "pantry_operations.user_id"],
+            ["operation_id", "product_id", "user_id"],
+            ["pantry_operations.id", "pantry_operations.product_id", "pantry_operations.user_id"],
             name="fk_pantry_movements_operation_owner",
             ondelete="RESTRICT",
         ),
@@ -125,8 +128,8 @@ class PantryMovement(Base):
             ondelete="RESTRICT",
         ),
         ForeignKeyConstraint(
-            ["lot_id", "user_id"],
-            ["pantry_lots.id", "pantry_lots.user_id"],
+            ["lot_id", "product_id", "user_id"],
+            ["pantry_lots.id", "pantry_lots.product_id", "pantry_lots.user_id"],
             name="fk_pantry_movements_lot_owner",
             ondelete="RESTRICT",
         ),

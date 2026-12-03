@@ -1,0 +1,215 @@
+from fastapi.testclient import TestClient
+
+ACCESS_KEY = "12345678901234567890123456789012345678901234"
+
+
+def register(test_client: TestClient, email: str) -> dict[str, str]:
+    response = test_client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "SenhaTeste123"},
+    )
+    assert response.status_code == 201
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def create_account(test_client: TestClient, headers: dict[str, str], account_type: str = "checking") -> str:
+    response = test_client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta", "account_type": account_type},
+    )
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def create_category(test_client: TestClient, headers: dict[str, str], category_type: str = "expense") -> str:
+    response = test_client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Compras", "category_type": category_type},
+    )
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def nfe_xml(
+    *,
+    access_key: str = ACCESS_KEY,
+    description: str = "Produto de teste",
+    amount: str = "45.00",
+    model: str = "55",
+    authorization_status: str | None = None,
+) -> bytes:
+    protocol = (
+        f"<protNFe><infProt><cStat>{authorization_status}</cStat></infProt></protNFe>"
+        if authorization_status is not None
+        else ""
+    )
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe">
+  <NFe>
+    <infNFe Id="NFe{access_key}" versao="4.00">
+      <ide><mod>{model}</mod><dhEmi>2026-11-15T12:00:00-03:00</dhEmi><nNF>123</nNF><serie>1</serie></ide>
+      <emit><CNPJ>12345678000195</CNPJ><xNome>Loja Exemplo</xNome></emit>
+      <dest><CPF>12345678901</CPF><xNome>Comprador</xNome></dest>
+      <det nItem="1"><prod><cProd>SKU-1</cProd><xProd>{description}</xProd><NCM>12345678</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>1.0000</qCom><vUnCom>{amount}</vUnCom><vProd>{amount}</vProd></prod></det>
+      <total><ICMSTot><vNF>{amount}</vNF></ICMSTot></total>
+    </infNFe>
+  </NFe>
+  {protocol}
+</nfeProc>""".encode()
+
+
+def upload(test_client: TestClient, headers: dict[str, str], content: bytes | None = None):
+    return test_client.post(
+        "/api/v1/fiscal-documents/nfe",
+        params={"file_name": "nota.xml"},
+        headers={**headers, "X-Timezone": "America/Sao_Paulo"},
+        content=content or nfe_xml(),
+    )
+
+
+def test_nfe_upload_parses_items_and_deduplicates(test_client: TestClient) -> None:
+    headers = register(test_client, "fiscal-upload@example.com")
+    first = upload(test_client, headers)
+    assert first.status_code == 201
+    document = first.json()
+    assert document["status"] == "pending_review"
+    assert document["document_model"] == "55"
+    assert document["issuer_name"] == "Loja Exemplo"
+    assert document["total_amount"] == "45.00"
+    assert document["items"][0]["description"] == "Produto de teste"
+    assert document["items"][0]["product_code"] == "SKU-1"
+
+    duplicate = upload(test_client, headers)
+    assert duplicate.status_code == 200
+    assert duplicate.json()["id"] == document["id"]
+
+    conflict = upload(test_client, headers, nfe_xml(description="Produto alterado"))
+    assert conflict.status_code == 409
+
+
+def test_nfe_confirmation_creates_one_expense_and_is_idempotent(test_client: TestClient) -> None:
+    headers = register(test_client, "fiscal-confirm@example.com")
+    account_id = create_account(test_client, headers)
+    category_id = create_category(test_client, headers)
+    document = upload(test_client, headers).json()
+    payload = {
+        "account_id": account_id,
+        "category_id": category_id,
+        "transaction_type": "expense",
+        "description": "Compra da nota fiscal",
+    }
+
+    confirmed = test_client.post(
+        f"/api/v1/fiscal-documents/{document['id']}/confirm",
+        headers=headers,
+        json=payload,
+    )
+    assert confirmed.status_code == 200
+    assert confirmed.json()["status"] == "confirmed"
+    assert confirmed.json()["transaction_type"] == "expense"
+    transaction_id = confirmed.json()["transaction_id"]
+
+    retry = test_client.post(
+        f"/api/v1/fiscal-documents/{document['id']}/confirm",
+        headers=headers,
+        json=payload,
+    )
+    assert retry.status_code == 200
+    assert retry.json()["transaction_id"] == transaction_id
+
+    transactions = test_client.get("/api/v1/finance/transactions", headers=headers)
+    assert transactions.status_code == 200
+    posted = [item for item in transactions.json() if item["description"] == "Compra da nota fiscal"]
+    assert len(posted) == 1
+
+    changed = test_client.post(
+        f"/api/v1/fiscal-documents/{document['id']}/confirm",
+        headers=headers,
+        json={**payload, "transaction_type": "income"},
+    )
+    assert changed.status_code == 409
+
+
+def test_nfe_confirmation_rejects_credit_accounts_and_wrong_categories(test_client: TestClient) -> None:
+    headers = register(test_client, "fiscal-validation@example.com")
+    credit_account = create_account(test_client, headers, "credit")
+    expense_category = create_category(test_client, headers)
+    document = upload(test_client, headers).json()
+    credit = test_client.post(
+        f"/api/v1/fiscal-documents/{document['id']}/confirm",
+        headers=headers,
+        json={
+            "account_id": credit_account,
+            "transaction_type": "expense",
+            "category_id": expense_category,
+        },
+    )
+    assert credit.status_code == 422
+
+    bank_account = create_account(test_client, headers)
+    income_category = create_category(test_client, headers, "income")
+    mismatch = test_client.post(
+        f"/api/v1/fiscal-documents/{document['id']}/confirm",
+        headers=headers,
+        json={
+            "account_id": bank_account,
+            "transaction_type": "expense",
+            "category_id": income_category,
+        },
+    )
+    assert mismatch.status_code == 422
+
+
+def test_nfe_rejection_and_unsupported_protocol_status(test_client: TestClient) -> None:
+    headers = register(test_client, "fiscal-reject@example.com")
+    document = upload(test_client, headers).json()
+    rejected = test_client.post(
+        f"/api/v1/fiscal-documents/{document['id']}/reject",
+        headers=headers,
+        json={"reason": "Documento não pertence a esta pessoa."},
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()["status"] == "rejected"
+    assert rejected.json()["review_note"] == "Documento não pertence a esta pessoa."
+
+    retry = test_client.post(
+        f"/api/v1/fiscal-documents/{document['id']}/reject",
+        headers=headers,
+        json={"reason": "Documento não pertence a esta pessoa."},
+    )
+    assert retry.status_code == 200
+
+    invalid_protocol = upload(
+        test_client,
+        headers,
+        nfe_xml(
+            access_key="22345678901234567890123456789012345678901234",
+            authorization_status="101",
+        ),
+    )
+    assert invalid_protocol.status_code == 422
+
+
+def test_nfe_rejects_malformed_and_entity_expansion_xml(test_client: TestClient) -> None:
+    headers = register(test_client, "fiscal-xml-security@example.com")
+    malformed = upload(test_client, headers, b"<NFe><infNFe>")
+    assert malformed.status_code == 422
+
+    hostile = b"""<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
+<NFe><infNFe>&xxe;</infNFe></NFe>"""
+    blocked = upload(test_client, headers, hostile)
+    assert blocked.status_code == 422
+
+
+def test_fiscal_documents_are_private_to_the_owner(test_client: TestClient) -> None:
+    owner_headers = register(test_client, "fiscal-owner@example.com")
+    other_headers = register(test_client, "fiscal-other@example.com")
+    document = upload(test_client, owner_headers).json()
+    foreign = test_client.get(
+        f"/api/v1/fiscal-documents/{document['id']}",
+        headers=other_headers,
+    )
+    assert foreign.status_code == 404
+    assert test_client.get("/api/v1/fiscal-documents", headers=other_headers).json() == []

@@ -267,6 +267,18 @@ def test_pantry_adjustments_are_signed_audited_and_idempotent(test_client: TestC
     )
     assert received.status_code == 200
 
+    zero_adjustment = test_client.post(
+        f"/api/v1/pantry/products/{product_id}/adjustments",
+        headers=headers,
+        json={
+            "quantity_delta": "0",
+            "reason": "Variação zero inválida",
+            "idempotency_key": "pantry-adjust-zero-0001",
+            "occurred_at": "2026-12-03T14:55:00+00:00",
+        },
+    )
+    assert zero_adjustment.status_code == 422
+
     positive_payload = {
         "quantity_delta": "2.000",
         "reason": "Contagem física adicional",

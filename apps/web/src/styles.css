@@ -230,3 +230,25 @@ button,a{touch-action:manipulation}
 .wealth-page .management-list form input,.wealth-page .management-list form select{max-width:170px}
 .wealth-page .budget-track{display:block;margin-top:8px}
 @media(max-width:700px){.wealth-grid{grid-template-columns:1fr}.wealth-page .management-list>div{align-items:flex-start}.wealth-page .management-list form{width:100%}.wealth-page .management-list form input,.wealth-page .management-list form select{max-width:none;flex:1;min-width:110px}}
+
+
+.reconciliation-workspace{display:grid;gap:22px}
+.reconciliation-import{display:grid;gap:14px}
+.reconciliation-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.reconciliation-summary article{display:grid;gap:7px;padding:16px 18px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.reconciliation-summary article span{color:var(--muted);font-size:12px}
+.reconciliation-summary article strong{font-size:20px;font-variant-numeric:tabular-nums}
+.reconciliation-list-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.reconciliation-list-heading h3{margin:5px 0 0}
+.reconciliation-entry{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid var(--border)}
+.reconciliation-entry:last-child{border-bottom:0}
+.reconciliation-entry-main{display:grid;gap:5px;min-width:0}
+.reconciliation-entry-main strong{overflow-wrap:anywhere}
+.reconciliation-entry-main small{color:var(--muted);font-size:12px}
+.reconciliation-status{padding:5px 9px;border-radius:999px;background:var(--surface-muted);font-size:11px;font-weight:700}
+.reconciliation-status.matched{color:var(--primary)}
+.reconciliation-status.ignored{color:var(--muted)}
+.reconciliation-entry-actions{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.reconciliation-entry-actions select,.reconciliation-import select{min-width:190px;min-height:40px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text)}
+.reconciliation-entry .amount.positive{color:var(--primary)}
+@media(max-width:700px){.reconciliation-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.reconciliation-entry{grid-template-columns:minmax(0,1fr) auto}.reconciliation-status{grid-column:1/-1;justify-self:start}.reconciliation-entry-actions{grid-column:1/-1}.reconciliation-entry-actions select{width:100%}}

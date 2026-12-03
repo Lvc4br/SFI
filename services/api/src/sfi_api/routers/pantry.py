@@ -32,6 +32,7 @@ def _request_hash(operation_type: str, payload: PantryStockInput | PantryStockOu
     fields = [
         operation_type,
         str(payload.quantity),
+        str(getattr(payload, "unit", None)),
         str(getattr(payload, "expires_on", None)),
         str(getattr(payload, "lot_code", None)),
         str(getattr(payload, "unit_cost", None)),
@@ -63,6 +64,35 @@ def _local_date(request: Request) -> date:
     except Exception:
         timezone = ZoneInfo("UTC")
     return datetime.now(timezone).date()
+
+def _convert_quantity(
+    product: PantryProduct, quantity: Decimal, input_unit: str | None
+) -> tuple[Decimal, str]:
+    unit = input_unit or product.base_unit
+    groups = {"un": "count", "kg": "mass", "g": "mass", "l": "volume", "ml": "volume"}
+    if groups.get(unit) != groups.get(product.base_unit):
+        raise HTTPException(
+            status_code=422,
+            detail="A unidade informada não é compatível com a unidade base do produto.",
+        )
+    converted = quantity
+    if unit == "g" and product.base_unit == "kg":
+        converted = quantity / Decimal("1000")
+    elif unit == "kg" and product.base_unit == "g":
+        converted = quantity * Decimal("1000")
+    elif unit == "ml" and product.base_unit == "l":
+        converted = quantity / Decimal("1000")
+    elif unit == "l" and product.base_unit == "ml":
+        converted = quantity * Decimal("1000")
+    normalized = converted.quantize(Decimal("0.001"))
+    if normalized != converted or normalized <= 0:
+        raise HTTPException(
+            status_code=422,
+            detail="A quantidade convertida precisa caber na precisão de três casas decimais da unidade base.",
+        )
+    if normalized > Decimal("99999999999.999"):
+        raise HTTPException(status_code=422, detail="Quantidade convertida fora do limite.")
+    return normalized, unit
 
 async def _product_response(
     session: AsyncSession, product: PantryProduct, local_date: date
@@ -114,6 +144,8 @@ async def _operation_response(
         product_id=operation.product_id,
         operation_type=operation.operation_type,
         quantity=operation.quantity,
+        input_quantity=operation.input_quantity,
+        input_unit=operation.input_unit,
         note=operation.note,
         occurred_at=operation.occurred_at,
         movements=[PantryMovementResponse.model_validate(item) for item in result.all()],

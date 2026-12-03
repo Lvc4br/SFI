@@ -80,7 +80,13 @@ def _issue_datetime(ide, timezone: ZoneInfo) -> datetime:
 
 
 def _tax_id(node) -> str | None:
-    return _text(node, "CNPJ") or _text(node, "CPF")
+    raw = _text(node, "CNPJ") or _text(node, "CPF")
+    if raw is None:
+        return None
+    digits = re.sub(r"\D", "", raw)
+    if len(digits) not in {11, 14}:
+        raise ValueError("CPF/CNPJ inválido no XML.")
+    return digits
 
 
 def _parse_nfe(raw: bytes, timezone: ZoneInfo) -> dict:
@@ -132,17 +138,28 @@ def _parse_nfe(raw: bytes, timezone: ZoneInfo) -> dict:
         quantity = _decimal(_text(product, "qCom", required=True), scale=4, positive=True)
         unit_price = _decimal(_text(product, "vUnCom", required=True), scale=10)
         line_total = _decimal(_text(product, "vProd", required=True), scale=2)
+        product_code = _text(product, "cProd")
+        ncm = _text(product, "NCM")
+        cfop = _text(product, "CFOP")
+        unit = _text(product, "uCom")
+        if (
+            (product_code is not None and len(product_code) > 60)
+            or (ncm is not None and len(ncm) > 8)
+            or (cfop is not None and len(cfop) > 4)
+            or (unit is not None and len(unit) > 8)
+        ):
+            raise ValueError(f"Item {index}: código ou unidade fora do limite.")
         line_number = int(detail.attrib.get("nItem") or index)
         if line_number <= 0 or line_number > MAX_ITEMS or line_number in seen_lines or len(description) > 240:
             raise ValueError(f"Item {index}: identificação inválida.")
         seen_lines.add(line_number)
         items.append({
             "line_number": line_number,
-            "product_code": _text(product, "cProd"),
+            "product_code": product_code,
             "description": description,
-            "ncm": _text(product, "NCM"),
-            "cfop": _text(product, "CFOP"),
-            "unit": _text(product, "uCom"),
+            "ncm": ncm,
+            "cfop": cfop,
+            "unit": unit,
             "quantity": quantity,
             "unit_price": unit_price,
             "total_amount": line_total,

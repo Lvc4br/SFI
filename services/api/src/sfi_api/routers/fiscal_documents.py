@@ -16,6 +16,7 @@ from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
 from sfi_api.models.finance import Account, Category, Transaction
 from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
+from sfi_api.models.pantry import PantryOperation
 from sfi_api.models.user import User
 from sfi_api.schemas.fiscal_document import (
     FiscalDocumentConfirm,
@@ -197,11 +198,23 @@ async def _detail(session: AsyncSession, document: FiscalDocument) -> FiscalDocu
             FiscalDocumentItem.user_id == document.user_id,
         ).order_by(FiscalDocumentItem.line_number)
     )
+    items = rows.all()
+    imported_ids: set[uuid.UUID] = set()
+    if items:
+        imported = await session.scalars(
+            select(PantryOperation.fiscal_document_item_id).where(
+                PantryOperation.user_id == document.user_id,
+                PantryOperation.fiscal_document_item_id.in_([item.id for item in items]),
+            )
+        )
+        imported_ids = {item_id for item_id in imported.all() if item_id is not None}
     data = FiscalDocumentResponse.model_validate(document).model_dump()
-    data["items"] = [
-        FiscalDocumentItemResponse.model_validate(item).model_dump()
-        for item in rows.all()
-    ]
+    item_data = []
+    for item in items:
+        row = FiscalDocumentItemResponse.model_validate(item).model_dump()
+        row["stock_imported"] = item.id in imported_ids
+        item_data.append(row)
+    data["items"] = item_data
     return FiscalDocumentDetail.model_validate(data)
 
 

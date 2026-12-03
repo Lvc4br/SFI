@@ -90,6 +90,13 @@ class PantryOperation(Base):
         ),
         UniqueConstraint("id", "user_id", name="uq_pantry_operations_id_user"),
         UniqueConstraint("id", "product_id", "user_id", name="uq_pantry_operations_id_product_user"),
+        UniqueConstraint("user_id", "fiscal_document_item_id", name="uq_pantry_operations_fiscal_item_user"),
+        ForeignKeyConstraint(
+            ["fiscal_document_item_id", "user_id"],
+            ["fiscal_document_items.id", "fiscal_document_items.user_id"],
+            name="fk_pantry_operations_fiscal_item_owner",
+            ondelete="RESTRICT",
+        ),
         CheckConstraint("quantity > 0", name="ck_pantry_operations_quantity_positive"),
         CheckConstraint(
             "input_quantity IS NULL OR input_quantity > 0",
@@ -115,6 +122,7 @@ class PantryOperation(Base):
     quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
     input_quantity: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
     input_unit: Mapped[str | None] = mapped_column(String(2))
+    fiscal_document_item_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
     note: Mapped[str | None] = mapped_column(String(240))
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(

@@ -342,3 +342,9 @@ button,a{touch-action:manipulation}
 :root[data-theme=dark] .pantry-low-stock-alerts{border-color:#52633a;background:#252d1f;color:#e2edce}
 :root[data-theme=dark] .pantry-low-stock-alerts>header,:root[data-theme=dark] .pantry-low-stock-alerts article{border-color:#465537}
 :root[data-theme=dark] .pantry-low-stock-alerts>header span,:root[data-theme=dark] .pantry-low-stock-alerts article small{color:#b6c69c}
+
+.fiscal-stock-form{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(90px,.7fr) minmax(120px,.8fr) auto;gap:8px;align-items:center;grid-column:1/-1;width:100%;margin-top:8px}
+.fiscal-stock-form select,.fiscal-stock-form input{min-width:0;width:100%;padding:8px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:11px}
+.fiscal-stock-form button{white-space:nowrap}
+.fiscal-stock-imported{grid-column:1/-1;font-size:11px;color:var(--success);font-weight:700}
+@media(max-width:760px){.fiscal-stock-form{grid-template-columns:1fr 1fr}.fiscal-stock-form button{grid-column:1/-1}}

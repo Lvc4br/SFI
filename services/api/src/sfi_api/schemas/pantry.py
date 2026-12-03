@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime  # noqa: I001
 from decimal import Decimal
 from uuid import UUID
 
@@ -93,7 +93,7 @@ class PantryLotResponse(BaseModel):
 
 
 class PantryProductResponse(BaseModel):
-    id: uuid.UUID
+    id: UUID
     name: str
     base_unit: str
     minimum_quantity: Decimal
@@ -109,17 +109,17 @@ class PantryProductResponse(BaseModel):
 
 class PantryMovementResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    id: uuid.UUID
-    operation_id: uuid.UUID
-    product_id: uuid.UUID
-    lot_id: uuid.UUID
+    id: UUID
+    operation_id: UUID
+    product_id: UUID
+    lot_id: UUID
     quantity_delta: Decimal
     created_at: datetime
 
 
 class PantryOperationResponse(BaseModel):
-    id: uuid.UUID
-    product_id: uuid.UUID
+    id: UUID
+    product_id: UUID
     operation_type: str
     quantity: Decimal
     note: str | None

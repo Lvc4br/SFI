@@ -15,6 +15,7 @@ from sfi_api.database import (
     set_password_reset_context,
     set_tenant_context,
 )
+from sfi_api.models.bank_reconciliation import BankStatementEntry, BankStatementImport
 from sfi_api.models.debt_goal_patrimony import Debt, PatrimonyItem, SavingsGoal
 from sfi_api.models.finance import Account, CreditCard
 from sfi_api.models.password_reset_token import PasswordResetToken
@@ -350,6 +351,21 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(
         assert owner_debt.status_code == other_debt.status_code == 201
         assert owner_goal.status_code == other_goal.status_code == 201
         assert owner_asset.status_code == other_asset.status_code == 201
+        owner_statement = await client.post(
+            "/api/v1/reconciliation/imports/csv",
+            params={"account_id": owner_account.json()["id"]},
+            headers={**owner_headers, "X-Timezone": "America/Sao_Paulo"},
+            content=b"date,description,amount\n2026-11-15,Entrada privada A,10.00\n",
+        )
+        other_statement = await client.post(
+            "/api/v1/reconciliation/imports/csv",
+            params={"account_id": other_account.json()["id"]},
+            headers={**other_headers, "X-Timezone": "America/Sao_Paulo"},
+            content=b"date,description,amount\n2026-11-15,Entrada privada B,20.00\n",
+        )
+        assert owner_statement.status_code == other_statement.status_code == 201
+        assert len((await client.get("/api/v1/reconciliation/entries", headers=owner_headers)).json()) == 1
+        assert len((await client.get("/api/v1/reconciliation/entries", headers=other_headers)).json()) == 1
         assert len((await client.get("/api/v1/wealth/debts", headers=owner_headers)).json()) == 1
         assert len((await client.get("/api/v1/wealth/debts", headers=other_headers)).json()) == 1
         assert len((await client.get("/api/v1/wealth/goals", headers=owner_headers)).json()) == 1
@@ -362,6 +378,8 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(
             assert {str(row.user_id) for row in (await session.scalars(select(Debt))).all()} == {owner_id}
             assert {str(row.user_id) for row in (await session.scalars(select(SavingsGoal))).all()} == {owner_id}
             assert {str(row.user_id) for row in (await session.scalars(select(PatrimonyItem))).all()} == {owner_id}
+            assert {str(row.user_id) for row in (await session.scalars(select(BankStatementImport))).all()} == {owner_id}
+            assert {str(row.user_id) for row in (await session.scalars(select(BankStatementEntry))).all()} == {owner_id}
 
         async with session_factory() as session:
             session.info["user_id"] = owner_id

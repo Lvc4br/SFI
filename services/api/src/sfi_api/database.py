@@ -177,7 +177,9 @@ async def check_database() -> bool:
                                  'credit_card_invoice_payments', 'debts', 'debt_payments',
                                  'savings_goals', 'goal_contributions', 'patrimony_items',
                                  'bank_statement_imports', 'bank_statement_entries',
-                                 'fiscal_documents', 'fiscal_document_items'
+                                 'fiscal_documents', 'fiscal_document_items',
+                                 'pantry_products', 'pantry_lots',
+                                 'pantry_operations', 'pantry_movements'
                              )
                              AND c.relrowsecurity
                              AND c.relforcerowsecurity

@@ -81,6 +81,12 @@ class PantryLot(Base):
 class PantryOperation(Base):
     __tablename__ = "pantry_operations"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["product_id", "user_id"],
+            ["pantry_products.id", "pantry_products.user_id"],
+            name="fk_pantry_operations_product_owner",
+            ondelete="RESTRICT",
+        ),
         UniqueConstraint("id", "user_id", name="uq_pantry_operations_id_user"),
         UniqueConstraint("user_id", "idempotency_key", name="uq_pantry_operations_user_key"),
         CheckConstraint("operation_type IN ('in','out')", name="ck_pantry_operations_type"),

@@ -27,7 +27,10 @@ type StockMode = "in" | "out";
 const unitLabels: Record<PantryProduct["base_unit"], string> = {
   un: "un.", kg: "kg", g: "g", l: "L", ml: "ml",
 };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => {
+  const value = new Date();
+  return [value.getFullYear(), String(value.getMonth() + 1).padStart(2, "0"), String(value.getDate()).padStart(2, "0")].join("-");
+};
 
 export function PantryPanel() {
   const [products, setProducts] = useState<PantryProduct[]>([]);

@@ -32,13 +32,15 @@ def _request_hash(operation_type: str, payload: PantryStockInput | PantryStockOu
     fields = [
         operation_type,
         str(payload.quantity),
-        str(getattr(payload, "unit", None)),
         str(getattr(payload, "expires_on", None)),
         str(getattr(payload, "lot_code", None)),
         str(getattr(payload, "unit_cost", None)),
         str(payload.note),
         payload.occurred_at.isoformat(),
     ]
+    input_unit = getattr(payload, "unit", None)
+    if input_unit is not None:
+        fields.insert(2, input_unit)
     return hashlib.sha256("|".join(fields).encode()).hexdigest()
 
 
@@ -444,18 +446,16 @@ async def adjust_stock(
         product, abs(payload.quantity_delta), payload.unit
     )
     delta = base_magnitude if payload.quantity_delta > 0 else -base_magnitude
-    digest = hashlib.sha256(
-        "|".join(
-            [
-                "adjustment",
-                str(payload.quantity_delta),
-                str(payload.unit),
-                payload.reason,
-                str(payload.lot_id),
-                payload.occurred_at.isoformat(),
-            ]
-        ).encode()
-    ).hexdigest()
+    adjustment_hash_fields = [
+        "adjustment",
+        str(payload.quantity_delta),
+        payload.reason,
+        str(payload.lot_id),
+        payload.occurred_at.isoformat(),
+    ]
+    if payload.unit is not None:
+        adjustment_hash_fields.insert(2, payload.unit)
+    digest = hashlib.sha256("|".join(adjustment_hash_fields).encode()).hexdigest()
     existing = await _existing_operation(session, user.id, payload.idempotency_key, digest)
     if existing is not None:
         if existing.product_id != product.id or existing.operation_type != "adjustment":

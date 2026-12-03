@@ -1,0 +1,124 @@
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+PANTRY_UNITS = {"un", "kg", "g", "l", "ml"}
+
+
+class PantryProductCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    base_unit: str
+    minimum_quantity: Decimal = Field(default=Decimal("0"), ge=0, max_digits=14, decimal_places=3)
+    location: str | None = Field(default=None, max_length=80)
+
+    @field_validator("name", "location")
+    @classmethod
+    def trim_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("O texto não pode ficar vazio.")
+        return value
+
+    @field_validator("base_unit")
+    @classmethod
+    def validate_unit(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value not in PANTRY_UNITS:
+            raise ValueError("Unidade inválida. Use un, kg, g, l ou ml.")
+        return value
+
+
+class PantryStockInput(BaseModel):
+    quantity: Decimal = Field(gt=0, max_digits=14, decimal_places=3)
+    expires_on: date | None = None
+    lot_code: str | None = Field(default=None, max_length=60)
+    unit_cost: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=4)
+    note: str | None = Field(default=None, max_length=240)
+    idempotency_key: str = Field(min_length=16, max_length=100)
+    occurred_at: datetime
+
+    @field_validator("lot_code", "note")
+    @classmethod
+    def trim_optional(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            return None
+        return value
+
+    @field_validator("occurred_at")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("A data precisa conter fuso horário.")
+        return value
+
+
+class PantryStockOutput(BaseModel):
+    quantity: Decimal = Field(gt=0, max_digits=14, decimal_places=3)
+    note: str | None = Field(default=None, max_length=240)
+    idempotency_key: str = Field(min_length=16, max_length=100)
+    occurred_at: datetime
+
+    @field_validator("note")
+    @classmethod
+    def trim_note(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
+    @field_validator("occurred_at")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("A data precisa conter fuso horário.")
+        return value
+
+
+class PantryLotResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    lot_code: str | None
+    expires_on: date | None
+    quantity_remaining: Decimal
+    unit_cost: Decimal | None
+    created_at: datetime
+
+
+class PantryProductResponse(BaseModel):
+    id: uuid.UUID
+    name: str
+    base_unit: str
+    minimum_quantity: Decimal
+    location: str | None
+    is_active: bool
+    current_quantity: Decimal
+    low_stock: bool
+    lots: list[PantryLotResponse]
+    created_at: datetime
+
+
+class PantryMovementResponse(BaseModel):
+    id: uuid.UUID
+    operation_id: uuid.UUID
+    product_id: uuid.UUID
+    lot_id: uuid.UUID
+    quantity_delta: Decimal
+    created_at: datetime
+
+
+class PantryOperationResponse(BaseModel):
+    id: uuid.UUID
+    product_id: uuid.UUID
+    operation_type: str
+    quantity: Decimal
+    note: str | None
+    occurred_at: datetime
+    movements: list[PantryMovementResponse]

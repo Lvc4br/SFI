@@ -72,6 +72,7 @@ class FiscalDocument(Base):
     )
     transaction_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
     transaction_type: Mapped[str | None] = mapped_column(String(10))
+    review_note: Mapped[str | None] = mapped_column(String(500))
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -111,7 +112,7 @@ class FiscalDocumentItem(Base):
     cfop: Mapped[str | None] = mapped_column(String(4))
     unit: Mapped[str | None] = mapped_column(String(8))
     quantity: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
-    unit_price: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(18, 8), nullable=False)
     total_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

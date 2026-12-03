@@ -33,6 +33,7 @@ class BankStatementImport(Base):
             name="fk_bank_statement_imports_account_owner",
             ondelete="RESTRICT",
         ),
+        CheckConstraint("row_count > 0 AND row_count <= 5000", name="ck_bank_statement_imports_row_count"),
         Index("ix_bank_statement_imports_user_created", "user_id", "created_at"),
     )
 

@@ -17,8 +17,8 @@ from sfi_api.database import (
 )
 from sfi_api.models.bank_reconciliation import BankStatementEntry, BankStatementImport
 from sfi_api.models.debt_goal_patrimony import Debt, PatrimonyItem, SavingsGoal
-from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
 from sfi_api.models.finance import Account, CreditCard
+from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
 from sfi_api.models.password_reset_token import PasswordResetToken
 from sfi_api.models.user import User
 

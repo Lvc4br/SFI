@@ -213,3 +213,18 @@ def test_fiscal_documents_are_private_to_the_owner(test_client: TestClient) -> N
     )
     assert foreign.status_code == 404
     assert test_client.get("/api/v1/fiscal-documents", headers=other_headers).json() == []
+
+
+def test_privacy_export_includes_fiscal_xml_and_extracted_items(test_client: TestClient) -> None:
+    headers = register(test_client, "fiscal-export@example.com")
+    uploaded = upload(test_client, headers)
+    assert uploaded.status_code == 201
+
+    exported = test_client.get("/api/v1/privacy/export", headers=headers)
+    assert exported.status_code == 200
+    documents = exported.json()["fiscal_documents"]
+    items = exported.json()["fiscal_document_items"]
+    assert len(documents) == 1
+    assert ACCESS_KEY in documents[0]["raw_xml"]
+    assert len(items) == 1
+    assert items[0]["description"] == "Produto de teste"

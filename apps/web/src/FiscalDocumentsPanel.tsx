@@ -42,14 +42,7 @@ export function FiscalDocumentsPanel({
   const refresh = useCallback(async () => {
     const rows = await request<FiscalDocument[]>("/fiscal-documents?status=all&limit=100");
     setDocuments(rows);
-    if (selected) {
-      const current = rows.find(item => item.id === selected.id);
-      if (current) {
-        const detail = await request<FiscalDocument>(`/fiscal-documents/${current.id}`);
-        setSelected(detail);
-      } else setSelected(null);
-    }
-  }, [selected]);
+  }, []);
 
   useEffect(() => {
     void refresh().catch(e => setError(e instanceof Error ? e.message : "Falha ao carregar notas fiscais."));

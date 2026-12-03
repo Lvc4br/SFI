@@ -137,7 +137,7 @@ def test_nfe_confirmation_creates_one_expense_and_is_idempotent(test_client: Tes
 
     transactions = test_client.get("/api/v1/finance/transactions", headers=headers)
     assert transactions.status_code == 200
-    posted = [item for item in transactions.json()["items"] if item["description"] == "Compra da nota fiscal"]
+    posted = [item for item in transactions.json() if item["description"] == "Compra da nota fiscal"]
     assert len(posted) == 1
 
     changed = test_client.post(

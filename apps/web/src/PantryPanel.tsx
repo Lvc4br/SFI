@@ -76,7 +76,7 @@ export function PantryPanel() {
     } finally { setBusy(false); }
   }
 
-  async function submitStock(event: React.FormEvent<HTMLFormElement>, product: PantryProduct) {
+  async function submitStock(event: FormEvent<HTMLFormElement>, product: PantryProduct) {
     event.preventDefault();
     const quantity = quantities[product.id] || "";
     if (!quantity) return;

@@ -22,7 +22,7 @@ type PantryProduct = {
   low_stock: boolean;
   lots: PantryLot[];
 };
-type StockMode = "in" | "out";
+type StockMode = "in" | "out" | "discard";
 
 const unitLabels: Record<PantryProduct["base_unit"], string> = {
   un: "un.", kg: "kg", g: "g", l: "L", ml: "ml",
@@ -98,7 +98,7 @@ export function PantryPanel() {
       } : {}),
     };
     try {
-      await request<PantryProduct>(`/pantry/products/${product.id}/stock-${mode}`, {
+      await request<PantryProduct>(mode === "discard" ? `/pantry/products/${product.id}/discard-expired` : `/pantry/products/${product.id}/stock-${mode}`, {
         method: "POST", body: JSON.stringify(payload),
       });
       setQuantities(current => ({ ...current, [product.id]: "" }));
@@ -106,7 +106,7 @@ export function PantryPanel() {
       setLotCodes(current => ({ ...current, [product.id]: "" }));
       setUnitCosts(current => ({ ...current, [product.id]: "" }));
       setNotes(current => ({ ...current, [product.id]: "" }));
-      setSuccess(mode === "in" ? "Entrada de estoque registrada." : "Consumo registrado pelo lote que vence primeiro.");
+      setSuccess(mode === "in" ? "Entrada de estoque registrada." : mode === "out" ? "Consumo registrado pelo lote que vence primeiro." : "Descarte dos lotes vencidos registrado.");
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível movimentar o estoque.");
@@ -138,7 +138,7 @@ export function PantryPanel() {
         </div>
         {product.lots.length>0 && <div className="pantry-lots"><strong>Lotes e validade</strong>{product.lots.map(lot=><div className="pantry-lot" key={lot.id}><span>{lot.lot_code || "Lote sem código"}</span><span>{lot.quantity_remaining} {unitLabels[product.base_unit]}</span><span>{lot.expires_on ? dateLabel(lot.expires_on+"T12:00:00") : "Sem validade"}</span>{lot.expires_on && lot.expires_on<today() && <em>Vencido</em>}</div>)}</div>}
         <form className="pantry-stock-form" onSubmit={e=>void submitStock(e,product)}>
-          <div className="type-switch"><button type="button" className={mode==="in"?"selected":""} onClick={()=>setModes(current=>({...current,[product.id]:"in"}))}>Entrada</button><button type="button" className={mode==="out"?"selected":""} onClick={()=>setModes(current=>({...current,[product.id]:"out"}))}>Consumo</button></div>
+          <div className="type-switch"><button type="button" className={mode==="in"?"selected":""} onClick={()=>setModes(current=>({...current,[product.id]:"in"}))}>Entrada</button><button type="button" className={mode==="out"?"selected":""} onClick={()=>setModes(current=>({...current,[product.id]:"out"}))}>Consumo</button><button type="button" className={mode==="discard"?"selected":""} onClick={()=>setModes(current=>({...current,[product.id]:"discard"}))}>Descarte</button></div>
           <label>Quantidade<input required inputMode="decimal" value={quantities[product.id]||""} onChange={e=>setQuantities(v=>({...v,[product.id]:e.target.value}))} placeholder="0,000"/></label>
           {mode==="in" && <>
             <label>Validade (opcional)<input type="date" value={expiry[product.id]||""} onChange={e=>setExpiry(v=>({...v,[product.id]:e.target.value}))}/></label>
@@ -146,7 +146,7 @@ export function PantryPanel() {
             <label>Custo unitário<input inputMode="decimal" value={unitCosts[product.id]||""} onChange={e=>setUnitCosts(v=>({...v,[product.id]:e.target.value}))} placeholder="Opcional"/></label>
           </>}
           <label>Observação<input maxLength={240} value={notes[product.id]||""} onChange={e=>setNotes(v=>({...v,[product.id]:e.target.value}))} placeholder="Opcional"/></label>
-          <button className="secondary-button" disabled={busy || !quantities[product.id]}>{mode==="in"?"Registrar entrada":"Registrar consumo"}</button>
+          <button className="secondary-button" disabled={busy || !quantities[product.id] || (mode==="discard" && Number(product.expired_quantity)<=0)}>{mode==="in"?"Registrar entrada":mode==="out"?"Registrar consumo":"Descartar vencidos"}</button>
         </form>
       </article>;})}</section>}
   </section>;

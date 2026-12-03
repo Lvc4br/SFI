@@ -24,6 +24,8 @@ class FiscalDocumentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     access_key: str
+    document_model: str
+    authorization_status: str | None
     file_name: str
     issuer_name: str
     issuer_tax_id: str | None

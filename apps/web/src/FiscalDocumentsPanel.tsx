@@ -1,0 +1,177 @@
+import { useCallback, useEffect, useState } from "react";
+import { dateLabel, money, request } from "./api";
+
+type Account = { id: string; name: string; account_type: string; currency: string };
+type Category = { id: string; name: string; category_type: string };
+type FiscalItem = {
+  id: string; line_number: number; product_code: string | null; description: string;
+  ncm: string | null; cfop: string | null; unit: string | null;
+  quantity: string; unit_price: string; total_amount: string;
+};
+type FiscalDocument = {
+  id: string; access_key: string; document_model: string; authorization_status: string | null;
+  file_name: string; issuer_name: string; issuer_tax_id: string | null;
+  recipient_name: string | null; recipient_tax_id: string | null;
+  document_number: string; series: string | null; issue_at: string;
+  total_amount: string; currency: string;
+  status: "pending_review" | "confirmed" | "rejected";
+  transaction_id: string | null; transaction_type: string | null;
+  review_note: string | null; confirmed_at: string | null; created_at: string;
+  updated_at: string; items?: FiscalItem[];
+};
+
+export function FiscalDocumentsPanel({
+  accounts, categories, onRefresh,
+}: {
+  accounts: Account[];
+  categories: Category[];
+  onRefresh?: () => Promise<void>;
+}) {
+  const eligibleAccounts = accounts.filter(item => item.account_type !== "credit" && item.currency === "BRL");
+  const [documents, setDocuments] = useState<FiscalDocument[]>([]);
+  const [selected, setSelected] = useState<FiscalDocument | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [accountId, setAccountId] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [transactionType, setTransactionType] = useState<"expense" | "income">("expense");
+  const [rejectReason, setRejectReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const refresh = useCallback(async () => {
+    const rows = await request<FiscalDocument[]>("/fiscal-documents?status=all&limit=100");
+    setDocuments(rows);
+    if (selected) {
+      const current = rows.find(item => item.id === selected.id);
+      if (current) {
+        const detail = await request<FiscalDocument>(`/fiscal-documents/${current.id}`);
+        setSelected(detail);
+      } else setSelected(null);
+    }
+  }, [selected]);
+
+  useEffect(() => {
+    void refresh().catch(e => setError(e instanceof Error ? e.message : "Falha ao carregar notas fiscais."));
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!accountId && eligibleAccounts.length) setAccountId(eligibleAccounts[0].id);
+  }, [accountId, eligibleAccounts]);
+
+  async function upload() {
+    if (!file) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const xml = await file.text();
+      const result = await request<FiscalDocument>(
+        `/fiscal-documents/nfe?file_name=${encodeURIComponent(file.name)}`,
+        { method: "POST", headers: { "Content-Type": "application/xml; charset=utf-8" }, body: xml },
+      );
+      setSelected(result);
+      setFile(null);
+      setMessage(result.status === "pending_review" ? "NF-e importada para revisão. Nenhuma movimentação foi criada." : "Esta NF-e já estava importada.");
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível importar o XML."); }
+    finally { setBusy(false); }
+  }
+
+  async function openDocument(id: string) {
+    setError("");
+    try { setSelected(await request<FiscalDocument>(`/fiscal-documents/${id}`)); }
+    catch (e) { setError(e instanceof Error ? e.message : "Não foi possível abrir a NF-e."); }
+  }
+
+  async function confirm() {
+    if (!selected || !accountId) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const detail = await request<FiscalDocument>(`/fiscal-documents/${selected.id}/confirm`, {
+        method: "POST",
+        body: JSON.stringify({
+          account_id: accountId,
+          transaction_type: transactionType,
+          category_id: categoryId || null,
+        }),
+      });
+      setSelected(detail);
+      setMessage("NF-e confirmada e movimentação criada uma única vez.");
+      await refresh();
+      await onRefresh?.();
+    } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível confirmar a NF-e."); }
+    finally { setBusy(false); }
+  }
+
+  async function reject() {
+    if (!selected || !rejectReason.trim()) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const detail = await request<FiscalDocument>(`/fiscal-documents/${selected.id}/reject`, {
+        method: "POST", body: JSON.stringify({ reason: rejectReason.trim() }),
+      });
+      setSelected(detail);
+      setMessage("Documento rejeitado; nenhuma movimentação foi criada.");
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível rejeitar a NF-e."); }
+    finally { setBusy(false); }
+  }
+
+  const typeCategories = categories.filter(item => item.category_type === transactionType);
+  const statusLabel = (status: FiscalDocument["status"]) =>
+    status === "confirmed" ? "Confirmada" : status === "rejected" ? "Rejeitada" : "Aguardando revisão";
+
+  return <section className="fiscal-documents-panel">
+    <div className="section-heading">
+      <div><span className="eyebrow">DOCUMENTOS FISCAIS</span><h3>Notas fiscais eletrônicas</h3><p className="muted">Importe XML de NF-e/NFC-e, revise os itens e só então transforme o documento em movimentação.</p></div>
+    </div>
+    <div className="list-panel fiscal-upload">
+      <label className="filter-field">Arquivo XML da NF-e<input type="file" accept=".xml,application/xml,text/xml" onChange={e => setFile(e.target.files?.[0] ?? null)}/></label>
+      <button className="primary-button" disabled={!file || busy} onClick={() => void upload()}>{busy ? "Processando…" : "Importar XML"}</button>
+      <small className="muted">Até 2 MiB · NF-e modelo 55 ou NFC-e modelo 65 · XML UTF-8</small>
+    </div>
+    <div className="fiscal-documents-grid">
+      <section className="list-panel fiscal-document-list" aria-label="Notas fiscais importadas">
+        {documents.length === 0 ? <div className="empty-list"><h3>Nenhuma nota fiscal importada</h3><p>Os documentos enviados ficam aguardando sua revisão.</p></div> : documents.map(document => <button
+          key={document.id}
+          className={selected?.id === document.id ? "fiscal-document-option active" : "fiscal-document-option"}
+          onClick={() => void openDocument(document.id)}
+        >
+          <span><strong>{document.issuer_name}</strong><small>NF {document.document_number} · {dateLabel(document.issue_at)}</small></span>
+          <span className={`fiscal-document-status ${document.status}`}>{statusLabel(document.status)}</span>
+          <b>{money(document.total_amount, document.currency)}</b>
+        </button>)}
+      </section>
+      <section className="list-panel fiscal-document-detail">
+        {!selected ? <div className="empty-list"><h3>Selecione uma nota fiscal</h3><p>Confira emitente, valor e produtos antes de confirmar.</p></div> : <>
+          <div className="fiscal-document-heading">
+            <div><span className="eyebrow">NF-e {selected.document_model}</span><h3>{selected.issuer_name}</h3><small>{selected.document_number}{selected.series ? ` · Série ${selected.series}` : ""} · {dateLabel(selected.issue_at)}</small></div>
+            <strong>{money(selected.total_amount, selected.currency)}</strong>
+          </div>
+          <div className="fiscal-document-metadata">
+            <span>Chave: {selected.access_key}</span>
+            <span>Emitente: {selected.issuer_tax_id ?? "Não informado"}</span>
+            <span>Destinatário: {selected.recipient_name ?? "Não informado"}</span>
+            <span>Protocolo: {selected.authorization_status ?? "Não incluído no XML"}</span>
+            <span>Status: {statusLabel(selected.status)}</span>
+          </div>
+          <h4>Itens identificados</h4>
+          <div className="fiscal-item-list">{(selected.items ?? []).map(item => <article key={item.id}>
+            <div><strong>{item.description}</strong><small>{item.product_code ?? "Sem código"}{item.ncm ? ` · NCM ${item.ncm}` : ""} · {item.quantity} {item.unit ?? ""}</small></div>
+            <strong>{money(item.total_amount, selected.currency)}</strong>
+          </article>)}</div>
+          {selected.status === "pending_review" ? <>
+            <div className="fiscal-confirm-form">
+              <label>Conta de pagamento<select value={accountId} onChange={e => setAccountId(e.target.value)}><option value="">Selecione</option>{eligibleAccounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              <label>Tipo de movimentação<select value={transactionType} onChange={e => {setTransactionType(e.target.value as "expense" | "income");setCategoryId("");}}><option value="expense">Despesa</option><option value="income">Receita</option></select></label>
+              <label>Categoria (opcional)<select value={categoryId} onChange={e => setCategoryId(e.target.value)}><option value="">Sem categoria</option>{typeCategories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              <button className="primary-button" disabled={!accountId || busy} onClick={() => void confirm()}>Confirmar e criar movimentação</button>
+            </div>
+            <div className="fiscal-reject-form"><input value={rejectReason} onChange={e => setRejectReason(e.target.value)} placeholder="Motivo para rejeitar o documento"/><button className="secondary-button" disabled={!rejectReason.trim() || busy} onClick={() => void reject()}>Rejeitar</button></div>
+          </> : selected.review_note ? <p className="muted">Motivo: {selected.review_note}</p> : selected.transaction_id ? <p className="success-message">Movimentação vinculada: {selected.transaction_id}</p> : null}
+        </>}
+      </section>
+    </div>
+    {message && <p className="success-message" role="status">{message}</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
+  </section>;
+}

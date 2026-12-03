@@ -150,6 +150,49 @@ def test_expired_stock_is_visible_but_never_consumed(test_client: TestClient) ->
     )
     assert blocked.status_code == 409
 
+    excessive_disposal = test_client.post(
+        f"/api/v1/pantry/products/{product_id}/discard-expired",
+        headers=headers,
+        json={
+            "quantity": "1.100",
+            "idempotency_key": "pantry-discard-too-much-0001",
+            "occurred_at": "2026-12-03T14:00:00+00:00",
+        },
+    )
+    assert excessive_disposal.status_code == 409
+
+    disposal_payload = {
+        "quantity": "1.000",
+        "note": "Descarte por vencimento",
+        "idempotency_key": "pantry-discard-expired-0001",
+        "occurred_at": "2026-12-03T14:05:00+00:00",
+    }
+    discarded = test_client.post(
+        f"/api/v1/pantry/products/{product_id}/discard-expired",
+        headers=headers,
+        json=disposal_payload,
+    )
+    assert discarded.status_code == 200
+    assert discarded.json()["current_quantity"] == "1.000"
+    assert discarded.json()["available_quantity"] == "1.000"
+    assert discarded.json()["expired_quantity"] == "0.000"
+
+    retry = test_client.post(
+        f"/api/v1/pantry/products/{product_id}/discard-expired",
+        headers=headers,
+        json=disposal_payload,
+    )
+    assert retry.status_code == 200
+    assert retry.json()["current_quantity"] == "1.000"
+
+    operations = test_client.get(
+        f"/api/v1/pantry/products/{product_id}/operations", headers=headers
+    )
+    assert operations.status_code == 200
+    assert len(operations.json()) == 3
+    assert operations.json()[0]["operation_type"] == "discard"
+    assert operations.json()[0]["movements"][0]["quantity_delta"] == "-1.000"
+
 
 def test_pantry_product_and_stock_are_tenant_isolated(test_client: TestClient) -> None:
     owner = register(test_client, "pantry-private-owner@example.com")

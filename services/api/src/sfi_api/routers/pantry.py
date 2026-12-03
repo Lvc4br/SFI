@@ -483,6 +483,11 @@ async def receive_fiscal_item(
             status_code=409,
             detail="Confirme a nota fiscal antes de importar itens para o estoque.",
         )
+    if document.transaction_type != "expense":
+        raise HTTPException(
+            status_code=409,
+            detail="Somente notas confirmadas como despesa podem gerar entrada no estoque.",
+        )
 
     product = await _owned_product(session, payload.product_id, user.id, lock=True)
     mapped_unit = FISCAL_UNIT_MAP.get((item.unit or "").strip().upper())

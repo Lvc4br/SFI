@@ -312,7 +312,7 @@ button,a{touch-action:manipulation}
 .pantry-lot{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:9px;padding-top:8px;border-top:1px solid var(--border);font-size:10px;color:var(--muted)}
 .pantry-lot em{color:#b54708;font-style:normal;font-weight:700}
 .pantry-stock-form{margin:0 14px 14px;background:var(--surface-muted)}
-.pantry-stock-form .type-switch{flex:0 0 100%;margin:0}
+.pantry-stock-form .type-switch{flex:0 0 100%;margin:0;grid-template-columns:repeat(3,minmax(0,1fr))}
 .pantry-stock-form>button{min-height:42px}
 @media(max-width:900px){.pantry-grid{grid-template-columns:1fr}}
 @media(max-width:700px){.pantry-create-form,.pantry-stock-form{align-items:stretch;flex-direction:column}.pantry-lot{grid-template-columns:1fr auto}.pantry-metrics{padding:12px}.pantry-metrics strong{font-size:12px}}

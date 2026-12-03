@@ -22,6 +22,17 @@ type PantryProduct = {
   low_stock: boolean;
   lots: PantryLot[];
 };
+type PantryExpiryAlert = {
+  product_id: string;
+  product_name: string;
+  base_unit: PantryProduct["base_unit"];
+  lot_id: string;
+  lot_code: string | null;
+  expires_on: string;
+  quantity_remaining: string;
+  days_until_expiry: number;
+  status: "expired" | "expiring";
+};
 type StockMode = "in" | "out" | "discard";
 
 const unitLabels: Record<PantryProduct["base_unit"], string> = {
@@ -35,6 +46,7 @@ const today = () => {
 
 export function PantryPanel() {
   const [products, setProducts] = useState<PantryProduct[]>([]);
+  const [alerts, setAlerts] = useState<PantryExpiryAlert[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -52,8 +64,12 @@ export function PantryPanel() {
   const load = useCallback(async () => {
     try {
       setError("");
-      const data = await request<PantryProduct[]>("/pantry/products");
+      const [data, expiryAlerts] = await Promise.all([
+        request<PantryProduct[]>("/pantry/products"),
+        request<PantryExpiryAlert[]>("/pantry/alerts?days=30"),
+      ]);
       setProducts(data);
+      setAlerts(expiryAlerts);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível carregar a despensa.");
     }
@@ -126,6 +142,13 @@ export function PantryPanel() {
       <label>Local<input maxLength={80} value={location} onChange={e=>setLocation(e.target.value)} placeholder="Ex.: Armário"/></label>
       <button className="primary-button" disabled={busy || !name.trim()}>＋ Adicionar produto</button>
     </form>
+    {alerts.length > 0 && <section className="pantry-alerts" aria-label="Alertas de validade">
+      <header><strong>Validade dos próximos 30 dias</strong><span>{alerts.length} {alerts.length === 1 ? "lote" : "lotes"} precisam de atenção</span></header>
+      {alerts.map(alert=><article key={alert.lot_id}>
+        <div><strong>{alert.product_name}</strong><small>{alert.lot_code || "Lote sem código"} · {alert.quantity_remaining} {unitLabels[alert.base_unit]}</small></div>
+        <span className={alert.status === "expired" ? "expired" : "expiring"}>{alert.status === "expired" ? "Vencido há " + Math.abs(alert.days_until_expiry) + (Math.abs(alert.days_until_expiry) === 1 ? " dia" : " dias") : alert.days_until_expiry === 0 ? "Vence hoje" : "Vence em " + alert.days_until_expiry + " dias"}</span>
+      </article>)}
+    </section>}
     {!products.length ? <section className="empty-panel compact-empty"><p>Cadastre os produtos que deseja acompanhar. Depois, registre entradas com validade e consumo.</p></section> :
       <section className="pantry-grid">{products.map(product=>{ const mode = modes[product.id] || "in"; return <article className="pantry-card" key={product.id}>
         <header className="pantry-card-header"><div><h3>{product.name}</h3><span>{product.location || "Local não definido"} · mínimo {product.minimum_quantity} {unitLabels[product.base_unit]}</span></div>

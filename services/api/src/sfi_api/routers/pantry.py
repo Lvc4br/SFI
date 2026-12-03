@@ -150,6 +150,7 @@ async def _operation_response(
         quantity=operation.quantity,
         input_quantity=operation.input_quantity,
         input_unit=operation.input_unit,
+        fiscal_document_item_id=operation.fiscal_document_item_id,
         note=operation.note,
         occurred_at=operation.occurred_at,
         movements=[PantryMovementResponse.model_validate(item) for item in result.all()],

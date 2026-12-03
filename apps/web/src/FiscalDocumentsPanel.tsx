@@ -3,10 +3,11 @@ import { dateLabel, money, request } from "./api";
 
 type Account = { id: string; name: string; account_type: string; currency: string };
 type Category = { id: string; name: string; category_type: string };
+type PantryProduct = { id: string; name: string; base_unit: "un" | "kg" | "g" | "l" | "ml" };
 type FiscalItem = {
   id: string; line_number: number; product_code: string | null; description: string;
   ncm: string | null; cfop: string | null; unit: string | null;
-  quantity: string; unit_price: string; total_amount: string;
+  quantity: string; unit_price: string; total_amount: string; stock_imported: boolean;
 };
 type FiscalDocument = {
   id: string; access_key: string; document_model: string; authorization_status: string | null;
@@ -29,6 +30,10 @@ export function FiscalDocumentsPanel({
 }) {
   const eligibleAccounts = accounts.filter(item => item.account_type !== "credit" && item.currency === "BRL");
   const [documents, setDocuments] = useState<FiscalDocument[]>([]);
+  const [pantryProducts, setPantryProducts] = useState<PantryProduct[]>([]);
+  const [stockProductByItem, setStockProductByItem] = useState<Record<string, string>>({});
+  const [stockUnitByItem, setStockUnitByItem] = useState<Record<string, PantryProduct["base_unit"]>>({});
+  const [stockExpiryByItem, setStockExpiryByItem] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<FiscalDocument | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [accountId, setAccountId] = useState("");
@@ -40,8 +45,12 @@ export function FiscalDocumentsPanel({
   const [message, setMessage] = useState("");
 
   const refresh = useCallback(async () => {
-    const rows = await request<FiscalDocument[]>("/fiscal-documents?status=all&limit=100");
+    const [rows, products] = await Promise.all([
+      request<FiscalDocument[]>("/fiscal-documents?status=all&limit=100"),
+      request<PantryProduct[]>("/pantry/products"),
+    ]);
     setDocuments(rows);
+    setPantryProducts(products);
   }, []);
 
   useEffect(() => {
@@ -92,6 +101,53 @@ export function FiscalDocumentsPanel({
       await refresh();
       await onRefresh?.();
     } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível confirmar a NF-e."); }
+    finally { setBusy(false); }
+  }
+
+
+  const compatibleUnits = (baseUnit: PantryProduct["base_unit"]): PantryProduct["base_unit"][] => {
+    if (baseUnit === "kg") return ["kg", "g"];
+    if (baseUnit === "g") return ["g", "kg"];
+    if (baseUnit === "l") return ["l", "ml"];
+    if (baseUnit === "ml") return ["ml", "l"];
+    return ["un"];
+  };
+
+  const fiscalUnit = (value: string | null): PantryProduct["base_unit"] | null => {
+    const normalized = value?.trim().toUpperCase();
+    const units: Record<string, PantryProduct["base_unit"]> = {
+      UN: "un", UND: "un", UNID: "un", PC: "un", "PÇ": "un",
+      KG: "kg", KGS: "kg", G: "g", GR: "g", L: "l", LT: "l", ML: "ml", MLT: "ml",
+    };
+    return normalized ? units[normalized] ?? null : null;
+  };
+
+  async function importItem(item: FiscalItem) {
+    if (!selected || selected.status !== "confirmed" || selected.transaction_type !== "expense") return;
+    const productId = stockProductByItem[item.id] || pantryProducts[0]?.id;
+    const product = pantryProducts.find(row => row.id === productId);
+    if (!product) {
+      setError("Cadastre um produto na Despensa antes de importar este item.");
+      return;
+    }
+    const mappedUnit = fiscalUnit(item.unit);
+    const unit = stockUnitByItem[item.id] || (mappedUnit && compatibleUnits(product.base_unit).includes(mappedUnit) ? mappedUnit : product.base_unit);
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await request("/pantry/fiscal-items/" + item.id + "/receive", {
+        method: "POST",
+        body: JSON.stringify({
+          product_id: product.id,
+          unit,
+          expires_on: stockExpiryByItem[item.id] || null,
+          lot_code: "NF-" + selected.document_number + "-" + item.line_number,
+          occurred_at: selected.issue_at,
+        }),
+      });
+      setMessage(item.description + " adicionado à Despensa.");
+      await openDocument(selected.id);
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível adicionar o item ao estoque."); }
     finally { setBusy(false); }
   }
 

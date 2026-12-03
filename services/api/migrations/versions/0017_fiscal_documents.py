@@ -52,6 +52,8 @@ def upgrade() -> None:
         sa.UniqueConstraint("user_id", "xml_sha256", name="uq_fiscal_documents_xml_hash"),
         sa.UniqueConstraint("transaction_id", name="uq_fiscal_documents_transaction"),
         sa.CheckConstraint("total_amount > 0", name="ck_fiscal_documents_total_positive"),
+        sa.CheckConstraint("document_model IN ('55','65')", name="ck_fiscal_documents_model"),
+        sa.CheckConstraint("authorization_status IS NULL OR authorization_status IN ('100','150')", name="ck_fiscal_documents_authorization_status"),
         sa.CheckConstraint("status IN ('pending_review','confirmed','rejected')", name="ck_fiscal_documents_status"),
         sa.CheckConstraint(
             "(status = 'confirmed' AND transaction_id IS NOT NULL) OR "

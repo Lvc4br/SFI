@@ -1,9 +1,10 @@
 import hashlib
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -54,7 +55,16 @@ async def _owned_product(
     return product
 
 
-async def _product_response(session: AsyncSession, product: PantryProduct) -> PantryProductResponse:
+def _local_date(request: Request) -> date:
+    try:
+        timezone = ZoneInfo(request.headers.get("X-Timezone", "UTC"))
+    except Exception:
+        timezone = ZoneInfo("UTC")
+    return datetime.now(timezone).date()
+
+async def _product_response(
+    session: AsyncSession, product: PantryProduct, local_date: date
+) -> PantryProductResponse:
     result = await session.scalars(
         select(PantryLot)
         .where(PantryLot.product_id == product.id, PantryLot.user_id == product.user_id)
@@ -62,12 +72,11 @@ async def _product_response(session: AsyncSession, product: PantryProduct) -> Pa
     )
     lots = list(result.all())
     total = sum((lot.quantity_remaining for lot in lots), Decimal("0"))
-    today = datetime.now(UTC).date()
     available = sum(
         (
             lot.quantity_remaining
             for lot in lots
-            if lot.expires_on is None or lot.expires_on >= today
+            if lot.expires_on is None or lot.expires_on >= local_date
         ),
         Decimal("0"),
     )
@@ -129,6 +138,7 @@ async def _existing_operation(
 @router.post("/products", response_model=PantryProductResponse, status_code=status.HTTP_201_CREATED)
 async def create_product(
     payload: PantryProductCreate,
+    request: Request,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> PantryProductResponse:
@@ -136,11 +146,12 @@ async def create_product(
     session.add(product)
     await session.commit()
     await session.refresh(product)
-    return await _product_response(session, product)
+    return await _product_response(session, product, _local_date(request))
 
 
 @router.get("/products", response_model=list[PantryProductResponse])
 async def list_products(
+    request: Request,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> list[PantryProductResponse]:
@@ -149,7 +160,10 @@ async def list_products(
         .where(PantryProduct.user_id == user.id, PantryProduct.is_active.is_(True))
         .order_by(PantryProduct.name, PantryProduct.id)
     )
-    return [await _product_response(session, product) for product in result.all()]
+    return [
+        await _product_response(session, product, _local_date(request))
+        for product in result.all()
+    ]
 
 
 @router.post(
@@ -159,6 +173,7 @@ async def list_products(
 async def receive_stock(
     product_id: uuid.UUID,
     payload: PantryStockInput,
+    request: Request,
     response: Response,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
@@ -170,7 +185,7 @@ async def receive_stock(
         if existing.product_id != product.id or existing.operation_type != "in":
             raise HTTPException(status_code=409, detail="A chave pertence a outra operação.")
         response.status_code = status.HTTP_200_OK
-        return await _product_response(session, product)
+        return await _product_response(session, product, _local_date(request))
 
     operation = PantryOperation(
         user_id=user.id,
@@ -207,7 +222,7 @@ async def receive_stock(
     except IntegrityError:
         await session.rollback()
         raise HTTPException(status_code=409, detail="Esta operação já foi registrada.") from None
-    return await _product_response(session, product)
+    return await _product_response(session, product, _local_date(request))
 
 
 @router.post(
@@ -217,6 +232,7 @@ async def receive_stock(
 async def consume_stock(
     product_id: uuid.UUID,
     payload: PantryStockOutput,
+    request: Request,
     response: Response,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
@@ -228,9 +244,9 @@ async def consume_stock(
         if existing.product_id != product.id or existing.operation_type != "out":
             raise HTTPException(status_code=409, detail="A chave pertence a outra operação.")
         response.status_code = status.HTTP_200_OK
-        return await _product_response(session, product)
+        return await _product_response(session, product, _local_date(request))
 
-    today = datetime.now(UTC).date()
+    today = _local_date(request)
     result = await session.scalars(
         select(PantryLot)
         .where(
@@ -284,7 +300,7 @@ async def consume_stock(
     except IntegrityError:
         await session.rollback()
         raise HTTPException(status_code=409, detail="Esta operação já foi registrada.") from None
-    return await _product_response(session, product)
+    return await _product_response(session, product, _local_date(request))
 
 
 @router.get(

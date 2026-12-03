@@ -32,7 +32,9 @@ TENANT_TABLES = (
     "patrimony_items",
     "bank_statement_imports",
     "bank_statement_entries",
-)
+    "fiscal_documents",
+    "fiscal_document_items",
+
 
 
 async def main() -> None:

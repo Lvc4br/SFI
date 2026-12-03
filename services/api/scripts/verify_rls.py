@@ -34,7 +34,7 @@ TENANT_TABLES = (
     "bank_statement_entries",
     "fiscal_documents",
     "fiscal_document_items",
-
+)
 
 
 async def main() -> None:

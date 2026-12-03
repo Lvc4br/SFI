@@ -55,6 +55,8 @@ class FiscalDocument(Base):
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
     access_key: Mapped[str] = mapped_column(String(44), nullable=False)
+    document_model: Mapped[str] = mapped_column(String(2), nullable=False)
+    authorization_status: Mapped[str | None] = mapped_column(String(3))
     xml_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     file_name: Mapped[str] = mapped_column(String(180), nullable=False)
     raw_xml: Mapped[str] = mapped_column(Text, nullable=False)
@@ -112,7 +114,7 @@ class FiscalDocumentItem(Base):
     cfop: Mapped[str | None] = mapped_column(String(4))
     unit: Mapped[str | None] = mapped_column(String(8))
     quantity: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
-    unit_price: Mapped[Decimal] = mapped_column(Numeric(18, 8), nullable=False)
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(18, 10), nullable=False)
     total_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

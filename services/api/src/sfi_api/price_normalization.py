@@ -1,5 +1,5 @@
 import unicodedata
-from decimal import Decimal, ROUND_HALF_UP, localcontext
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 NORMALIZED_SCALE = Decimal("0.000001")
 PRICE_SCALE = Decimal("0.000000000001")

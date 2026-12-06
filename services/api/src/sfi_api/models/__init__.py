@@ -25,8 +25,8 @@ from sfi_api.models.finance import (
     Transfer,
 )
 from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
-from sfi_api.models.fiscal_return import FiscalReturnReview
 from sfi_api.models.economic_indicator import EconomicIndicatorObservation
+from sfi_api.models.fiscal_return import FiscalReturnReview
 from sfi_api.models.pantry import (
     PantryLot,
     PantryMovement,

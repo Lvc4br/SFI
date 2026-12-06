@@ -154,6 +154,8 @@ def test_confirmed_expense_item_creates_idempotent_fiscal_price_observation(
     assert observation["source_type"] == "fiscal"
     assert observation["fiscal_document_item_id"] == document["items"][0]["id"]
     assert observation["source_unit"] == "UN"
+    assert observation["source_quantity"] == "2.0000"
+    assert observation["purchase_quantity"] == "1.000"
     assert observation["normalized_quantity"] == "10000.000000"
     assert observation["normalized_unit"] == "g"
     assert Decimal(observation["normalized_unit_price"]) == Decimal("0.005")

@@ -1,5 +1,7 @@
 # Fase 7.3 — Eventos e rendimentos da carteira
 
+**Status:** integrada à `main` pela PR #104. Migration 0033 validada em PostgreSQL descartável; 203 testes API, Ruff, PostgreSQL/RLS, Web, Browser Session E2E e CodeQL aprovados. Nenhuma migration aplicada ao Neon.
+
 ## Objetivo
 
 Adicionar um ledger auditável de eventos manuais de compra, venda e rendimentos, mantendo quantidades e custo médio das posições. O sistema não executa ordens nem cria movimentações financeiras automaticamente.

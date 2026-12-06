@@ -39,17 +39,25 @@ def nfe_xml(
     amount: str = "45.00",
     model: str = "55",
     authorization_status: str | None = None,
+    purpose_code: str = "1",
+    referenced_access_key: str | None = None,
+    extra_referenced_access_key: str | None = None,
 ) -> bytes:
     protocol = (
         f"<protNFe><infProt><cStat>{authorization_status}</cStat></infProt></protNFe>"
         if authorization_status is not None
         else ""
     )
+    references = ""
+    if referenced_access_key is not None:
+        references += f"<NFref><refNFe>{referenced_access_key}</refNFe></NFref>"
+    if extra_referenced_access_key is not None:
+        references += f"<NFref><refNFe>{extra_referenced_access_key}</refNFe></NFref>"
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <nfeProc xmlns="http://www.portalfiscal.inf.br/nfe">
   <NFe>
     <infNFe Id="NFe{access_key}" versao="4.00">
-      <ide><mod>{model}</mod><dhEmi>2026-11-15T12:00:00-03:00</dhEmi><nNF>123</nNF><serie>1</serie></ide>
+      <ide><mod>{model}</mod><finNFe>{purpose_code}</finNFe>{references}<dhEmi>2026-11-15T12:00:00-03:00</dhEmi><nNF>123</nNF><serie>1</serie></ide>
       <emit><CNPJ>12345678000195</CNPJ><xNome>Loja Exemplo</xNome></emit>
       <dest><CPF>12345678901</CPF><xNome>Comprador</xNome></dest>
       <det nItem="1">
@@ -558,3 +566,65 @@ def test_fiscal_stock_out_requires_confirmed_revenue_and_available_quantity(
         json={"product_id": product["id"], "unit": "un"},
     )
     assert insufficient.status_code == 409
+
+
+
+def test_return_nfe_is_identified_and_cannot_create_ordinary_financial_transaction(
+    test_client: TestClient,
+) -> None:
+    headers = register(test_client, "fiscal-return-purpose@example.com")
+    account_id = create_account(test_client, headers)
+    category_id = create_category(test_client, headers, "income")
+    original_key = "82345678901234567890123456789012345678901234"
+    returned = upload(
+        test_client,
+        headers,
+        nfe_xml(
+            access_key="92345678901234567890123456789012345678901234",
+            purpose_code="4",
+            referenced_access_key=original_key,
+        ),
+    )
+    assert returned.status_code == 201
+    document = returned.json()
+    assert document["purpose_code"] == "4"
+    assert document["referenced_access_key"] == original_key
+    assert document["status"] == "pending_review"
+
+    blocked = test_client.post(
+        f"/api/v1/fiscal-documents/{document['id']}/confirm",
+        headers=headers,
+        json={
+            "account_id": account_id,
+            "category_id": category_id,
+            "transaction_type": "income",
+        },
+    )
+    assert blocked.status_code == 409
+    detail = test_client.get(
+        f"/api/v1/fiscal-documents/{document['id']}", headers=headers
+    )
+    assert detail.status_code == 200
+    assert detail.json()["transaction_id"] is None
+
+    missing_reference = upload(
+        test_client,
+        headers,
+        nfe_xml(
+            access_key="10345678901234567890123456789012345678901234",
+            purpose_code="4",
+        ),
+    )
+    assert missing_reference.status_code == 422
+
+    ambiguous_reference = upload(
+        test_client,
+        headers,
+        nfe_xml(
+            access_key="11345678901234567890123456789012345678901234",
+            purpose_code="4",
+            referenced_access_key=original_key,
+            extra_referenced_access_key="12345678901234567890123456789012345678901234",
+        ),
+    )
+    assert ambiguous_reference.status_code == 422

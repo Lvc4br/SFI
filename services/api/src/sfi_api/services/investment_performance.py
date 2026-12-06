@@ -1,8 +1,8 @@
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from math import exp, expm1, isfinite, log
-from typing import Iterable
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,7 @@ def calculate_xirr(cashflows: Iterable[CashFlow]) -> XirrResult:
         )
 
     lower = log(0.0001)
-    upper = math.log(1_000_001.0)
+    upper = log(1_000_001.0)
     steps = 1200
     roots: list[float] = []
     previous_x = lower

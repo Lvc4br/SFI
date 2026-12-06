@@ -16,6 +16,7 @@ from sfi_api.models import (
     Category,
     FiscalDocument,
     FiscalDocumentItem,
+    FiscalReturnReview,
     Recurrence,
     ShoppingList,
     ShoppingListItem,
@@ -84,6 +85,9 @@ async def export_user_data(
         ),
         "fiscal_document_items": _serialize_rows(
             await _user_rows(session, FiscalDocumentItem, user.id)
+        ),
+        "fiscal_return_reviews": _serialize_rows(
+            await _user_rows(session, FiscalReturnReview, user.id)
         ),
     }
     filename = f"sfi-data-export-{exported_at:%Y%m%dT%H%M%SZ}.json"

@@ -20,6 +20,7 @@ from sfi_api.schemas.planning import (
     ShoppingItemUpdate,
     ShoppingListCreate,
     ShoppingListResponse,
+    ShoppingListUpdate,
 )
 
 router = APIRouter(prefix="/planning", tags=["planning"])
@@ -55,6 +56,16 @@ async def _list_response(
         created_at=shopping_list.created_at,
         estimated_total=estimated.quantize(Decimal("0.01")),
         actual_total=actual.quantize(Decimal("0.01")),
+        budget_limit=shopping_list.budget_limit,
+        budget_remaining=(
+            (shopping_list.budget_limit - estimated).quantize(Decimal("0.01"))
+            if shopping_list.budget_limit is not None
+            else None
+        ),
+        is_over_budget=(
+            shopping_list.budget_limit is not None
+            and estimated > shopping_list.budget_limit
+        ),
         completed_items=sum(1 for item in items if item.is_completed),
         items=[ShoppingItemResponse.model_validate(item) for item in items],
     )
@@ -129,7 +140,11 @@ async def create_shopping_list(
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> ShoppingListResponse:
-    shopping_list = ShoppingList(user_id=user.id, name=payload.name)
+    shopping_list = ShoppingList(
+        user_id=user.id,
+        name=payload.name,
+        budget_limit=payload.budget_limit,
+    )
     session.add(shopping_list)
     await session.commit()
     await session.refresh(shopping_list)
@@ -156,6 +171,26 @@ async def get_shopping_list(
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> ShoppingListResponse:
     shopping_list = await _owned_list(session, list_id, user.id)
+    return await _list_response(session, shopping_list)
+
+
+
+
+@router.patch(
+    "/shopping-lists/{list_id}",
+    response_model=ShoppingListResponse,
+)
+async def update_shopping_list(
+    list_id: uuid.UUID,
+    payload: ShoppingListUpdate,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> ShoppingListResponse:
+    shopping_list = await _owned_list(session, list_id, user.id)
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(shopping_list, key, value)
+    await session.commit()
+    await session.refresh(shopping_list)
     return await _list_response(session, shopping_list)
 
 

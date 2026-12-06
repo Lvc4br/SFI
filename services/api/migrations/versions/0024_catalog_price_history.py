@@ -29,7 +29,7 @@ def upgrade() -> None:
         sa.Column("total_price", sa.Numeric(18, 2), nullable=False),
         sa.Column("normalized_quantity", sa.Numeric(38, 6), nullable=False),
         sa.Column("normalized_unit", sa.String(length=2), nullable=False),
-        sa.Column("normalized_unit_price", sa.Numeric(28, 12), nullable=False),
+        sa.Column("normalized_unit_price", sa.Numeric(38, 12), nullable=False),
         sa.Column("note", sa.String(length=240), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),

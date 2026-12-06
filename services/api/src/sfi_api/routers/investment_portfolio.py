@@ -808,6 +808,55 @@ async def get_investment_performance(
         elif position.currency != "BRL":
             currency_data[position.currency]["real_excluded"] += 1
 
+        # Reconstruct cost basis and non-price results only from events in the
+        # requested historical window.
+        historical_cost = (
+            position.initial_quantity * position.initial_average_cost_unit
+            if position.tracking_start_date <= requested_end
+            else Decimal("0")
+        )
+        historical_quantity = (
+            position.initial_quantity
+            if position.tracking_start_date <= requested_end
+            else Decimal("0")
+        )
+        realized_gain = Decimal("0.00")
+        income_net = Decimal("0.00")
+        included_events = 0
+        if position.tracking_start_date <= requested_end:
+            for event in events:
+                event_date = event.occurred_at.date()
+                if event_date < position.tracking_start_date or event_date > requested_end:
+                    continue
+                included_events += 1
+                if event.event_type == "purchase":
+                    historical_cost += event.net_amount
+                    if event.quantity is not None:
+                        historical_quantity += event.quantity
+                elif event.event_type == "sale":
+                    if event.quantity is not None and historical_quantity > 0:
+                        sold_cost = historical_cost * event.quantity / historical_quantity
+                        historical_cost -= sold_cost
+                        historical_quantity -= event.quantity
+                    if event.realized_gain is not None:
+                        realized_gain += event.realized_gain
+                else:
+                    income_net += event.net_amount
+        cost_basis_remaining = _money_amount(max(historical_cost, Decimal("0")))
+        if position.tracking_start_date > requested_end:
+            detail_terminal, detail_price_status = None, "tracking_not_started"
+        elif nominal_status == "inconsistent_position":
+            detail_terminal, detail_price_status = None, "inconsistent_position"
+        else:
+            detail_terminal, detail_price_status, _, _ = _terminal_value(
+                nominal_quantity, valuations, requested_end
+            )
+        unrealized_gain = (
+            _money_amount(detail_terminal - cost_basis_remaining)
+            if detail_terminal is not None and detail_price_status == "ready"
+            else None
+        )
+
         position_responses.append(
             InvestmentPositionPerformanceResponse(
                 position_id=position.id,
@@ -822,6 +871,13 @@ async def get_investment_performance(
                 real_xirr_percent=real_xirr,
                 real_status=real_status,
                 real_valuation_date=real_valuation_date,
+                market_value_terminal=detail_terminal if detail_price_status == "ready" else None,
+                market_value_status=detail_price_status,
+                cost_basis_remaining=cost_basis_remaining,
+                unrealized_gain=unrealized_gain,
+                realized_gain=_money_amount(realized_gain),
+                income_net=_money_amount(income_net),
+                event_count=included_events,
             )
         )
 

@@ -213,14 +213,28 @@ function App(){
   async function createShoppingList(event:FormEvent){
     event.preventDefault();setShoppingError("");
     if(!shoppingListName.trim()){setShoppingError("Informe o nome da lista.");return}
+    const budget=shoppingListBudget.trim()?parseMoney(shoppingListBudget):null;
+    if(budget!==null&&(!Number.isFinite(budget)||budget<0)){setShoppingError("Informe um orçamento válido.");return}
     setShoppingBusy(true);
     try{
-      const created=await request<ShoppingList>("/planning/shopping-lists",{method:"POST",body:JSON.stringify({name:shoppingListName.trim()})});
-      setShoppingListName("");setShoppingLists(current=>[created,...current]);
+      const created=await request<ShoppingList>("/planning/shopping-lists",{method:"POST",body:JSON.stringify({name:shoppingListName.trim(),budget_limit:budget===null?null:budget.toFixed(2)})});
+      setShoppingListName("");setShoppingListBudget("");setShoppingLists(current=>[created,...current]);
       await loadData();
     }catch(error){setShoppingError(error instanceof Error?error.message:"Não foi possível criar a lista.")}
     finally{setShoppingBusy(false)}
   }
+  async function saveShoppingBudget(listId:string){
+    const raw=shoppingBudgetDrafts[listId]??"";
+    const budget=raw.trim()?parseMoney(raw):null;
+    if(budget!==null&&(!Number.isFinite(budget)||budget<0)){setShoppingError("Informe um orçamento válido.");return}
+    setShoppingBusy(true);setShoppingError("");
+    try{
+      await request<ShoppingList>("/planning/shopping-lists/"+listId,{method:"PATCH",body:JSON.stringify({budget_limit:budget===null?null:budget.toFixed(2)})});
+      await loadData();
+    }catch(error){setShoppingError(error instanceof Error?error.message:"Não foi possível atualizar o orçamento.")}
+    finally{setShoppingBusy(false)}
+  }
+
   async function addShoppingItem(event:FormEvent,listId:string){
     event.preventDefault();setShoppingError("");
     if(Boolean(shoppingCatalogProduct)!==Boolean(shoppingCatalogVariant)){
@@ -228,7 +242,8 @@ function App(){
     }
     const quantity=Number(shoppingQuantity.replace(",","."));
     const estimate=shoppingEstimate.trim()?parseMoney(shoppingEstimate):null;
-    if(!shoppingItemName.trim()||!Number.isFinite(quantity)||quantity<=0||(estimate!==null&&(!Number.isFinite(estimate)||estimate<0))){
+    const target=shoppingTargetPrice.trim()?parseMoney(shoppingTargetPrice):null;
+    if(!shoppingItemName.trim()||!Number.isFinite(quantity)||quantity<=0||(estimate!==null&&(!Number.isFinite(estimate)||estimate<0))||(target!==null&&(!Number.isFinite(target)||target<0))){
       setShoppingError("Confira o nome, a quantidade e o preço estimado.");return;
     }
     setShoppingBusy(true);
@@ -236,9 +251,9 @@ function App(){
       const editing=shoppingEditingItem?.shopping_list_id===listId;
       const endpoint="/planning/shopping-lists/"+listId+"/items"+(editing?"/"+shoppingEditingItem.id:"");
       await request<ShoppingItem>(endpoint,{method:editing?"PATCH":"POST",body:JSON.stringify({
-        name:shoppingItemName.trim(),quantity:quantity.toFixed(3),estimated_unit_price:estimate===null?null:estimate.toFixed(2),category_id:shoppingCategory||null,catalog_product_id:shoppingCatalogProduct||null,catalog_variant_id:shoppingCatalogVariant||null
+        name:shoppingItemName.trim(),quantity:quantity.toFixed(3),estimated_unit_price:estimate===null?null:estimate.toFixed(2),target_unit_price:target===null?null:target.toFixed(2),category_id:shoppingCategory||null,catalog_product_id:shoppingCatalogProduct||null,catalog_variant_id:shoppingCatalogVariant||null
       })});
-      setShoppingItemName("");setShoppingQuantity("1");setShoppingEstimate("");setShoppingCategory("");setShoppingCatalogProduct("");setShoppingCatalogVariant("");setShoppingPriceHint("");setShoppingEditingItem(null);
+      setShoppingItemName("");setShoppingQuantity("1");setShoppingEstimate("");setShoppingTargetPrice("");setShoppingCategory("");setShoppingCatalogProduct("");setShoppingCatalogVariant("");setShoppingPriceHint("");setShoppingEditingItem(null);
       await loadData();
     }catch(error){setShoppingError(error instanceof Error?error.message:"Não foi possível adicionar o item.")}
     finally{setShoppingBusy(false)}

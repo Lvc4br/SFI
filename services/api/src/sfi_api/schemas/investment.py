@@ -190,6 +190,13 @@ class InvestmentPositionPerformanceResponse(BaseModel):
     real_xirr_percent: Decimal | None
     real_status: str
     real_valuation_date: date | None
+    market_value_terminal: Decimal | None
+    market_value_status: str
+    cost_basis_remaining: Decimal
+    unrealized_gain: Decimal | None
+    realized_gain: Decimal
+    income_net: Decimal
+    event_count: int
 
 
 class InvestmentCurrencyPerformanceResponse(BaseModel):

@@ -494,3 +494,16 @@ button,a{touch-action:manipulation}
 .investment-performance-row div>strong{font-size:17px}
 .investment-performance-row small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
 @media(max-width:560px){.investment-performance-row{grid-template-columns:1fr;gap:8px}.investment-performance-row>div{padding-left:8px}}
+
+
+/* Historical investment performance detail */
+.investment-performance-date{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.investment-performance-date label{display:grid;gap:5px;font-size:11px;color:var(--muted)}
+.investment-performance-date input{min-height:38px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text)}
+.investment-performance-details{display:grid;gap:12px;padding-top:14px;border-top:1px solid var(--border)}
+.investment-performance-position{display:grid;gap:12px;padding:14px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.investment-performance-position header{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.investment-performance-position header span{font-size:11px;color:var(--muted)}
+.investment-performance-position .investment-detail-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.investment-performance-position .field-hint{margin:0}
+@media(max-width:650px){.investment-performance-position .investment-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.investment-performance-date{align-items:stretch;flex-direction:column}.investment-performance-date label,.investment-performance-date button{width:100%}}

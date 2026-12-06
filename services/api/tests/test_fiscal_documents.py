@@ -721,6 +721,9 @@ def test_fiscal_return_review_quarantine_partial_limits_and_restock_idempotency(
     history = test_client.get("/api/v1/pantry/fiscal-returns", headers=headers)
     assert history.status_code == 200
     assert len(history.json()) == 1
+    exported_reviews = test_client.get("/api/v1/privacy/export", headers=headers)
+    assert exported_reviews.status_code == 200
+    assert len(exported_reviews.json()["fiscal_return_reviews"]) == 1
 
     quarantine_retry = test_client.post(
         f"/api/v1/pantry/fiscal-return-items/{return_item_one}/review",

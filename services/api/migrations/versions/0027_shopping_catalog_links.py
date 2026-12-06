@@ -29,6 +29,11 @@ def upgrade() -> None:
         ["id", "user_id"],
         ondelete="RESTRICT",
     )
+    op.create_unique_constraint(
+        "uq_catalog_variants_product_owner",
+        "catalog_product_variants",
+        ["id", "product_id", "user_id"],
+    )
     op.create_foreign_key(
         "fk_shopping_items_catalog_variant_owner",
         "shopping_list_items",
@@ -69,6 +74,11 @@ def downgrade() -> None:
         "fk_shopping_items_catalog_product_owner",
         "shopping_list_items",
         type_="foreignkey",
+    )
+    op.drop_constraint(
+        "uq_catalog_variants_product_owner",
+        "catalog_product_variants",
+        type_="unique",
     )
     op.drop_column("shopping_list_items", "catalog_variant_id")
     op.drop_column("shopping_list_items", "catalog_product_id")

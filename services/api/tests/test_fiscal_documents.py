@@ -265,6 +265,7 @@ def test_privacy_export_includes_fiscal_xml_and_extracted_items(test_client: Tes
     assert ACCESS_KEY in documents[0]["raw_xml"]
     assert len(items) == 1
     assert items[0]["description"] == "Produto de teste"
+    assert exported.json()["fiscal_return_reviews"] == []
 
 
 
@@ -693,6 +694,13 @@ def test_fiscal_return_review_quarantine_partial_limits_and_restock_idempotency(
         ),
     ).json()
     return_item_one = return_one["items"][0]["id"]
+    candidates = test_client.get(
+        f"/api/v1/pantry/fiscal-return-items/{return_item_one}/candidates",
+        headers=headers,
+    )
+    assert candidates.status_code == 200
+    assert candidates.json()[0]["original_document_item_id"] == original_item_id
+    assert candidates.json()[0]["remaining_quantity"] == "2.000"
     review_payload = {
         "original_document_item_id": original_item_id,
         "unit": "un",
@@ -710,6 +718,9 @@ def test_fiscal_return_review_quarantine_partial_limits_and_restock_idempotency(
     assert quarantine_record["decision"] == "quarantined"
     assert quarantine_record["target_lot_id"] is None
     assert quarantine_record["resolved_at"] is None
+    history = test_client.get("/api/v1/pantry/fiscal-returns", headers=headers)
+    assert history.status_code == 200
+    assert len(history.json()) == 1
 
     quarantine_retry = test_client.post(
         f"/api/v1/pantry/fiscal-return-items/{return_item_one}/review",

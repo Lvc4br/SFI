@@ -687,7 +687,7 @@ async def get_investment_performance(
     eligible_real_starts = [
         position.tracking_start_date
         for position in positions
-        if real_end_date is not None and position.tracking_start_date < real_end_date
+        if position.currency == "BRL" and real_end_date is not None and position.tracking_start_date < real_end_date
     ]
     ipca_factors = None
     if latest_ipca is not None and real_end_date is not None and eligible_real_starts:
@@ -753,7 +753,10 @@ async def get_investment_performance(
         real_xirr = None
         real_status = "unsupported_currency" if position.currency != "BRL" else "ipca_incomplete"
         real_valuation_date = None
-        if position.currency == "BRL" and real_end_date is not None:
+        if position.currency == "BRL" and real_end_date is None:
+            real_status = "ipca_incomplete"
+            currency_data[position.currency]["real_excluded"] += 1
+        elif position.currency == "BRL" and real_end_date is not None:
             if position.tracking_start_date >= real_end_date:
                 real_status = "insufficient_period"
                 currency_data[position.currency]["real_excluded"] += 1

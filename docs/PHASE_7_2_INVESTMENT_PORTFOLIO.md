@@ -1,5 +1,7 @@
 # Fase 7.2 — Carteira informativa de investimentos
 
+**Status:** integrada à `main` pela PR #101. Migration 0032 validada em PostgreSQL descartável; 194 testes API, Ruff, PostgreSQL/RLS, Web, Browser Session E2E e CodeQL aprovados. Nenhuma migration aplicada ao Neon.
+
 ## Objetivo
 
 Permitir que cada usuário registre posições de investimento e acompanhe quantidade, custo médio informado, preço de referência informado e evolução de avaliações, sem executar ordens, enviar instruções a corretoras ou prometer cotações em tempo real.

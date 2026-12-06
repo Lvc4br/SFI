@@ -326,3 +326,83 @@ def test_shopping_items_link_only_to_owned_catalog_variants(client):
     assert cleared.status_code == 200
     assert cleared.json()["catalog_product_id"] is None
     assert cleared.json()["catalog_variant_id"] is None
+
+
+
+def test_shopping_budget_and_item_target_prices_are_calculated(client):
+    headers = {
+        "Authorization": f"Bearer {register(client, 'shopping-budget@example.com')}"
+    }
+    shopping_list = client.post(
+        "/api/v1/planning/shopping-lists",
+        headers=headers,
+        json={"name": "Compras com orçamento", "budget_limit": "100.00"},
+    )
+    assert shopping_list.status_code == 201
+    list_id = shopping_list.json()["id"]
+    assert shopping_list.json()["budget_limit"] == "100.00"
+    assert shopping_list.json()["budget_remaining"] == "100.00"
+    assert shopping_list.json()["is_over_budget"] is False
+
+    item = client.post(
+        f"/api/v1/planning/shopping-lists/{list_id}/items",
+        headers=headers,
+        json={
+            "name": "Café",
+            "quantity": "3",
+            "estimated_unit_price": "12.50",
+            "target_unit_price": "10.00",
+        },
+    )
+    assert item.status_code == 201
+    assert item.json()["target_unit_price"] == "10.00"
+
+    listed = client.get(
+        f"/api/v1/planning/shopping-lists/{list_id}",
+        headers=headers,
+    )
+    assert listed.status_code == 200
+    assert listed.json()["estimated_total"] == "37.50"
+    assert listed.json()["budget_remaining"] == "62.50"
+    assert listed.json()["is_over_budget"] is False
+
+    updated_budget = client.patch(
+        f"/api/v1/planning/shopping-lists/{list_id}",
+        headers=headers,
+        json={"budget_limit": "30.00"},
+    )
+    assert updated_budget.status_code == 200
+    assert updated_budget.json()["budget_remaining"] == "-7.50"
+    assert updated_budget.json()["is_over_budget"] is True
+
+    updated_target = client.patch(
+        f"/api/v1/planning/shopping-lists/{list_id}/items/{item.json()['id']}",
+        headers=headers,
+        json={"target_unit_price": "11.00"},
+    )
+    assert updated_target.status_code == 200
+    assert updated_target.json()["target_unit_price"] == "11.00"
+
+    invalid_budget = client.patch(
+        f"/api/v1/planning/shopping-lists/{list_id}",
+        headers=headers,
+        json={"budget_limit": "-1.00"},
+    )
+    assert invalid_budget.status_code == 422
+
+    invalid_target = client.patch(
+        f"/api/v1/planning/shopping-lists/{list_id}/items/{item.json()['id']}",
+        headers=headers,
+        json={"target_unit_price": "-1.00"},
+    )
+    assert invalid_target.status_code == 422
+
+    cleared = client.patch(
+        f"/api/v1/planning/shopping-lists/{list_id}",
+        headers=headers,
+        json={"budget_limit": None},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["budget_limit"] is None
+    assert cleared.json()["budget_remaining"] is None
+    assert cleared.json()["is_over_budget"] is False

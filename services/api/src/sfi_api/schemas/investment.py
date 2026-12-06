@@ -175,3 +175,42 @@ class InvestmentEventResponse(BaseModel):
     source: str
     notes: str | None
     created_at: datetime
+
+
+class InvestmentPositionPerformanceResponse(BaseModel):
+    position_id: UUID
+    name: str
+    currency: str
+    tracking_start_date: date
+    quantity_at_end: Decimal
+    valuation_date: date | None
+    price_age_days: int | None
+    nominal_xirr_percent: Decimal | None
+    nominal_status: str
+    real_xirr_percent: Decimal | None
+    real_status: str
+    real_valuation_date: date | None
+
+
+class InvestmentCurrencyPerformanceResponse(BaseModel):
+    currency: str
+    nominal_xirr_percent: Decimal | None
+    nominal_status: str
+    positions_included: int
+    positions_excluded: int
+    real_xirr_percent: Decimal | None
+    real_status: str
+    real_positions_included: int
+    real_positions_excluded: int
+    real_as_of_date: date | None
+    ipca_last_observation_date: date | None
+    ipca_source_name: str | None
+    ipca_series_code: str | None
+    ipca_source_url: str | None
+
+
+class InvestmentPerformanceResponse(BaseModel):
+    as_of_date: date
+    real_as_of_date: date | None
+    positions: list[InvestmentPositionPerformanceResponse]
+    by_currency: list[InvestmentCurrencyPerformanceResponse]

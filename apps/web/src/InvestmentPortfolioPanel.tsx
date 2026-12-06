@@ -172,7 +172,7 @@ export function InvestmentPortfolioPanel({
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [loadPerformance]);
 
   useEffect(() => {
     if (!selectedId) {

@@ -363,6 +363,7 @@ def test_shopping_budget_and_item_target_prices_are_calculated(client):
     )
     assert listed.status_code == 200
     assert listed.json()["estimated_total"] == "37.50"
+    assert listed.json()["projected_total"] == "37.50"
     assert listed.json()["budget_remaining"] == "62.50"
     assert listed.json()["is_over_budget"] is False
 
@@ -382,6 +383,31 @@ def test_shopping_budget_and_item_target_prices_are_calculated(client):
     )
     assert updated_target.status_code == 200
     assert updated_target.json()["target_unit_price"] == "11.00"
+
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta orçamento", "account_type": "checking"},
+    )
+    assert account.status_code == 201
+    completed = client.post(
+        f"/api/v1/planning/shopping-lists/{list_id}/items/{item.json()['id']}/complete",
+        headers=headers,
+        json={
+            "account_id": account.json()["id"],
+            "actual_total": "20.00",
+            "idempotency_key": "shopping-budget-complete-001",
+        },
+    )
+    assert completed.status_code == 200
+    after_completion = client.get(
+        f"/api/v1/planning/shopping-lists/{list_id}",
+        headers=headers,
+    )
+    assert after_completion.status_code == 200
+    assert after_completion.json()["projected_total"] == "20.00"
+    assert after_completion.json()["budget_remaining"] == "10.00"
+    assert after_completion.json()["is_over_budget"] is False
 
     invalid_budget = client.patch(
         f"/api/v1/planning/shopping-lists/{list_id}",

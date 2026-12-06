@@ -185,6 +185,12 @@ class InvestmentPositionPerformanceResponse(BaseModel):
     quantity_at_end: Decimal
     valuation_date: date | None
     price_age_days: int | None
+    market_value: Decimal | None
+    cost_basis_remaining: Decimal
+    unrealized_gain: Decimal | None
+    realized_gain_total: Decimal
+    income_total: Decimal
+    events_count: int
     nominal_xirr_percent: Decimal | None
     nominal_status: str
     real_xirr_percent: Decimal | None
@@ -198,6 +204,11 @@ class InvestmentCurrencyPerformanceResponse(BaseModel):
     nominal_status: str
     positions_included: int
     positions_excluded: int
+    market_value_total: Decimal | None
+    cost_basis_total: Decimal | None
+    unrealized_gain_total: Decimal | None
+    realized_gain_total: Decimal
+    income_total: Decimal
     real_xirr_percent: Decimal | None
     real_status: str
     real_positions_included: int

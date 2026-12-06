@@ -1,4 +1,6 @@
 import uuid
+from datetime import UTC, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
@@ -7,9 +9,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
-from sfi_api.models.catalog import CatalogProduct, CatalogProductVariant
+from sfi_api.models.catalog import (
+    CatalogPriceObservation,
+    CatalogProduct,
+    CatalogProductVariant,
+)
 from sfi_api.models.user import User
 from sfi_api.schemas.catalog import (
+    CatalogPriceComparisonGroup,
+    CatalogPriceComparisonResponse,
+    CatalogPriceComparisonVariant,
+    CatalogPriceObservationCreate,
+    CatalogPriceObservationResponse,
     CatalogProductCreate,
     CatalogProductResponse,
     CatalogProductUpdate,
@@ -18,6 +29,19 @@ from sfi_api.schemas.catalog import (
 )
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
+PRICE_SCALE = Decimal("0.000000000001")
+
+
+def _normalized_unit(package_unit: str) -> str:
+    if package_unit in {"kg", "g"}:
+        return "g"
+    if package_unit in {"l", "ml"}:
+        return "ml"
+    return "un"
+
+
+def _normalization_factor(package_unit: str) -> Decimal:
+    return Decimal("1000") if package_unit in {"kg", "l"} else Decimal("1")
 
 
 async def _owned_product(
@@ -32,6 +56,24 @@ async def _owned_product(
     if product is None:
         raise HTTPException(status_code=404, detail="Produto não encontrado.")
     return product
+
+
+async def _owned_variant(
+    session: AsyncSession,
+    product_id: uuid.UUID,
+    variant_id: uuid.UUID,
+    user_id: uuid.UUID,
+) -> CatalogProductVariant:
+    variant = await session.scalar(
+        select(CatalogProductVariant).where(
+            CatalogProductVariant.id == variant_id,
+            CatalogProductVariant.product_id == product_id,
+            CatalogProductVariant.user_id == user_id,
+        )
+    )
+    if variant is None:
+        raise HTTPException(status_code=404, detail="Variante não encontrada.")
+    return variant
 
 
 async def _response(
@@ -170,3 +212,167 @@ async def create_variant(
             detail="Variante ou código de barras já cadastrado.",
         ) from None
     return CatalogVariantResponse.model_validate(variant)
+
+
+@router.post(
+    "/products/{product_id}/variants/{variant_id}/prices",
+    response_model=CatalogPriceObservationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_price_observation(
+    product_id: uuid.UUID,
+    variant_id: uuid.UUID,
+    payload: CatalogPriceObservationCreate,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> CatalogPriceObservationResponse:
+    variant = await _owned_variant(session, product_id, variant_id, user.id)
+    factor = _normalization_factor(variant.package_unit)
+    normalized_unit = _normalized_unit(variant.package_unit)
+    normalized_quantity = (
+        variant.package_quantity * payload.purchase_quantity * factor
+    ).quantize(Decimal("0.000001"))
+    with localcontext() as context:
+        context.prec = 40
+        normalized_unit_price = (payload.total_price / normalized_quantity).quantize(
+            PRICE_SCALE, rounding=ROUND_HALF_UP
+        )
+    observation = CatalogPriceObservation(
+        user_id=user.id,
+        product_id=product_id,
+        variant_id=variant_id,
+        observed_at=payload.observed_at or datetime.now(UTC),
+        purchase_quantity=payload.purchase_quantity,
+        total_price=payload.total_price,
+        normalized_quantity=normalized_quantity,
+        normalized_unit=normalized_unit,
+        normalized_unit_price=normalized_unit_price,
+        note=payload.note,
+    )
+    session.add(observation)
+    try:
+        await session.commit()
+        await session.refresh(observation)
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Não foi possível registrar esta observação de preço.",
+        ) from None
+    return CatalogPriceObservationResponse.model_validate(observation)
+
+
+@router.get(
+    "/products/{product_id}/variants/{variant_id}/prices",
+    response_model=list[CatalogPriceObservationResponse],
+)
+async def list_price_observations(
+    product_id: uuid.UUID,
+    variant_id: uuid.UUID,
+    limit: int = Query(default=30, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> list[CatalogPriceObservationResponse]:
+    await _owned_variant(session, product_id, variant_id, user.id)
+    result = await session.scalars(
+        select(CatalogPriceObservation)
+        .where(
+            CatalogPriceObservation.user_id == user.id,
+            CatalogPriceObservation.product_id == product_id,
+            CatalogPriceObservation.variant_id == variant_id,
+        )
+        .order_by(
+            CatalogPriceObservation.observed_at.desc(),
+            CatalogPriceObservation.id.desc(),
+        )
+        .limit(limit)
+        .offset(offset)
+    )
+    return [
+        CatalogPriceObservationResponse.model_validate(item)
+        for item in result.all()
+    ]
+
+
+@router.get(
+    "/products/{product_id}/price-comparison",
+    response_model=CatalogPriceComparisonResponse,
+)
+async def compare_product_prices(
+    product_id: uuid.UUID,
+    window_days: int = Query(default=90, ge=1, le=365),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> CatalogPriceComparisonResponse:
+    await _owned_product(session, product_id, user.id)
+    variants_result = await session.scalars(
+        select(CatalogProductVariant)
+        .where(
+            CatalogProductVariant.product_id == product_id,
+            CatalogProductVariant.user_id == user.id,
+            CatalogProductVariant.is_active.is_(True),
+        )
+        .order_by(CatalogProductVariant.variant_name, CatalogProductVariant.id)
+    )
+    variants = variants_result.all()
+    cutoff = datetime.now(UTC) - timedelta(days=window_days)
+    observations_result = await session.scalars(
+        select(CatalogPriceObservation)
+        .where(
+            CatalogPriceObservation.user_id == user.id,
+            CatalogPriceObservation.product_id == product_id,
+            CatalogPriceObservation.observed_at >= cutoff,
+        )
+        .order_by(CatalogPriceObservation.observed_at.desc())
+    )
+    by_variant: dict[uuid.UUID, list[CatalogPriceObservation]] = {}
+    for observation in observations_result.all():
+        by_variant.setdefault(observation.variant_id, []).append(observation)
+
+    grouped: dict[str, list[CatalogPriceComparisonVariant]] = {}
+    for variant in variants:
+        unit = _normalized_unit(variant.package_unit)
+        observations = by_variant.get(variant.id, [])
+        prices = sorted(item.normalized_unit_price for item in observations)
+        median_price = None
+        if prices:
+            middle = len(prices) // 2
+            median_price = (
+                prices[middle]
+                if len(prices) % 2
+                else (prices[middle - 1] + prices[middle]) / Decimal("2")
+            )
+        latest = observations[0] if observations else None
+        grouped.setdefault(unit, []).append(
+            CatalogPriceComparisonVariant(
+                variant_id=variant.id,
+                variant_name=variant.variant_name,
+                package_quantity=variant.package_quantity,
+                package_unit=variant.package_unit,
+                observation_count=len(observations),
+                latest_observed_at=latest.observed_at if latest else None,
+                latest_total_price=latest.total_price if latest else None,
+                latest_unit_price=latest.normalized_unit_price if latest else None,
+                median_unit_price=median_price,
+            )
+        )
+
+    groups = []
+    for unit, items in sorted(grouped.items()):
+        available = [item.median_unit_price for item in items if item.median_unit_price is not None]
+        best = min(available) if available else None
+        groups.append(
+            CatalogPriceComparisonGroup(
+                normalized_unit=unit,
+                variants=[
+                    item.model_copy(update={"best_value": item.median_unit_price == best and best is not None})
+                    for item in items
+                ],
+            )
+        )
+    return CatalogPriceComparisonResponse(
+        product_id=product_id,
+        window_days=window_days,
+        groups=groups,
+    )

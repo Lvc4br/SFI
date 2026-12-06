@@ -100,6 +100,7 @@ def postgres_test_runner(monkeypatch):
         "fiscal_document_items",
         "catalog_products",
         "catalog_product_variants",
+        "catalog_price_observations",
         "pantry_products",
         "pantry_lots",
         "pantry_operations",

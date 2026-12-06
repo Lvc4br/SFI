@@ -61,6 +61,7 @@ class CatalogProductVariant(Base):
             ondelete="RESTRICT",
         ),
         UniqueConstraint("id", "user_id", name="uq_catalog_variants_id_user"),
+        UniqueConstraint("id", "product_id", "user_id", name="uq_catalog_variants_product_owner"),
         UniqueConstraint("user_id", "barcode", name="uq_catalog_variants_user_barcode"),
         UniqueConstraint("product_id", "variant_name", name="uq_catalog_variants_product_name"),
         CheckConstraint("package_quantity > 0", name="ck_catalog_variants_quantity_positive"),
@@ -85,6 +86,59 @@ class CatalogProductVariant(Base):
     is_active: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="true", nullable=False
     )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class CatalogPriceObservation(Base):
+    __tablename__ = "catalog_price_observations"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["variant_id", "product_id", "user_id"],
+            [
+                "catalog_product_variants.id",
+                "catalog_product_variants.product_id",
+                "catalog_product_variants.user_id",
+            ],
+            name="fk_catalog_prices_variant_owner",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("id", "user_id", name="uq_catalog_prices_id_user"),
+        CheckConstraint("purchase_quantity > 0", name="ck_catalog_prices_purchase_quantity_positive"),
+        CheckConstraint("total_price > 0", name="ck_catalog_prices_total_positive"),
+        CheckConstraint("normalized_quantity > 0", name="ck_catalog_prices_normalized_quantity_positive"),
+        CheckConstraint("normalized_unit IN ('un','g','ml')", name="ck_catalog_prices_normalized_unit"),
+        CheckConstraint("normalized_unit_price > 0", name="ck_catalog_prices_unit_price_positive"),
+        Index(
+            "ix_catalog_prices_user_variant_observed",
+            "user_id",
+            "variant_id",
+            "observed_at",
+        ),
+        Index(
+            "ix_catalog_prices_user_product_observed",
+            "user_id",
+            "product_id",
+            "observed_at",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    product_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    variant_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    purchase_quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
+    total_price: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    normalized_quantity: Mapped[Decimal] = mapped_column(Numeric(38, 6), nullable=False)
+    normalized_unit: Mapped[str] = mapped_column(String(2), nullable=False)
+    normalized_unit_price: Mapped[Decimal] = mapped_column(Numeric(38, 12), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(240))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

@@ -111,3 +111,61 @@ class CatalogProductResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     variants: list[CatalogVariantResponse] = Field(default_factory=list)
+
+
+class CatalogPriceObservationCreate(BaseModel):
+    purchase_quantity: Decimal = Field(gt=0, max_digits=14, decimal_places=3)
+    total_price: Decimal = Field(gt=0, max_digits=18, decimal_places=2)
+    observed_at: datetime | None = None
+    note: str | None = Field(default=None, max_length=240)
+
+    @field_validator("observed_at")
+    @classmethod
+    def require_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("A data da observação precisa conter fuso horário.")
+        return value
+
+    @field_validator("note")
+    @classmethod
+    def clean_note(cls, value: str | None) -> str | None:
+        return clean_optional(value)
+
+
+class CatalogPriceObservationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    product_id: uuid.UUID
+    variant_id: uuid.UUID
+    observed_at: datetime
+    purchase_quantity: Decimal
+    total_price: Decimal
+    normalized_quantity: Decimal
+    normalized_unit: str
+    normalized_unit_price: Decimal
+    note: str | None
+    created_at: datetime
+
+
+class CatalogPriceComparisonVariant(BaseModel):
+    variant_id: uuid.UUID
+    variant_name: str
+    package_quantity: Decimal
+    package_unit: str
+    observation_count: int
+    latest_observed_at: datetime | None
+    latest_total_price: Decimal | None
+    latest_unit_price: Decimal | None
+    median_unit_price: Decimal | None
+    best_value: bool = False
+
+
+class CatalogPriceComparisonGroup(BaseModel):
+    normalized_unit: str
+    variants: list[CatalogPriceComparisonVariant]
+
+
+class CatalogPriceComparisonResponse(BaseModel):
+    product_id: uuid.UUID
+    window_days: int
+    groups: list[CatalogPriceComparisonGroup]

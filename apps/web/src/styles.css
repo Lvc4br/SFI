@@ -348,3 +348,5 @@ button,a{touch-action:manipulation}
 .fiscal-stock-form button{white-space:nowrap}
 .fiscal-stock-imported{grid-column:1/-1;font-size:11px;color:var(--success);font-weight:700}
 @media(max-width:760px){.fiscal-stock-form{grid-template-columns:1fr 1fr}.fiscal-stock-form button{grid-column:1/-1}}
+
+.status-pill{display:inline-flex;align-items:center;align-self:center;padding:5px 9px;border-radius:999px;background:var(--primary-soft);color:var(--primary);font-size:10px;font-weight:700;white-space:nowrap}

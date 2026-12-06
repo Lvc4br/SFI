@@ -19,22 +19,22 @@ from sfi_api.models.economic_indicator import EconomicIndicatorObservation
 from sfi_api.models.finance import Transaction
 from sfi_api.models.investment import InvestmentEvent, InvestmentPosition, InvestmentValuation
 from sfi_api.models.user import User
+from sfi_api.schemas.investment import (
+    InvestmentCurrencyPerformanceResponse,
+    InvestmentEventCreate,
+    InvestmentEventResponse,
+    InvestmentPerformanceResponse,
+    InvestmentPositionCreate,
+    InvestmentPositionPerformanceResponse,
+    InvestmentPositionResponse,
+    InvestmentPriceUpdate,
+    InvestmentValuationResponse,
+)
 from sfi_api.services.investment_performance import (
     CashFlow,
     build_ipca_factors,
     calculate_xirr,
     deflate_cashflows,
-)
-from sfi_api.schemas.investment import (
-    InvestmentEventCreate,
-    InvestmentEventResponse,
-    InvestmentCurrencyPerformanceResponse,
-    InvestmentPerformanceResponse,
-    InvestmentPositionPerformanceResponse,
-    InvestmentPositionCreate,
-    InvestmentPositionResponse,
-    InvestmentPriceUpdate,
-    InvestmentValuationResponse,
 )
 
 router = APIRouter(prefix="/wealth/investments", tags=["investment-portfolio"])

@@ -5,24 +5,33 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
 from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
-from sfi_api.models.pantry import PantryLot, PantryMovement, PantryOperation, PantryProduct
+from sfi_api.models.pantry import (
+    PantryLot,
+    PantryMovement,
+    PantryNotificationPreference,
+    PantryOperation,
+    PantryProduct,
+)
 from sfi_api.models.user import User
 from sfi_api.schemas.pantry import (
     PantryAdjustmentInput,
     PantryExpiryAlertResponse,
     PantryFiscalReceiveInput,
     PantryLotResponse,
+    PantryNotificationPreferencesInput,
+    PantryNotificationPreferencesResponse,
     PantryMovementResponse,
     PantryOperationResponse,
     PantryProductCreate,
     PantryProductResponse,
+    PantryRestockEstimateResponse,
     PantryStockInput,
     PantryStockOutput,
 )
@@ -710,6 +719,194 @@ async def adjust_stock(
         await session.rollback()
         raise
     return await _product_response(session, product, _local_date(request))
+
+
+
+
+DEFAULT_NOTIFICATION_PREFERENCES = {
+    "low_stock_enabled": True,
+    "expiry_enabled": True,
+    "restock_enabled": True,
+    "expiry_window_days": 30,
+    "consumption_window_days": 30,
+    "lead_time_days": 7,
+    "target_stock_days": 30,
+}
+
+
+async def _notification_preferences(
+    session: AsyncSession, user_id: uuid.UUID
+) -> PantryNotificationPreferencesResponse:
+    row = await session.get(PantryNotificationPreference, user_id)
+    if row is None:
+        return PantryNotificationPreferencesResponse(**DEFAULT_NOTIFICATION_PREFERENCES)
+    return PantryNotificationPreferencesResponse.model_validate(row)
+
+
+@router.get(
+    "/notification-preferences",
+    response_model=PantryNotificationPreferencesResponse,
+)
+async def get_notification_preferences(
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> PantryNotificationPreferencesResponse:
+    return await _notification_preferences(session, user.id)
+
+
+@router.put(
+    "/notification-preferences",
+    response_model=PantryNotificationPreferencesResponse,
+)
+async def update_notification_preferences(
+    payload: PantryNotificationPreferencesInput,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> PantryNotificationPreferencesResponse:
+    row = await session.get(PantryNotificationPreference, user.id)
+    if row is None:
+        row = PantryNotificationPreference(
+            user_id=user.id,
+            **payload.model_dump(),
+        )
+        session.add(row)
+    else:
+        for key, value in payload.model_dump().items():
+            setattr(row, key, value)
+    try:
+        await session.commit()
+        await session.refresh(row)
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="As preferências foram alteradas em outra sessão. Atualize e tente novamente.",
+        ) from None
+    return PantryNotificationPreferencesResponse.model_validate(row)
+
+
+@router.get(
+    "/restock-estimates",
+    response_model=list[PantryRestockEstimateResponse],
+)
+async def list_restock_estimates(
+    request: Request,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> list[PantryRestockEstimateResponse]:
+    preferences = await _notification_preferences(session, user.id)
+    today = _local_date(request)
+    now = datetime.now(UTC)
+    window_start = now - timedelta(days=preferences.consumption_window_days)
+
+    products_result = await session.scalars(
+        select(PantryProduct)
+        .where(
+            PantryProduct.user_id == user.id,
+            PantryProduct.is_active.is_(True),
+        )
+        .order_by(PantryProduct.name, PantryProduct.id)
+    )
+    products = list(products_result.all())
+    if not products:
+        return []
+
+    available_rows = await session.execute(
+        select(
+            PantryLot.product_id,
+            func.sum(PantryLot.quantity_remaining),
+        )
+        .where(
+            PantryLot.user_id == user.id,
+            PantryLot.quantity_remaining > 0,
+            or_(PantryLot.expires_on.is_(None), PantryLot.expires_on >= today),
+        )
+        .group_by(PantryLot.product_id)
+    )
+    available_by_product = {
+        product_id: quantity or Decimal("0")
+        for product_id, quantity in available_rows.all()
+    }
+
+    consumption_rows = await session.execute(
+        select(
+            PantryOperation.product_id,
+            func.sum(PantryOperation.quantity),
+            func.count(PantryOperation.id),
+        )
+        .where(
+            PantryOperation.user_id == user.id,
+            PantryOperation.operation_type == "out",
+            PantryOperation.occurred_at >= window_start,
+            PantryOperation.occurred_at <= now,
+        )
+        .group_by(PantryOperation.product_id)
+    )
+    consumption_by_product = {
+        product_id: (total or Decimal("0"), int(count))
+        for product_id, total, count in consumption_rows.all()
+    }
+
+    estimates = []
+    for product in products:
+        available = available_by_product.get(product.id, Decimal("0"))
+        total_consumption, operation_count = consumption_by_product.get(
+            product.id, (Decimal("0"), 0)
+        )
+        observed_days = min(
+            preferences.consumption_window_days,
+            max(1, (today - product.created_at.date()).days + 1),
+        )
+        average_daily = (
+            total_consumption / Decimal(observed_days)
+        ).quantize(Decimal("0.001"))
+        days_until_stockout = None
+        recommended_quantity = None
+        estimate_status = "insufficient_history"
+        if average_daily > 0:
+            days_until_stockout = (
+                available / average_daily
+            ).quantize(Decimal("0.1"))
+            target_quantity = max(
+                average_daily
+                * Decimal(
+                    preferences.lead_time_days + preferences.target_stock_days
+                ),
+                product.minimum_quantity,
+            )
+            recommended_quantity = max(
+                Decimal("0"),
+                target_quantity - available,
+            ).quantize(Decimal("0.001"))
+            if (
+                days_until_stockout <= preferences.lead_time_days
+                or available <= product.minimum_quantity
+            ):
+                estimate_status = "reorder_now"
+            elif days_until_stockout <= (
+                preferences.lead_time_days + preferences.target_stock_days
+            ):
+                estimate_status = "upcoming"
+            else:
+                estimate_status = "adequate"
+
+        estimates.append(
+            PantryRestockEstimateResponse(
+                product_id=product.id,
+                product_name=product.name,
+                base_unit=product.base_unit,
+                available_quantity=available,
+                minimum_quantity=product.minimum_quantity,
+                average_daily_consumption=average_daily,
+                consumption_operations=operation_count,
+                days_until_stockout=days_until_stockout,
+                recommended_quantity=recommended_quantity,
+                lead_time_days=preferences.lead_time_days,
+                target_stock_days=preferences.target_stock_days,
+                status=estimate_status,
+            )
+        )
+    return estimates
 
 
 @router.get("/alerts", response_model=list[PantryExpiryAlertResponse])

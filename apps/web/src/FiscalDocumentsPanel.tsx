@@ -32,7 +32,7 @@ export function FiscalDocumentsPanel({
   const [documents, setDocuments] = useState<FiscalDocument[]>([]);
   const [pantryProducts, setPantryProducts] = useState<PantryProduct[]>([]);
   const [stockProductByItem, setStockProductByItem] = useState<Record<string, string>>({});
-  const [stockUnitByItem, setStockUnitByItem] = useState<Record<string, PantryProduct["base_unit"]>>({});
+  const [stockUnitByItem, setStockUnitByItem] = useState<Record<string, PantryProduct["base_unit"] | "">>({});
   const [stockExpiryByItem, setStockExpiryByItem] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<FiscalDocument | null>(null);
   const [file, setFile] = useState<File | null>(null);

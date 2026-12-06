@@ -98,6 +98,8 @@ def postgres_test_runner(monkeypatch):
         "patrimony_items",
         "fiscal_documents",
         "fiscal_document_items",
+        "catalog_products",
+        "catalog_product_variants",
         "pantry_products",
         "pantry_lots",
         "pantry_operations",

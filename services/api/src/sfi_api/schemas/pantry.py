@@ -389,3 +389,15 @@ class FiscalReturnReviewResponse(BaseModel):
     received_at: datetime
     reviewed_at: datetime
     resolved_at: datetime | None
+
+
+class FiscalReturnCandidateResponse(BaseModel):
+    original_document_item_id: UUID
+    line_number: int
+    description: str
+    product_id: UUID
+    product_name: str
+    base_unit: str
+    original_quantity: Decimal
+    already_returned: Decimal
+    remaining_quantity: Decimal

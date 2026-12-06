@@ -39,6 +39,7 @@ from sfi_api.schemas.pantry import (
     FiscalReturnReviewInput,
     FiscalReturnResolveInput,
     FiscalReturnReviewResponse,
+    FiscalReturnCandidateResponse,
 )
 
 router = APIRouter(prefix="/pantry", tags=["pantry"])
@@ -803,6 +804,120 @@ async def _fiscal_return_target_lot(
     session.add(lot)
     await session.flush()
     return lot
+
+
+
+
+@router.get(
+    "/fiscal-return-items/{item_id}/candidates",
+    response_model=list[FiscalReturnCandidateResponse],
+)
+async def list_fiscal_return_candidates(
+    item_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> list[FiscalReturnCandidateResponse]:
+    return_item = await session.scalar(
+        select(FiscalDocumentItem).where(
+            FiscalDocumentItem.id == item_id,
+            FiscalDocumentItem.user_id == user.id,
+        )
+    )
+    if return_item is None:
+        raise HTTPException(status_code=404, detail="Item fiscal não encontrado.")
+    return_document = await session.scalar(
+        select(FiscalDocument).where(
+            FiscalDocument.id == return_item.document_id,
+            FiscalDocument.user_id == user.id,
+        )
+    )
+    if (
+        return_document is None
+        or return_document.purpose_code != "4"
+        or return_document.referenced_access_key is None
+    ):
+        raise HTTPException(status_code=409, detail="O item não pertence a uma devolução fiscal reconhecida.")
+    original_document = await session.scalar(
+        select(FiscalDocument).where(
+            FiscalDocument.user_id == user.id,
+            FiscalDocument.access_key == return_document.referenced_access_key,
+            FiscalDocument.status == "confirmed",
+            FiscalDocument.transaction_type == "income",
+        )
+    )
+    if original_document is None:
+        return []
+    rows = await session.execute(
+        select(FiscalDocumentItem, PantryOperation, PantryProduct)
+        .join(
+            PantryOperation,
+            (PantryOperation.fiscal_document_item_id == FiscalDocumentItem.id)
+            & (PantryOperation.user_id == FiscalDocumentItem.user_id),
+        )
+        .join(
+            PantryProduct,
+            (PantryProduct.id == PantryOperation.product_id)
+            & (PantryProduct.user_id == PantryOperation.user_id),
+        )
+        .where(
+            FiscalDocumentItem.document_id == original_document.id,
+            FiscalDocumentItem.user_id == user.id,
+            PantryOperation.operation_type == "out",
+        )
+        .order_by(FiscalDocumentItem.line_number)
+    )
+    candidates = rows.all()
+    if not candidates:
+        return []
+    operation_ids = [operation.id for _, operation, _ in candidates]
+    returned_rows = await session.execute(
+        select(
+            FiscalReturnReview.original_operation_id,
+            func.coalesce(func.sum(FiscalReturnReview.quantity), 0),
+        )
+        .where(
+            FiscalReturnReview.user_id == user.id,
+            FiscalReturnReview.original_operation_id.in_(operation_ids),
+        )
+        .group_by(FiscalReturnReview.original_operation_id)
+    )
+    returned_by_operation = {
+        operation_id: Decimal(quantity or 0)
+        for operation_id, quantity in returned_rows.all()
+    }
+    return [
+        FiscalReturnCandidateResponse(
+            original_document_item_id=item.id,
+            line_number=item.line_number,
+            description=item.description,
+            product_id=product.id,
+            product_name=product.name,
+            base_unit=product.base_unit,
+            original_quantity=operation.quantity,
+            already_returned=returned_by_operation.get(operation.id, Decimal("0")),
+            remaining_quantity=max(
+                Decimal("0"),
+                operation.quantity - returned_by_operation.get(operation.id, Decimal("0")),
+            ),
+        )
+        for item, operation, product in candidates
+    ]
+
+
+@router.get(
+    "/fiscal-returns",
+    response_model=list[FiscalReturnReviewResponse],
+)
+async def list_fiscal_return_reviews(
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> list[FiscalReturnReviewResponse]:
+    rows = await session.scalars(
+        select(FiscalReturnReview)
+        .where(FiscalReturnReview.user_id == user.id)
+        .order_by(FiscalReturnReview.reviewed_at.desc())
+    )
+    return [FiscalReturnReviewResponse.model_validate(row) for row in rows.all()]
 
 
 @router.post(

@@ -213,3 +213,116 @@ def test_shopping_item_cannot_be_read_or_changed_by_another_user(client):
     assert still_owned.status_code == 200
     assert still_owned.json()["items"][0]["name"] == "Item protegido"
     assert still_owned.json()["items"][0]["is_completed"] is False
+
+
+
+def test_shopping_items_link_only_to_owned_catalog_variants(client):
+    owner = {
+        "Authorization": f"Bearer {register(client, 'shopping-catalog-owner@example.com')}"
+    }
+    other = {
+        "Authorization": f"Bearer {register(client, 'shopping-catalog-other@example.com')}"
+    }
+    shopping_list = client.post(
+        "/api/v1/planning/shopping-lists",
+        headers=owner,
+        json={"name": "Lista ligada ao catálogo"},
+    )
+    assert shopping_list.status_code == 201
+    list_id = shopping_list.json()["id"]
+
+    owner_product = client.post(
+        "/api/v1/catalog/products",
+        headers=owner,
+        json={"name": "Arroz"},
+    )
+    assert owner_product.status_code == 201
+    owner_variant = client.post(
+        f"/api/v1/catalog/products/{owner_product.json()['id']}/variants",
+        headers=owner,
+        json={
+            "variant_name": "Pacote 5 kg",
+            "package_quantity": "5",
+            "package_unit": "kg",
+        },
+    )
+    assert owner_variant.status_code == 201
+
+    other_product = client.post(
+        "/api/v1/catalog/products",
+        headers=other,
+        json={"name": "Produto privado"},
+    )
+    assert other_product.status_code == 201
+    other_variant = client.post(
+        f"/api/v1/catalog/products/{other_product.json()['id']}/variants",
+        headers=other,
+        json={
+            "variant_name": "Unidade",
+            "package_quantity": "1",
+            "package_unit": "un",
+        },
+    )
+    assert other_variant.status_code == 201
+
+    item = client.post(
+        f"/api/v1/planning/shopping-lists/{list_id}/items",
+        headers=owner,
+        json={
+            "name": "Arroz",
+            "quantity": "2",
+            "estimated_unit_price": "12.50",
+            "catalog_product_id": owner_product.json()["id"],
+            "catalog_variant_id": owner_variant.json()["id"],
+        },
+    )
+    assert item.status_code == 201
+    assert item.json()["catalog_product_id"] == owner_product.json()["id"]
+    assert item.json()["catalog_variant_id"] == owner_variant.json()["id"]
+
+    partial_mapping = client.post(
+        f"/api/v1/planning/shopping-lists/{list_id}/items",
+        headers=owner,
+        json={
+            "name": "Mapeamento incompleto",
+            "catalog_product_id": owner_product.json()["id"],
+        },
+    )
+    assert partial_mapping.status_code == 422
+
+    foreign_mapping = client.post(
+        f"/api/v1/planning/shopping-lists/{list_id}/items",
+        headers=owner,
+        json={
+            "name": "Produto externo",
+            "catalog_product_id": other_product.json()["id"],
+            "catalog_variant_id": other_variant.json()["id"],
+        },
+    )
+    assert foreign_mapping.status_code == 422
+
+    mismatched_update = client.patch(
+        f"/api/v1/planning/shopping-lists/{list_id}/items/{item.json()['id']}",
+        headers=owner,
+        json={
+            "catalog_product_id": owner_product.json()["id"],
+            "catalog_variant_id": other_variant.json()["id"],
+        },
+    )
+    assert mismatched_update.status_code == 422
+
+    listed = client.get(
+        f"/api/v1/planning/shopping-lists/{list_id}",
+        headers=owner,
+    )
+    assert listed.status_code == 200
+    assert listed.json()["items"][0]["catalog_variant_id"] == owner_variant.json()["id"]
+
+    cleared = client.patch(
+        f"/api/v1/planning/shopping-lists/{list_id}/items/{item.json()['id']}",
+        headers=owner,
+        json={"catalog_product_id": None, "catalog_variant_id": None},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["catalog_product_id"] is None
+    assert cleared.json()["catalog_variant_id"] is None

@@ -19,6 +19,7 @@ type Position = {
   market: string | null;
   currency: string;
   quantity: string;
+  tracking_start_date: string;
   average_cost_unit: string;
   current_price_unit: string;
   price_date: string;
@@ -76,6 +77,7 @@ export function InvestmentPortfolioPanel({
   const [averageCost, setAverageCost] = useState("");
   const [currentPrice, setCurrentPrice] = useState("");
   const [priceDate, setPriceDate] = useState(localDate());
+  const [trackingStartDate, setTrackingStartDate] = useState(localDate());
   const [priceSource, setPriceSource] = useState("Informado manualmente");
   const [priceSourceUrl, setPriceSourceUrl] = useState("");
   const [updatePrice, setUpdatePrice] = useState("");
@@ -167,6 +169,7 @@ export function InvestmentPortfolioPanel({
           market: market.trim() || null,
           currency: currency.trim().toUpperCase(),
           quantity: moneyInput(quantity),
+          tracking_start_date: trackingStartDate,
           average_cost_unit: moneyInput(averageCost),
           current_price_unit: moneyInput(currentPrice),
           price_date: priceDate,
@@ -234,6 +237,7 @@ export function InvestmentPortfolioPanel({
             <label>Quantidade<input required inputMode="decimal" value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="Ex.: 10"/></label>
             <label>Custo médio por unidade<input required inputMode="decimal" value={averageCost} onChange={e => setAverageCost(e.target.value)} placeholder="0,00"/></label>
             <label>Preço de referência por unidade<input required inputMode="decimal" value={currentPrice} onChange={e => setCurrentPrice(e.target.value)} placeholder="0,00"/></label>
+            <label>Início do acompanhamento<input required type="date" value={trackingStartDate} onChange={e => setTrackingStartDate(e.target.value)}/></label>
             <label>Data do preço<input required type="date" value={priceDate} onChange={e => setPriceDate(e.target.value)}/></label>
             <label>Origem do preço<input required maxLength={100} value={priceSource} onChange={e => setPriceSource(e.target.value)} placeholder="Informado manualmente"/></label>
             <label>Link da fonte (opcional)<input type="url" maxLength={500} value={priceSourceUrl} onChange={e => setPriceSourceUrl(e.target.value)} placeholder="https://"/></label>
@@ -267,7 +271,7 @@ export function InvestmentPortfolioPanel({
                 <div><span>Valor de referência</span><strong>{money(selected.market_value, selected.currency)}</strong></div>
                 <div><span>Resultado nominal</span><strong className={Number(selected.unrealized_gain) >= 0 ? "positive" : "negative"}>{money(selected.unrealized_gain, selected.currency)}</strong></div>
               </div>
-              <p className="field-hint">Preço de {dateLabel(selected.price_date + "T12:00:00")} · {selected.price_source}. Resultado não realizado, sem proventos, taxas ou impostos.</p>
+              <p className="field-hint">Acompanhamento desde {dateLabel(selected.tracking_start_date + "T12:00:00")}. Preço de {dateLabel(selected.price_date + "T12:00:00")} · {selected.price_source}. Resultado não realizado, sem proventos, taxas ou impostos.</p>
               <form className="investment-price-form" onSubmit={recordPrice}>
                 <strong>Atualizar preço de referência</strong>
                 <label>Novo preço unitário<input required inputMode="decimal" value={updatePrice} onChange={e => setUpdatePrice(e.target.value)} placeholder="0,00"/></label>

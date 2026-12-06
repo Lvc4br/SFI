@@ -29,6 +29,8 @@ class FiscalDocumentResponse(BaseModel):
     access_key: str
     document_model: str
     authorization_status: str | None
+    purpose_code: str | None
+    referenced_access_key: str | None
     file_name: str
     issuer_name: str
     issuer_tax_id: str | None

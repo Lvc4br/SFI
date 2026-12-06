@@ -37,7 +37,7 @@ def upgrade() -> None:
             ["variant_id", "product_id", "user_id"],
             ["catalog_product_variants.id", "catalog_product_variants.product_id", "catalog_product_variants.user_id"],
             name="fk_catalog_prices_variant_owner",
-            ondelete="RESTRICT",
+            ondelete="CASCADE",
         ),
         sa.CheckConstraint("purchase_quantity > 0", name="ck_catalog_prices_purchase_quantity_positive"),
         sa.CheckConstraint("total_price > 0", name="ck_catalog_prices_total_positive"),

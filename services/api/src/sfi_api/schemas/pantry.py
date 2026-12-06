@@ -1,5 +1,6 @@
 from datetime import date, datetime  # noqa: I001
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -275,3 +276,107 @@ class PantryRestockEstimateResponse(BaseModel):
     lead_time_days: int
     target_stock_days: int
     status: str
+
+
+
+class FiscalReturnReviewInput(BaseModel):
+    original_document_item_id: UUID
+    unit: str
+    decision: Literal["quarantined", "restocked", "discarded"]
+    lot_mode: Literal["original", "new"] | None = None
+    expires_on: date | None = None
+    expiry_verified: bool = False
+    lot_code: str | None = Field(default=None, max_length=80)
+    note: str | None = Field(default=None, max_length=240)
+
+    @field_validator("unit")
+    @classmethod
+    def validate_unit(cls, value: str) -> str:
+        normalized = normalize_optional_unit(value)
+        if normalized is None:
+            raise ValueError("Selecione uma unidade compatível.")
+        return normalized
+
+    @field_validator("lot_code", "note")
+    @classmethod
+    def clean_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        return normalized or None
+
+    @field_validator("note")
+    @classmethod
+    def require_note_for_non_restock(cls, value: str | None, info):
+        if info.data.get("decision") in {"quarantined", "discarded"} and not value:
+            raise ValueError("Informe o motivo da quarentena ou descarte.")
+        return value
+
+    @field_validator("lot_mode")
+    @classmethod
+    def require_restock_lot_mode(cls, value: str | None, info):
+        if info.data.get("decision") == "restocked" and value is None:
+            raise ValueError("Escolha o destino do lote para reintegração.")
+        return value
+
+    @field_validator("expiry_verified")
+    @classmethod
+    def require_verified_expiry_for_restock(cls, value: bool, info):
+        if info.data.get("decision") == "restocked" and not value:
+            raise ValueError("Confirme que a validade foi verificada antes de reintegrar.")
+        return value
+
+
+class FiscalReturnResolveInput(BaseModel):
+    decision: Literal["restocked", "discarded"]
+    lot_mode: Literal["original", "new"] | None = None
+    expires_on: date | None = None
+    expiry_verified: bool = False
+    lot_code: str | None = Field(default=None, max_length=80)
+    note: str | None = Field(default=None, max_length=240)
+
+    @field_validator("lot_code", "note")
+    @classmethod
+    def clean_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        return normalized or None
+
+    @field_validator("note")
+    @classmethod
+    def require_discard_note(cls, value: str | None, info):
+        if info.data.get("decision") == "discarded" and not value:
+            raise ValueError("Informe o motivo do descarte.")
+        return value
+
+    @field_validator("lot_mode")
+    @classmethod
+    def require_restock_lot_mode(cls, value: str | None, info):
+        if info.data.get("decision") == "restocked" and value is None:
+            raise ValueError("Escolha o destino do lote para reintegração.")
+        return value
+
+    @field_validator("expiry_verified")
+    @classmethod
+    def require_verified_expiry_for_restock(cls, value: bool, info):
+        if info.data.get("decision") == "restocked" and not value:
+            raise ValueError("Confirme que a validade foi verificada antes de reintegrar.")
+        return value
+
+
+class FiscalReturnReviewResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    return_document_item_id: UUID
+    original_document_item_id: UUID
+    original_operation_id: UUID
+    product_id: UUID
+    target_lot_id: UUID | None
+    decision: str
+    quantity: Decimal
+    input_quantity: Decimal
+    input_unit: str
+    review_note: str | None
+    reviewed_at: datetime
+    resolved_at: datetime | None

@@ -282,7 +282,7 @@ export function InvestmentPortfolioPanel({
                   <div key={row.id}><span>{dateLabel(row.price_date + "T12:00:00")} · {row.source}</span><strong>{money(row.unit_price, selected.currency)}</strong></div>
                 ))}
               </div>
-              <InvestmentEventsPanel position={selected}/>
+              <InvestmentEventsPanel position={selected} onEventChanged={async () => { await loadPositions(); await onRefresh?.(); }}/>
             </div>
           )}
         </article>

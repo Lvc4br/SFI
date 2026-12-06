@@ -1,0 +1,329 @@
+import hashlib
+import json
+import uuid
+from datetime import UTC, datetime
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from sfi_api.database import get_session
+from sfi_api.dependencies import get_current_user
+from sfi_api.models.debt_goal_patrimony import PatrimonyItem
+from sfi_api.models.investment import InvestmentPosition, InvestmentValuation
+from sfi_api.models.user import User
+from sfi_api.schemas.investment import (
+    InvestmentPositionCreate,
+    InvestmentPositionResponse,
+    InvestmentPriceUpdate,
+    InvestmentValuationResponse,
+)
+
+router = APIRouter(prefix="/wealth/investments", tags=["investment-portfolio"])
+
+
+def _payload_hash(payload: dict) -> str:
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _position_response(position: InvestmentPosition) -> InvestmentPositionResponse:
+    cost_basis = position.quantity * position.average_cost_unit
+    market_value = position.quantity * position.current_price_unit
+    unrealized_gain = market_value - cost_basis
+    unrealized_return = (
+        unrealized_gain / cost_basis * Decimal("100")
+        if cost_basis > 0
+        else None
+    )
+    return InvestmentPositionResponse(
+        id=position.id,
+        patrimony_item_id=position.patrimony_item_id,
+        name=position.name,
+        symbol=position.symbol,
+        asset_type=position.asset_type,
+        market=position.market,
+        currency=position.currency,
+        quantity=position.quantity,
+        average_cost_unit=position.average_cost_unit,
+        current_price_unit=position.current_price_unit,
+        price_date=position.price_date,
+        price_source=position.price_source,
+        price_source_url=position.price_source_url,
+        notes=position.notes,
+        cost_basis=cost_basis,
+        market_value=market_value,
+        unrealized_gain=unrealized_gain,
+        unrealized_return_percent=unrealized_return,
+        created_at=position.created_at,
+        updated_at=position.updated_at,
+    )
+
+
+@router.post(
+    "",
+    response_model=InvestmentPositionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_investment_position(
+    payload: InvestmentPositionCreate,
+    response: Response,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> InvestmentPositionResponse:
+    request_hash = _payload_hash(
+        payload.model_dump(mode="json", exclude={"idempotency_key"})
+    )
+    existing = await session.scalar(
+        select(InvestmentPosition).where(
+            InvestmentPosition.user_id == user.id,
+            InvestmentPosition.idempotency_key == payload.idempotency_key,
+        )
+    )
+    if existing is not None:
+        if existing.request_hash != request_hash:
+            raise HTTPException(
+                status_code=409,
+                detail="Chave de idempotência reutilizada com outros dados.",
+            )
+        response.status_code = status.HTTP_200_OK
+        return _position_response(existing)
+
+    if payload.patrimony_item_id is None:
+        patrimony_item = PatrimonyItem(
+            user_id=user.id,
+            item_type="asset",
+            name=payload.name,
+            category="investment",
+            current_value=payload.quantity * payload.current_price_unit,
+            currency=payload.currency,
+            valuation_date=payload.price_date,
+            notes=payload.notes,
+        )
+        session.add(patrimony_item)
+        await session.flush()
+    else:
+        patrimony_item = await session.scalar(
+            select(PatrimonyItem)
+            .where(
+                PatrimonyItem.id == payload.patrimony_item_id,
+                PatrimonyItem.user_id == user.id,
+            )
+            .with_for_update()
+        )
+        if patrimony_item is None:
+            raise HTTPException(status_code=404, detail="Item patrimonial não encontrado.")
+        if (
+            patrimony_item.item_type != "asset"
+            or patrimony_item.category != "investment"
+            or patrimony_item.currency != payload.currency
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Vincule somente um ativo patrimonial da categoria investimento e na mesma moeda.",
+            )
+        linked = await session.scalar(
+            select(InvestmentPosition.id).where(
+                InvestmentPosition.user_id == user.id,
+                InvestmentPosition.patrimony_item_id == patrimony_item.id,
+            )
+        )
+        if linked is not None:
+            raise HTTPException(status_code=409, detail="Este item patrimonial já possui uma posição vinculada.")
+        patrimony_item.name = payload.name
+        patrimony_item.current_value = payload.quantity * payload.current_price_unit
+        patrimony_item.valuation_date = payload.price_date
+        patrimony_item.notes = payload.notes
+
+    position = InvestmentPosition(
+        user_id=user.id,
+        patrimony_item_id=patrimony_item.id,
+        name=payload.name,
+        symbol=payload.symbol,
+        asset_type=payload.asset_type,
+        market=payload.market,
+        currency=payload.currency,
+        quantity=payload.quantity,
+        average_cost_unit=payload.average_cost_unit,
+        current_price_unit=payload.current_price_unit,
+        price_date=payload.price_date,
+        price_source=payload.price_source,
+        price_source_url=str(payload.price_source_url) if payload.price_source_url else None,
+        notes=payload.notes,
+        idempotency_key=payload.idempotency_key,
+        request_hash=request_hash,
+    )
+    session.add(position)
+    await session.flush()
+    initial_valuation = InvestmentValuation(
+        user_id=user.id,
+        position_id=position.id,
+        unit_price=payload.current_price_unit,
+        price_date=payload.price_date,
+        source=payload.price_source,
+        source_url=str(payload.price_source_url) if payload.price_source_url else None,
+        idempotency_key=f"position:{position.id}",
+        request_hash=_payload_hash(
+            {
+                "position_id": str(position.id),
+                "unit_price": str(payload.current_price_unit),
+                "price_date": payload.price_date.isoformat(),
+                "source": payload.price_source,
+                "source_url": str(payload.price_source_url) if payload.price_source_url else None,
+            }
+        ),
+    )
+    session.add(initial_valuation)
+    try:
+        await session.commit()
+        await session.refresh(position)
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Conflito ao criar a posição de investimento.") from None
+    return _position_response(position)
+
+
+@router.get("", response_model=list[InvestmentPositionResponse])
+async def list_investment_positions(
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> list[InvestmentPositionResponse]:
+    positions = await session.scalars(
+        select(InvestmentPosition)
+        .where(InvestmentPosition.user_id == user.id)
+        .order_by(InvestmentPosition.name.asc(), InvestmentPosition.created_at.asc())
+    )
+    return [_position_response(item) for item in positions.all()]
+
+
+@router.post(
+    "/{position_id}/valuations",
+    response_model=InvestmentValuationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def record_investment_valuation(
+    position_id: uuid.UUID,
+    payload: InvestmentPriceUpdate,
+    response: Response,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> InvestmentValuationResponse:
+    position = await session.scalar(
+        select(InvestmentPosition)
+        .where(
+            InvestmentPosition.id == position_id,
+            InvestmentPosition.user_id == user.id,
+        )
+        .with_for_update()
+    )
+    if position is None:
+        raise HTTPException(status_code=404, detail="Posição de investimento não encontrada.")
+
+    request_data = payload.model_dump(mode="json", exclude={"idempotency_key"})
+    request_data["position_id"] = str(position_id)
+    request_hash = _payload_hash(request_data)
+    existing = await session.scalar(
+        select(InvestmentValuation).where(
+            InvestmentValuation.user_id == user.id,
+            InvestmentValuation.idempotency_key == payload.idempotency_key,
+        )
+    )
+    if existing is not None:
+        if existing.request_hash != request_hash:
+            raise HTTPException(
+                status_code=409,
+                detail="Chave de idempotência reutilizada com outros dados.",
+            )
+        response.status_code = status.HTTP_200_OK
+        return InvestmentValuationResponse.model_validate(existing)
+
+    source_url = str(payload.source_url) if payload.source_url else None
+    valuation = InvestmentValuation(
+        user_id=user.id,
+        position_id=position.id,
+        unit_price=payload.unit_price,
+        price_date=payload.price_date,
+        source=payload.source,
+        source_url=source_url,
+        idempotency_key=payload.idempotency_key,
+        request_hash=request_hash,
+    )
+    session.add(valuation)
+    await session.flush()
+
+    latest = await session.scalar(
+        select(InvestmentValuation)
+        .where(
+            InvestmentValuation.user_id == user.id,
+            InvestmentValuation.position_id == position.id,
+        )
+        .order_by(
+            InvestmentValuation.price_date.desc(),
+            InvestmentValuation.recorded_at.desc(),
+        )
+        .limit(1)
+    )
+    if latest is not None and latest.id == valuation.id:
+        position.current_price_unit = latest.unit_price
+        position.price_date = latest.price_date
+        position.price_source = latest.source
+        position.price_source_url = latest.source_url
+        position.updated_at = datetime.now(UTC)
+        patrimony_item = await session.scalar(
+            select(PatrimonyItem)
+            .where(
+                PatrimonyItem.id == position.patrimony_item_id,
+                PatrimonyItem.user_id == user.id,
+            )
+            .with_for_update()
+        )
+        if patrimony_item is None:
+            raise HTTPException(status_code=409, detail="O vínculo patrimonial da posição não está disponível.")
+        patrimony_item.current_value = position.quantity * latest.unit_price
+        patrimony_item.valuation_date = latest.price_date
+        patrimony_item.updated_at = datetime.now(UTC)
+
+    try:
+        await session.commit()
+        await session.refresh(valuation)
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Conflito ao registrar a avaliação.") from None
+    return InvestmentValuationResponse.model_validate(valuation)
+
+
+@router.get(
+    "/{position_id}/valuations",
+    response_model=list[InvestmentValuationResponse],
+)
+async def list_investment_valuations(
+    position_id: uuid.UUID,
+    limit: int = 120,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> list[InvestmentValuationResponse]:
+    if not 1 <= limit <= 365:
+        raise HTTPException(status_code=422, detail="O limite deve ficar entre 1 e 365.")
+    position = await session.scalar(
+        select(InvestmentPosition.id).where(
+            InvestmentPosition.id == position_id,
+            InvestmentPosition.user_id == user.id,
+        )
+    )
+    if position is None:
+        raise HTTPException(status_code=404, detail="Posição de investimento não encontrada.")
+    rows = await session.scalars(
+        select(InvestmentValuation)
+        .where(
+            InvestmentValuation.position_id == position_id,
+            InvestmentValuation.user_id == user.id,
+        )
+        .order_by(
+            InvestmentValuation.price_date.desc(),
+            InvestmentValuation.recorded_at.desc(),
+        )
+        .limit(limit)
+    )
+    return [InvestmentValuationResponse.model_validate(item) for item in rows.all()]

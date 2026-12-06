@@ -24,6 +24,8 @@ class ShoppingItemCreate(BaseModel):
         default=None, ge=0, max_digits=18, decimal_places=2
     )
     category_id: uuid.UUID | None = None
+    catalog_product_id: uuid.UUID | None = None
+    catalog_variant_id: uuid.UUID | None = None
 
     @field_validator("name")
     @classmethod
@@ -41,6 +43,8 @@ class ShoppingItemUpdate(BaseModel):
         default=None, ge=0, max_digits=18, decimal_places=2
     )
     category_id: uuid.UUID | None = None
+    catalog_product_id: uuid.UUID | None = None
+    catalog_variant_id: uuid.UUID | None = None
 
     @field_validator("name")
     @classmethod
@@ -72,6 +76,8 @@ class ShoppingItemResponse(BaseModel):
     id: uuid.UUID
     shopping_list_id: uuid.UUID
     category_id: uuid.UUID | None
+    catalog_product_id: uuid.UUID | None
+    catalog_variant_id: uuid.UUID | None
     name: str
     quantity: Decimal
     estimated_unit_price: Decimal | None

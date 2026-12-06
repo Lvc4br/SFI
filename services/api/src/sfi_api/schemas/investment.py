@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, field_validator, HttpUrl, model_validator
 
 
 AssetType = Literal["stock", "etf", "reit", "fixed_income", "fund", "crypto", "other"]
@@ -25,6 +25,15 @@ class InvestmentPositionCreate(BaseModel):
     notes: str | None = Field(default=None, max_length=500)
     patrimony_item_id: uuid.UUID | None = None
     idempotency_key: str = Field(min_length=16, max_length=100)
+
+    @model_validator(mode="after")
+    def validate_total_values(self):
+        maximum = Decimal("9999999999999999.99")
+        if self.quantity * self.average_cost_unit > maximum:
+            raise ValueError("O custo total da posição excede o limite patrimonial suportado.")
+        if self.quantity * self.current_price_unit > maximum:
+            raise ValueError("O valor total da posição excede o limite patrimonial suportado.")
+        return self
 
     @field_validator("name", "price_source")
     @classmethod

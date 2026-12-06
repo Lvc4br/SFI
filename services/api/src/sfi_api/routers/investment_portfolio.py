@@ -445,6 +445,7 @@ async def create_investment_event(
             )
         reversed_transaction = await session.scalar(
             select(Transaction.id).where(
+                Transaction.user_id == user.id,
                 Transaction.reversal_of_transaction_id == transaction.id
             )
         )

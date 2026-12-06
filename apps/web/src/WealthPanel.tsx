@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { dateLabel, money, request } from "./api";
+import { InvestmentPortfolioPanel } from "./InvestmentPortfolioPanel";
 
 type Account = { id: string; name: string; account_type: string; currency: string };
 type Debt = { id: string; name: string; creditor: string | null; debt_type: string; original_amount: string; current_balance: string; currency: string; interest_rate_apr: string | null; due_day: number | null; start_date: string; target_end_date: string | null; status: "active" | "paid" | "archived" };
@@ -170,7 +171,7 @@ export function WealthPanel({ accounts, onRefresh }: { accounts: Account[]; onRe
         }, "Item patrimonial registrado."); }}>
           <label>Tipo<select value={itemType} onChange={e => setItemType(e.target.value as "asset" | "liability")}><option value="asset">Bem / ativo</option><option value="liability">Passivo</option></select></label>
           <label>Nome<input required maxLength={100} value={itemName} onChange={e => setItemName(e.target.value)} placeholder="Ex.: Veículo"/></label>
-          <label>Categoria<select value={itemCategory} onChange={e => setItemCategory(e.target.value)}><option value="property">Imóvel</option><option value="vehicle">Veículo</option><option value="investment">Investimento</option><option value="cash">Dinheiro</option><option value="other">Outro</option></select></label>
+          <label>Categoria<select value={itemCategory} onChange={e => setItemCategory(e.target.value)}><option value="property">Imóvel</option><option value="vehicle">Veículo</option><option value="cash">Dinheiro</option><option value="other">Outro</option></select></label>
           <label>Valor atual (R$)<input required inputMode="decimal" value={itemValue} onChange={e => setItemValue(e.target.value)} placeholder="0,00"/></label>
           <label>Observações<input maxLength={500} value={itemNotes} onChange={e => setItemNotes(e.target.value)} placeholder="Opcional"/></label>
           <button className="primary-button" disabled={busy}>Salvar avaliação</button>
@@ -182,6 +183,7 @@ export function WealthPanel({ accounts, onRefresh }: { accounts: Account[]; onRe
         <p className="field-hint">Valores são avaliações informadas manualmente. Não há cotação automática nem histórico de avaliações nesta etapa.</p>
       </article>
     </div>
+    <InvestmentPortfolioPanel legacyItems={items} onRefresh={onRefresh}/>
     <p className="field-hint">O patrimônio líquido é calculado separadamente por moeda. Não cadastre a mesma dívida novamente como passivo manual, pois isso duplicaria o valor.</p>
   </section>;
 }

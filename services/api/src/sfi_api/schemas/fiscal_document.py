@@ -19,6 +19,7 @@ class FiscalDocumentItemResponse(BaseModel):
     unit_price: Decimal
     total_amount: Decimal
     stock_imported: bool = False
+    price_recorded: bool = False
 
 
 class FiscalDocumentResponse(BaseModel):
@@ -77,3 +78,8 @@ class FiscalDocumentReject(BaseModel):
         if not value:
             raise ValueError("Informe o motivo da rejeição.")
         return value
+
+
+class FiscalCatalogPriceMap(BaseModel):
+    product_id: uuid.UUID
+    variant_id: uuid.UUID

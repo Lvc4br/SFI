@@ -64,6 +64,7 @@ export function EconomyPanel() {
 
   const loadSeries = useCallback(async (code: string) => {
     setSeriesLoading(true);
+    setObservations([]);
     try {
       const rows = await request<Observation[]>(
         "/economy/indicators/" + code + "/series?limit=120",
@@ -83,8 +84,8 @@ export function EconomyPanel() {
       .then(rows => {
         if (!active) return;
         setIndicators(rows);
-        if (rows.length && !rows.some(item => item.code === selectedCode)) {
-          setSelectedCode(rows[0].code);
+        if (rows.length) {
+          setSelectedCode(current => rows.some(item => item.code === current) ? current : rows[0].code);
         }
       })
       .catch(e => {

@@ -50,7 +50,7 @@ function localDateTime() {
   return local.toISOString().slice(0, 16);
 }
 
-export function InvestmentEventsPanel({ position }: { position: Position }) {
+export function InvestmentEventsPanel({ position, onEventChanged }: { position: Position; onEventChanged?: () => Promise<void> }) {
   const [events, setEvents] = useState<InvestmentEvent[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [eventType, setEventType] = useState<InvestmentEvent["event_type"]>("purchase");
@@ -72,12 +72,14 @@ export function InvestmentEventsPanel({ position }: { position: Position }) {
     [transactions],
   );
   const expectedTransactionType = eventType === "purchase" ? "expense" : "income";
+  const linkedTransactionIds = new Set(events.flatMap(item => item.transaction_id ? [item.transaction_id] : []));
   const eligibleTransactions = transactions.filter(item =>
     item.transaction_type === expectedTransactionType
       && item.currency === position.currency
       && item.transfer_id === null
       && item.reversal_of_transaction_id === null
-      && !reversedIds.has(item.id),
+      && !reversedIds.has(item.id)
+      && !linkedTransactionIds.has(item.id),
   );
 
   async function loadEvents() {
@@ -129,6 +131,7 @@ export function InvestmentEventsPanel({ position }: { position: Position }) {
         body: JSON.stringify(payload),
       });
       await loadEvents();
+      await onEventChanged?.();
       setQuantity("");
       setUnitPrice("");
       setGrossAmount("");

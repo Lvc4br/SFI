@@ -897,10 +897,8 @@ def test_fiscal_return_new_lot_for_multi_lot_sale_and_discard_without_stock_entr
     )
     assert restocked.status_code == 201, restocked.json()
     assert restocked.json()["decision"] == "restocked"
-    assert restocked.json()["target_lot_id"] not in {
-        first_stock.json()["lots"][0]["id"],
-        second_stock.json()["lots"][0]["id"],
-    }
+    original_lot_ids = {lot["id"] for lot in second_stock.json()["lots"]}
+    assert restocked.json()["target_lot_id"] not in original_lot_ids
     current = test_client.get("/api/v1/pantry/products", headers=headers)
     assert current.status_code == 200
     assert current.json()[0]["available_quantity"] == "1.000"

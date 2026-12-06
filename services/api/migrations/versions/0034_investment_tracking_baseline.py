@@ -6,7 +6,7 @@ Revises: 0033_investment_events
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0034_investment_tracking_baseline"
+revision = "0034_investment_tracking"
 down_revision = "0033_investment_events"
 branch_labels = None
 depends_on = None

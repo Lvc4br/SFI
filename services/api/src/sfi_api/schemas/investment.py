@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-import uuid
+from uuid import UUID
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
@@ -23,7 +23,7 @@ class InvestmentPositionCreate(BaseModel):
     price_source: str = Field(min_length=1, max_length=100)
     price_source_url: HttpUrl | None = None
     notes: str | None = Field(default=None, max_length=500)
-    patrimony_item_id: uuid.UUID | None = None
+    patrimony_item_id: UUID | None = None
     idempotency_key: str = Field(min_length=16, max_length=100)
 
     @model_validator(mode="after")

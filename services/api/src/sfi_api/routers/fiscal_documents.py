@@ -14,11 +14,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
+from sfi_api.models.catalog import CatalogPriceObservation, CatalogProductVariant
 from sfi_api.models.finance import Account, Category, Transaction
 from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
 from sfi_api.models.pantry import PantryOperation
+from sfi_api.price_normalization import (
+    calculate_normalized_unit_price,
+    normalize_fiscal_quantity,
+)
 from sfi_api.models.user import User
 from sfi_api.schemas.fiscal_document import (
+    FiscalCatalogPriceMap,
     FiscalDocumentConfirm,
     FiscalDocumentDetail,
     FiscalDocumentItemResponse,
@@ -214,6 +220,22 @@ async def _detail(session: AsyncSession, document: FiscalDocument) -> FiscalDocu
         row = FiscalDocumentItemResponse.model_validate(item).model_dump()
         row["stock_imported"] = item.id in imported_ids
         item_data.append(row)
+    price_recorded_ids: set[uuid.UUID] = set()
+    if items:
+        price_rows = await session.scalars(
+            select(CatalogPriceObservation.fiscal_document_item_id).where(
+                CatalogPriceObservation.user_id == document.user_id,
+                CatalogPriceObservation.source_type == "fiscal",
+                CatalogPriceObservation.fiscal_document_item_id.in_(
+                    [item.id for item in items]
+                ),
+            )
+        )
+        price_recorded_ids = {
+            item_id for item_id in price_rows.all() if item_id is not None
+        }
+    for row in item_data:
+        row["price_recorded"] = row["id"] in price_recorded_ids
     data["items"] = item_data
     return FiscalDocumentDetail.model_validate(data)
 
@@ -438,3 +460,117 @@ async def reject_fiscal_document(
     await session.commit()
     await session.refresh(document)
     return await _detail(session, document)
+
+
+
+@router.post(
+    "/{document_id}/items/{item_id}/catalog-price",
+    response_model=CatalogPriceObservationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def map_fiscal_item_price(
+    document_id: uuid.UUID,
+    item_id: uuid.UUID,
+    payload: FiscalCatalogPriceMap,
+    response: Response,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> CatalogPriceObservationResponse:
+    document = await session.scalar(
+        select(FiscalDocument)
+        .where(
+            FiscalDocument.id == document_id,
+            FiscalDocument.user_id == user.id,
+        )
+        .with_for_update()
+    )
+    if document is None:
+        raise HTTPException(status_code=404, detail="Documento fiscal não encontrado.")
+    if document.status != "confirmed" or document.transaction_type != "expense":
+        raise HTTPException(
+            status_code=409,
+            detail="Somente itens de notas confirmadas como despesa podem gerar histórico de preço.",
+        )
+
+    item = await session.scalar(
+        select(FiscalDocumentItem).where(
+            FiscalDocumentItem.id == item_id,
+            FiscalDocumentItem.document_id == document.id,
+            FiscalDocumentItem.user_id == user.id,
+        )
+    )
+    if item is None:
+        raise HTTPException(status_code=404, detail="Item fiscal não encontrado neste documento.")
+
+    existing = await session.scalar(
+        select(CatalogPriceObservation).where(
+            CatalogPriceObservation.user_id == user.id,
+            CatalogPriceObservation.fiscal_document_item_id == item.id,
+        )
+    )
+    if existing is not None:
+        if (
+            existing.product_id == payload.product_id
+            and existing.variant_id == payload.variant_id
+        ):
+            response.status_code = status.HTTP_200_OK
+            return CatalogPriceObservationResponse.model_validate(existing)
+        raise HTTPException(
+            status_code=409,
+            detail="Este item fiscal já foi associado a outra apresentação.",
+        )
+
+    variant = await session.scalar(
+        select(CatalogProductVariant).where(
+            CatalogProductVariant.id == payload.variant_id,
+            CatalogProductVariant.product_id == payload.product_id,
+            CatalogProductVariant.user_id == user.id,
+        )
+    )
+    if variant is None:
+        raise HTTPException(status_code=404, detail="Produto ou variante não encontrada.")
+    if item.total_amount <= 0:
+        raise HTTPException(
+            status_code=422,
+            detail="Itens com valor total zero não entram na comparação de preços.",
+        )
+    try:
+        normalized_quantity, normalized_unit = normalize_fiscal_quantity(
+            item.quantity,
+            item.unit,
+            variant.package_quantity,
+            variant.package_unit,
+        )
+        normalized_unit_price = calculate_normalized_unit_price(
+            item.total_amount,
+            normalized_quantity,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    observation = CatalogPriceObservation(
+        user_id=user.id,
+        product_id=variant.product_id,
+        variant_id=variant.id,
+        observed_at=document.issue_at,
+        purchase_quantity=item.quantity,
+        total_price=item.total_amount,
+        normalized_quantity=normalized_quantity,
+        normalized_unit=normalized_unit,
+        normalized_unit_price=normalized_unit_price,
+        source_type="fiscal",
+        fiscal_document_item_id=item.id,
+        source_unit=item.unit,
+        note=f"NF-e {document.document_number}, item {item.line_number}",
+    )
+    session.add(observation)
+    try:
+        await session.commit()
+        await session.refresh(observation)
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Este item fiscal já foi registrado no histórico de preços.",
+        ) from None
+    return CatalogPriceObservationResponse.model_validate(observation)

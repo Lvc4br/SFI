@@ -802,7 +802,11 @@ async def _fiscal_return_target_lot(
         quantity_remaining=quantity,
     )
     session.add(lot)
-    await session.flush()
+    try:
+        await session.flush()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Não foi possível criar o lote de retorno.") from None
     return lot
 
 
@@ -1100,7 +1104,11 @@ async def review_fiscal_return_item(
             occurred_at=payload.received_at.astimezone(UTC),
         )
         session.add(operation)
-        await session.flush()
+        try:
+            await session.flush()
+        except IntegrityError:
+            await session.rollback()
+            raise HTTPException(status_code=409, detail="A movimentação de retorno já foi registrada.") from None
         session.add(
             PantryMovement(
                 user_id=user.id,
@@ -1222,7 +1230,11 @@ async def resolve_fiscal_return(
             occurred_at=review.received_at,
         )
         session.add(operation)
-        await session.flush()
+        try:
+            await session.flush()
+        except IntegrityError:
+            await session.rollback()
+            raise HTTPException(status_code=409, detail="A movimentação de retorno já foi registrada.") from None
         session.add(
             PantryMovement(
                 user_id=user.id,

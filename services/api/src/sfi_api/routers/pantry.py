@@ -837,8 +837,8 @@ async def list_restock_estimates(
         .where(
             PantryOperation.user_id == user.id,
             PantryOperation.operation_type == "out",
-            PantryOperation.occurred_at >= window_start,
-            PantryOperation.occurred_at <= now,
+            PantryOperation.created_at >= window_start,
+            PantryOperation.created_at <= now,
         )
         .group_by(PantryOperation.product_id)
     )

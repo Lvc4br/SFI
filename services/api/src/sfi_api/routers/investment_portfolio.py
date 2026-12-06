@@ -375,6 +375,9 @@ async def create_investment_event(
     if position is None:
         raise HTTPException(status_code=404, detail="Posição de investimento não encontrada.")
 
+    if payload.occurred_at.date() < position.tracking_start_date:
+        raise HTTPException(status_code=422, detail="O evento não pode ser anterior ao início do acompanhamento da posição.")
+
     request_hash = _payload_hash(
         payload.model_dump(mode="json", exclude={"idempotency_key"})
     )

@@ -80,6 +80,8 @@ def test_price_history_normalizes_mass_and_compares_only_compatible_units(
 
     assert five_kg_price["normalized_quantity"] == "10000.000000"
     assert five_kg_price["normalized_unit"] == "g"
+    assert five_kg_price["source_type"] == "manual"
+    assert five_kg_price["fiscal_document_item_id"] is None
     assert Decimal(five_kg_price["normalized_unit_price"]) == Decimal("0.002")
     assert one_kg_price["normalized_quantity"] == "2000.000000"
     assert Decimal(one_kg_price["normalized_unit_price"]) == Decimal("0.006")

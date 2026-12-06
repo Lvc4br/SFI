@@ -15,6 +15,7 @@ def register(test_client: TestClient, email: str) -> dict[str, str]:
 
 def seed_ipca(test_client: TestClient, headers: dict[str, str], monkeypatch) -> None:
     async def fake_fetch(definition, limit):
+        _ = definition, limit
         observations = []
         year, month = 2025, 12
         for _ in range(12):

@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-from datetime import date, datetime
+from datetime import date, datetime  # noqa: I001
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -66,7 +66,7 @@ class InvestmentPriceUpdate(BaseModel):
 
 
 class InvestmentPositionResponse(BaseModel):
-    id: uuid.UUID
+    id: UUID
     patrimony_item_id: uuid.UUID
     name: str
     symbol: str | None

@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal
 
 from fastapi.testclient import TestClient
@@ -26,7 +27,7 @@ def create_category(test_client: TestClient, headers: dict[str, str], kind: str)
     response = test_client.post(
         "/api/v1/finance/categories",
         headers=headers,
-        json={"name": f"Categoria {kind}", "category_type": kind},
+        json={"name": f"Categoria {kind} {uuid.uuid4().hex[:8]}", "category_type": kind},
     )
     assert response.status_code == 201
     return response.json()["id"]

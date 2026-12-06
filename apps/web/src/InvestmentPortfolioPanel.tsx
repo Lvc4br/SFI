@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { dateLabel, money, request } from "./api";
 
 type LegacyInvestmentItem = {
@@ -154,7 +154,7 @@ export function InvestmentPortfolioPanel({
     }
   }
 
-  async function createPosition(event: React.FormEvent<HTMLFormElement>) {
+  async function createPosition(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await submit(async () => {
       const created = await request<Position>("/wealth/investments", {

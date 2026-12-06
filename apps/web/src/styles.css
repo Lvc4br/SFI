@@ -396,3 +396,38 @@ button,a{touch-action:manipulation}
 .fiscal-return-checkbox input{width:16px!important;min-height:16px!important;accent-color:var(--primary)}
 .fiscal-return-review button{justify-self:start;min-height:38px}
 @media(max-width:700px){.fiscal-return-fields{grid-template-columns:1fr}.fiscal-return-review button{width:100%}}
+
+
+/* Official economic indicators */
+.economy-panel{display:grid;gap:18px}
+.economy-indicator-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.economy-indicator-card{display:grid;gap:9px;text-align:left;padding:17px;border:1px solid var(--border);border-radius:13px;background:var(--surface);color:var(--text);cursor:pointer;transition:border-color .15s,transform .15s}
+.economy-indicator-card:hover{transform:translateY(-1px);border-color:var(--primary)}
+.economy-indicator-card.active{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary) inset}
+.economy-indicator-card span{font-size:12px;color:var(--muted);font-weight:700}
+.economy-indicator-card strong{font-size:22px;letter-spacing:-.03em}
+.economy-indicator-card small{font-size:10px;color:var(--muted)}
+.economy-detail-panel{display:grid;gap:18px;padding:20px;border:1px solid var(--border);border-radius:15px;background:var(--surface)}
+.economy-detail-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}
+.economy-detail-heading h3{margin:5px 0;font-size:20px}
+.economy-detail-heading p{margin:0;color:var(--muted);font-size:12px}
+.economy-latest-value{display:grid;gap:5px;text-align:right;white-space:nowrap}
+.economy-latest-value strong{font-size:24px}
+.economy-latest-value span{font-size:10px;color:var(--muted)}
+.economy-chart-heading{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.economy-chart-heading strong{font-size:12px}
+.economy-chart-heading span{font-size:10px;color:var(--muted)}
+.economy-chart{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:stretch}
+.economy-chart-scale{display:flex;flex-direction:column;justify-content:space-between;padding:12px 0 30px;color:var(--muted);font-size:10px}
+.economy-chart svg{width:100%;height:auto;min-height:150px;overflow:visible}
+.economy-chart svg line{stroke:var(--border);stroke-width:1;stroke-dasharray:4 5}
+.economy-chart svg polyline{fill:none;stroke:var(--primary);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.economy-chart-dates{grid-column:2;display:flex;justify-content:space-between;color:var(--muted);font-size:10px}
+.economy-history{display:grid;gap:10px;padding-top:14px;border-top:1px solid var(--border)}
+.economy-history-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+.economy-history-list>div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:11px}
+.economy-history-list span{color:var(--muted)}
+.economy-source{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border);font-size:10px;color:var(--muted)}
+.economy-source a{color:var(--primary);text-decoration:none;font-weight:700}
+.economy-empty{padding:16px}
+@media(max-width:760px){.economy-indicator-grid{grid-template-columns:1fr}.economy-detail-heading{display:grid}.economy-latest-value{text-align:left}.economy-history-list{grid-template-columns:1fr}.economy-chart svg{min-height:110px}}

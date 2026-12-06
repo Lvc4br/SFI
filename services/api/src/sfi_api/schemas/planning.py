@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class ShoppingListCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
+    budget_limit: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=2)
 
     @field_validator("name")
     @classmethod
@@ -17,10 +18,28 @@ class ShoppingListCreate(BaseModel):
         return value
 
 
+class ShoppingListUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    budget_limit: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=2)
+
+    @field_validator("name")
+    @classmethod
+    def trim_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        value = value.strip()
+        if not value:
+            raise ValueError("O nome da lista não pode ficar vazio.")
+        return value
+
+
 class ShoppingItemCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     quantity: Decimal = Field(default=Decimal("1"), gt=0, max_digits=12, decimal_places=3)
     estimated_unit_price: Decimal | None = Field(
+        default=None, ge=0, max_digits=18, decimal_places=2
+    )
+    target_unit_price: Decimal | None = Field(
         default=None, ge=0, max_digits=18, decimal_places=2
     )
     category_id: uuid.UUID | None = None
@@ -40,6 +59,9 @@ class ShoppingItemUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     quantity: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=3)
     estimated_unit_price: Decimal | None = Field(
+        default=None, ge=0, max_digits=18, decimal_places=2
+    )
+    target_unit_price: Decimal | None = Field(
         default=None, ge=0, max_digits=18, decimal_places=2
     )
     category_id: uuid.UUID | None = None
@@ -81,6 +103,7 @@ class ShoppingItemResponse(BaseModel):
     name: str
     quantity: Decimal
     estimated_unit_price: Decimal | None
+    target_unit_price: Decimal | None
     actual_total: Decimal | None
     is_completed: bool
     expense_transaction_id: uuid.UUID | None
@@ -94,5 +117,9 @@ class ShoppingListResponse(BaseModel):
     created_at: datetime
     estimated_total: Decimal
     actual_total: Decimal
+    projected_total: Decimal
+    budget_limit: Decimal | None
+    budget_remaining: Decimal | None
+    is_over_budget: bool
     completed_items: int
     items: list[ShoppingItemResponse]

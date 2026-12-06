@@ -43,7 +43,7 @@
 .shopping-card-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border)}
 .shopping-card-header h3{margin:0 0 4px;font:700 15px Manrope}
 .shopping-card-header span,.shopping-totals span{color:var(--muted);font-size:11px}
-.shopping-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px 18px;background:var(--surface-muted)}
+.shopping-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px 18px;background:var(--surface-muted)}
 .shopping-totals div{display:grid;gap:5px}
 .shopping-totals strong{font-size:14px}
 .shopping-items{padding:0 18px}
@@ -60,8 +60,13 @@
 .shopping-item-form{margin:14px;border:0;background:var(--surface-muted);flex-wrap:wrap}
 .shopping-item-form label{min-width:110px}
 .shopping-item-form button{min-height:42px}
+.shopping-budget-form{display:flex;align-items:end;gap:10px;padding:0 18px 14px}
+.shopping-budget-form label{display:grid;gap:6px;max-width:260px;flex:1;color:var(--muted);font-size:11px;font-weight:700}
+.shopping-budget-form input{width:100%;height:38px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+.shopping-budget-form button{min-height:38px}
+.shopping-budget-form small{font-size:11px}
 .shopping-price-hint{flex:1 0 100%;color:var(--muted);font-size:11px}
-@media(max-width:700px){.shopping-create-form,.shopping-item-form{align-items:stretch;flex-direction:column}.shopping-item{align-items:flex-start;flex-direction:column}.shopping-item-actions{width:100%;flex-wrap:wrap}.shopping-item-actions input{flex:1}.shopping-totals{padding:12px}.shopping-totals strong{font-size:12px}}
+@media(max-width:700px){.shopping-create-form,.shopping-item-form,.shopping-budget-form{align-items:stretch;flex-direction:column}.shopping-budget-form label{max-width:none}.shopping-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.shopping-item{align-items:flex-start;flex-direction:column}.shopping-item-actions{width:100%;flex-wrap:wrap}.shopping-item-actions input{flex:1}.shopping-totals{padding:12px}.shopping-totals strong{font-size:12px}}
 
 .transaction-detail-content{display:grid;gap:12px}
 .transaction-detail-content>strong{font:800 25px Manrope}

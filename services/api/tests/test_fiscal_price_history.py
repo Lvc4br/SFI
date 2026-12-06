@@ -161,10 +161,19 @@ def test_confirmed_expense_item_creates_idempotent_fiscal_price_observation(
     assert retry.status_code == 200
     assert retry.json()["id"] == observation["id"]
 
-    _, other_variant_id = create_variant(
-        test_client, headers, "1", "kg", "Pacote 1 kg"
+    other_variant = test_client.post(
+        f"/api/v1/catalog/products/{product_id}/variants",
+        headers=headers,
+        json={
+            "variant_name": "Pacote 1 kg",
+            "package_quantity": "1",
+            "package_unit": "kg",
+        },
     )
-    conflict = map_price(test_client, headers, confirmed, product_id, other_variant_id)
+    assert other_variant.status_code == 201
+    conflict = map_price(
+        test_client, headers, confirmed, product_id, other_variant.json()["id"]
+    )
     assert conflict.status_code == 409
 
     detail = test_client.get(

@@ -23,6 +23,10 @@ def upgrade() -> None:
     )
     op.add_column(
         "catalog_price_observations",
+        sa.Column("source_quantity", sa.Numeric(28, 4), nullable=True),
+    )
+    op.add_column(
+        "catalog_price_observations",
         sa.Column("source_unit", sa.String(length=8), nullable=True),
     )
     op.create_foreign_key(
@@ -41,8 +45,10 @@ def upgrade() -> None:
     op.create_check_constraint(
         "ck_catalog_prices_source_reference",
         "catalog_price_observations",
-        "(source_type = 'manual' AND fiscal_document_item_id IS NULL) OR "
-        "(source_type = 'fiscal' AND fiscal_document_item_id IS NOT NULL)",
+        "(source_type = 'manual' AND fiscal_document_item_id IS NULL "
+        "AND source_quantity IS NULL AND source_unit IS NULL) OR "
+        "(source_type = 'fiscal' AND fiscal_document_item_id IS NOT NULL "
+        "AND source_quantity IS NOT NULL AND source_unit IS NOT NULL)",
     )
     op.create_check_constraint(
         "ck_catalog_prices_source_type",
@@ -73,5 +79,6 @@ def downgrade() -> None:
         type_="foreignkey",
     )
     op.drop_column("catalog_price_observations", "source_unit")
+    op.drop_column("catalog_price_observations", "source_quantity")
     op.drop_column("catalog_price_observations", "fiscal_document_item_id")
     op.drop_column("catalog_price_observations", "source_type")

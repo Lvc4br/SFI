@@ -67,7 +67,7 @@ export function FiscalDocumentsPanel({
   const [message, setMessage] = useState("");
 
   const refresh = useCallback(async () => {
-    const [rows, products, catalog] = await Promise.all([
+    const [rows, products, catalog, reviews] = await Promise.all([
       request<FiscalDocument[]>("/fiscal-documents?status=all&limit=100"),
       request<PantryProduct[]>("/pantry/products"),
       request<CatalogProduct[]>("/catalog/products?limit=100"),

@@ -229,6 +229,24 @@ class PantryFiscalReceiveInput(BaseModel):
 
 
 
+class PantryFiscalConsumeInput(BaseModel):
+    product_id: UUID
+    unit: str | None = None
+    occurred_at: datetime | None = None
+
+    @field_validator("unit")
+    @classmethod
+    def validate_optional_unit(cls, value: str | None) -> str | None:
+        return normalize_optional_unit(value)
+
+    @field_validator("occurred_at")
+    @classmethod
+    def validate_optional_datetime(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("A data precisa conter fuso horário.")
+        return value
+
+
 class PantryNotificationPreferencesInput(BaseModel):
     low_stock_enabled: bool = True
     expiry_enabled: bool = True

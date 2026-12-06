@@ -226,3 +226,33 @@ class PantryFiscalReceiveInput(BaseModel):
             return None
         value = value.strip()
         return value or None
+
+
+
+class PantryNotificationPreferencesInput(BaseModel):
+    low_stock_enabled: bool = True
+    expiry_enabled: bool = True
+    restock_enabled: bool = True
+    expiry_window_days: int = Field(default=30, ge=1, le=365)
+    consumption_window_days: int = Field(default=30, ge=7, le=180)
+    lead_time_days: int = Field(default=7, ge=1, le=90)
+    target_stock_days: int = Field(default=30, ge=1, le=180)
+
+
+class PantryNotificationPreferencesResponse(PantryNotificationPreferencesInput):
+    updated_at: datetime | None = None
+
+
+class PantryRestockEstimateResponse(BaseModel):
+    product_id: UUID
+    product_name: str
+    base_unit: str
+    available_quantity: Decimal
+    minimum_quantity: Decimal
+    average_daily_consumption: Decimal
+    consumption_operations: int
+    days_until_stockout: Decimal | None
+    recommended_quantity: Decimal | None
+    lead_time_days: int
+    target_stock_days: int
+    status: str

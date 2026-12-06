@@ -175,3 +175,26 @@ def test_price_history_is_private_and_rejects_invalid_observations(
         headers=owner,
     )
     assert invalid_window.status_code == 422
+
+
+
+def test_package_price_suggestion_uses_median_normalized_history(
+    test_client: TestClient,
+) -> None:
+    headers = register(test_client, "catalog-price-suggestion@example.com")
+    product = create_product(test_client, headers)
+    variant = create_variant(
+        test_client, headers, product["id"], "Pacote 5 kg", "5", "kg"
+    )
+    add_price(test_client, headers, product["id"], variant["id"], "2", "20.00")
+    add_price(test_client, headers, product["id"], variant["id"], "2", "30.00")
+
+    suggestion = test_client.get(
+        f"/api/v1/catalog/products/{product['id']}/variants/{variant['id']}/price-suggestion",
+        headers=headers,
+    )
+    assert suggestion.status_code == 200
+    assert suggestion.json()["observation_count"] == 2
+    assert suggestion.json()["median_package_price"] == "12.50"
+    assert suggestion.json()["latest_package_price"] in {"10.00", "15.00"}
+    assert suggestion.json()["latest_observed_at"] is not None

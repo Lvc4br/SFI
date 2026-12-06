@@ -450,3 +450,138 @@ def test_pantry_converts_compatible_units_and_preserves_input_unit(test_client: 
     )
     assert volume.status_code == 200
     assert volume.json()["current_quantity"] == "1500.000"
+
+
+
+def test_pantry_notification_preferences_are_user_scoped_and_validated(
+    test_client: TestClient,
+) -> None:
+    owner = register(test_client, "pantry-preferences-owner@example.com")
+    other = register(test_client, "pantry-preferences-other@example.com")
+
+    defaults = test_client.get(
+        "/api/v1/pantry/notification-preferences",
+        headers=owner,
+    )
+    assert defaults.status_code == 200
+    assert defaults.json()["expiry_window_days"] == 30
+    assert defaults.json()["consumption_window_days"] == 30
+    assert defaults.json()["low_stock_enabled"] is True
+
+    updated = test_client.put(
+        "/api/v1/pantry/notification-preferences",
+        headers=owner,
+        json={
+            "low_stock_enabled": False,
+            "expiry_enabled": True,
+            "restock_enabled": False,
+            "expiry_window_days": 14,
+            "consumption_window_days": 60,
+            "lead_time_days": 5,
+            "target_stock_days": 21,
+        },
+    )
+    assert updated.status_code == 200
+    assert updated.json()["low_stock_enabled"] is False
+    assert updated.json()["expiry_window_days"] == 14
+    assert updated.json()["consumption_window_days"] == 60
+
+    invalid = test_client.put(
+        "/api/v1/pantry/notification-preferences",
+        headers=owner,
+        json={
+            "low_stock_enabled": True,
+            "expiry_enabled": True,
+            "restock_enabled": True,
+            "expiry_window_days": 0,
+            "consumption_window_days": 30,
+            "lead_time_days": 7,
+            "target_stock_days": 30,
+        },
+    )
+    assert invalid.status_code == 422
+
+    other_defaults = test_client.get(
+        "/api/v1/pantry/notification-preferences",
+        headers=other,
+    )
+    assert other_defaults.status_code == 200
+    assert other_defaults.json()["low_stock_enabled"] is True
+    assert other_defaults.json()["expiry_window_days"] == 30
+
+
+def test_restock_estimates_use_consumption_and_exclude_other_users(
+    test_client: TestClient,
+) -> None:
+    headers = register(test_client, "pantry-restock-owner@example.com")
+    other = register(test_client, "pantry-restock-other@example.com")
+    product = create_product(
+        test_client,
+        headers,
+        name="Feijão",
+        minimum_quantity="2.000",
+    )
+    foreign_product = create_product(
+        test_client,
+        other,
+        name="Arroz de outra conta",
+        minimum_quantity="1.000",
+    )
+    now = datetime.now(UTC)
+    stock = stock_in(
+        test_client,
+        headers,
+        product["id"],
+        key="restock-lot",
+        quantity="20.000",
+        expires_on=None,
+        occurred_at=now.isoformat(),
+    )
+    assert stock.status_code == 200
+
+    for index in range(2):
+        consumed = test_client.post(
+            f"/api/v1/pantry/products/{product['id']}/stock-out",
+            headers=headers,
+            json={
+                "quantity": "2.000",
+                "unit": "kg",
+                "note": "Consumo de teste",
+                "idempotency_key": f"restock-consume-key-{index:02d}",
+                "occurred_at": (now + timedelta(seconds=index + 1)).isoformat(),
+            },
+        )
+        assert consumed.status_code == 200
+
+    preferences = test_client.put(
+        "/api/v1/pantry/notification-preferences",
+        headers=headers,
+        json={
+            "low_stock_enabled": True,
+            "expiry_enabled": True,
+            "restock_enabled": True,
+            "expiry_window_days": 20,
+            "consumption_window_days": 30,
+            "lead_time_days": 2,
+            "target_stock_days": 7,
+        },
+    )
+    assert preferences.status_code == 200
+
+    estimates = test_client.get(
+        "/api/v1/pantry/restock-estimates",
+        headers=headers,
+    )
+    assert estimates.status_code == 200
+    assert len(estimates.json()) == 1
+    estimate = estimates.json()[0]
+    assert estimate["product_id"] == product["id"]
+    assert estimate["available_quantity"] == "16.000"
+    assert estimate["average_daily_consumption"] == "4.000"
+    assert estimate["consumption_operations"] == 2
+    assert estimate["days_until_stockout"] == "4.0"
+    assert estimate["recommended_quantity"] == "20.000"
+    assert estimate["lead_time_days"] == 2
+    assert estimate["target_stock_days"] == 7
+    assert estimate["status"] == "upcoming"
+    assert foreign_product["id"] != estimate["product_id"]

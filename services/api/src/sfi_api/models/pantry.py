@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Integer,
     Numeric,
     String,
     UniqueConstraint,
@@ -166,4 +167,60 @@ class PantryMovement(Base):
     quantity_delta: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+
+class PantryNotificationPreference(Base):
+    __tablename__ = "pantry_notification_preferences"
+    __table_args__ = (
+        CheckConstraint(
+            "expiry_window_days BETWEEN 1 AND 365",
+            name="ck_pantry_notification_expiry_window",
+        ),
+        CheckConstraint(
+            "consumption_window_days BETWEEN 7 AND 180",
+            name="ck_pantry_notification_consumption_window",
+        ),
+        CheckConstraint(
+            "lead_time_days BETWEEN 1 AND 90",
+            name="ck_pantry_notification_lead_time",
+        ),
+        CheckConstraint(
+            "target_stock_days BETWEEN 1 AND 180",
+            name="ck_pantry_notification_target_days",
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    low_stock_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true", nullable=False
+    )
+    expiry_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true", nullable=False
+    )
+    restock_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true", nullable=False
+    )
+    expiry_window_days: Mapped[int] = mapped_column(
+        Integer, default=30, server_default="30", nullable=False
+    )
+    consumption_window_days: Mapped[int] = mapped_column(
+        Integer, default=30, server_default="30", nullable=False
+    )
+    lead_time_days: Mapped[int] = mapped_column(
+        Integer, default=7, server_default="7", nullable=False
+    )
+    target_stock_days: Mapped[int] = mapped_column(
+        Integer, default=30, server_default="30", nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
     )

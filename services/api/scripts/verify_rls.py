@@ -41,6 +41,7 @@ TENANT_TABLES = (
     "catalog_products",
     "catalog_product_variants",
     "catalog_price_observations",
+    "pantry_notification_preferences",
 )
 
 

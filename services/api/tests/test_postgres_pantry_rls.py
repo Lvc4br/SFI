@@ -1,7 +1,13 @@
 import httpx
 from sqlalchemy import select
 
-from sfi_api.models.pantry import PantryLot, PantryMovement, PantryOperation, PantryProduct
+from sfi_api.models.pantry import (
+    PantryLot,
+    PantryMovement,
+    PantryNotificationPreference,
+    PantryOperation,
+    PantryProduct,
+)
 
 
 def test_pantry_tables_enforce_tenant_rls(postgres_test_runner):
@@ -35,6 +41,20 @@ def test_pantry_tables_enforce_tenant_rls(postgres_test_runner):
             },
         )
         assert stock.status_code == 200
+        preferences = await client.put(
+            "/api/v1/pantry/notification-preferences",
+            headers=owner_headers,
+            json={
+                "low_stock_enabled": False,
+                "expiry_enabled": True,
+                "restock_enabled": True,
+                "expiry_window_days": 21,
+                "consumption_window_days": 45,
+                "lead_time_days": 5,
+                "target_stock_days": 20,
+            },
+        )
+        assert preferences.status_code == 200
 
         async with session_factory() as session:
             session.info["user_id"] = owner_user
@@ -42,6 +62,9 @@ def test_pantry_tables_enforce_tenant_rls(postgres_test_runner):
             assert len((await session.scalars(select(PantryLot))).all()) == 1
             assert len((await session.scalars(select(PantryOperation))).all()) == 1
             assert len((await session.scalars(select(PantryMovement))).all()) == 1
+            assert len(
+                (await session.scalars(select(PantryNotificationPreference))).all()
+            ) == 1
             await session.commit()
 
             session.info["user_id"] = other.json()["user"]["id"]
@@ -49,6 +72,9 @@ def test_pantry_tables_enforce_tenant_rls(postgres_test_runner):
             assert (await session.scalars(select(PantryLot))).all() == []
             assert (await session.scalars(select(PantryOperation))).all() == []
             assert (await session.scalars(select(PantryMovement))).all() == []
+            assert (
+                await session.scalars(select(PantryNotificationPreference))
+            ).all() == []
             await session.rollback()
 
     postgres_test_runner(scenario)

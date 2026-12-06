@@ -33,7 +33,40 @@ type PantryExpiryAlert = {
   days_until_expiry: number;
   status: "expired" | "expiring";
 };
+type PantryNotificationPreferences = {
+  low_stock_enabled: boolean;
+  expiry_enabled: boolean;
+  restock_enabled: boolean;
+  expiry_window_days: number;
+  consumption_window_days: number;
+  lead_time_days: number;
+  target_stock_days: number;
+};
+type PantryRestockEstimate = {
+  product_id: string;
+  product_name: string;
+  base_unit: PantryProduct["base_unit"];
+  available_quantity: string;
+  minimum_quantity: string;
+  average_daily_consumption: string;
+  consumption_operations: number;
+  days_until_stockout: string | null;
+  recommended_quantity: string | null;
+  lead_time_days: number;
+  target_stock_days: number;
+  status: "insufficient_history" | "reorder_now" | "upcoming" | "adequate";
+};
 type StockMode = "in" | "out" | "discard" | "adjust";
+
+const defaultNotificationPreferences: PantryNotificationPreferences = {
+  low_stock_enabled: true,
+  expiry_enabled: true,
+  restock_enabled: true,
+  expiry_window_days: 30,
+  consumption_window_days: 30,
+  lead_time_days: 7,
+  target_stock_days: 30,
+};
 
 const unitLabels: Record<PantryProduct["base_unit"], string> = {
   un: "un.", kg: "kg", g: "g", l: "L", ml: "ml",
@@ -55,6 +88,9 @@ const today = () => {
 export function PantryPanel() {
   const [products, setProducts] = useState<PantryProduct[]>([]);
   const [alerts, setAlerts] = useState<PantryExpiryAlert[]>([]);
+  const [restockEstimates, setRestockEstimates] = useState<PantryRestockEstimate[]>([]);
+  const [preferences, setPreferences] = useState<PantryNotificationPreferences>(defaultNotificationPreferences);
+  const [settingsBusy, setSettingsBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -73,18 +109,38 @@ export function PantryPanel() {
   const load = useCallback(async () => {
     try {
       setError("");
-      const [data, expiryAlerts] = await Promise.all([
+      const savedPreferences = await request<PantryNotificationPreferences>("/pantry/notification-preferences");
+      const [data, expiryAlerts, estimates] = await Promise.all([
         request<PantryProduct[]>("/pantry/products"),
-        request<PantryExpiryAlert[]>("/pantry/alerts?days=30"),
+        request<PantryExpiryAlert[]>(`/pantry/alerts?days=${savedPreferences.expiry_window_days}`),
+        request<PantryRestockEstimate[]>("/pantry/restock-estimates"),
       ]);
+      setPreferences(savedPreferences);
       setProducts(data);
       setAlerts(expiryAlerts);
+      setRestockEstimates(estimates);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível carregar a despensa.");
     }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  async function saveNotificationPreferences(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSettingsBusy(true); setError(""); setSuccess("");
+    try {
+      const saved = await request<PantryNotificationPreferences>(
+        "/pantry/notification-preferences",
+        { method: "PUT", body: JSON.stringify(preferences) },
+      );
+      setPreferences(saved);
+      setSuccess("Preferências de alertas salvas.");
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Não foi possível salvar as preferências.");
+    } finally { setSettingsBusy(false); }
+  }
 
   async function createProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -153,7 +209,12 @@ export function PantryPanel() {
     } finally { setBusy(false); }
   }
 
-  const lowStockProducts = products.filter(product => product.low_stock && Number(product.minimum_quantity) > 0);
+  const lowStockProducts = preferences.low_stock_enabled
+    ? products.filter(product => product.low_stock && Number(product.minimum_quantity) > 0)
+    : [];
+  const actionableRestock = preferences.restock_enabled
+    ? restockEstimates.filter(item => item.status !== "adequate")
+    : [];
 
   return <section className="pantry-panel">
     <div className="section-heading planning-subheading">
@@ -168,6 +229,19 @@ export function PantryPanel() {
       <label>Local<input maxLength={80} value={location} onChange={e=>setLocation(e.target.value)} placeholder="Ex.: Armário"/></label>
       <button className="primary-button" disabled={busy || !name.trim()}>＋ Adicionar produto</button>
     </form>
+    <section className="pantry-notification-settings">
+      <header><strong>Preferências de alertas</strong><span>Os avisos são exibidos dentro do SFI.</span></header>
+      <form onSubmit={saveNotificationPreferences}>
+        <label><input type="checkbox" checked={preferences.low_stock_enabled} onChange={e=>setPreferences(v=>({...v,low_stock_enabled:e.target.checked}))}/> Estoque mínimo</label>
+        <label><input type="checkbox" checked={preferences.expiry_enabled} onChange={e=>setPreferences(v=>({...v,expiry_enabled:e.target.checked}))}/> Validade de lotes</label>
+        <label><input type="checkbox" checked={preferences.restock_enabled} onChange={e=>setPreferences(v=>({...v,restock_enabled:e.target.checked}))}/> Estimativa de reposição</label>
+        <label>Alertar validade em até (dias)<input type="number" min="1" max="365" value={preferences.expiry_window_days} onChange={e=>setPreferences(v=>({...v,expiry_window_days:Number(e.target.value)}))}/></label>
+        <label>Histórico de consumo (dias)<input type="number" min="7" max="180" value={preferences.consumption_window_days} onChange={e=>setPreferences(v=>({...v,consumption_window_days:Number(e.target.value)}))}/></label>
+        <label>Prazo de reposição (dias)<input type="number" min="1" max="90" value={preferences.lead_time_days} onChange={e=>setPreferences(v=>({...v,lead_time_days:Number(e.target.value)}))}/></label>
+        <label>Estoque desejado (dias)<input type="number" min="1" max="180" value={preferences.target_stock_days} onChange={e=>setPreferences(v=>({...v,target_stock_days:Number(e.target.value)}))}/></label>
+        <button className="secondary-button" disabled={settingsBusy}>Salvar preferências</button>
+      </form>
+    </section>
     {lowStockProducts.length > 0 && <section className="pantry-alerts pantry-low-stock-alerts" aria-label="Alertas de estoque mínimo">
       <header><strong>Estoque abaixo do mínimo</strong><span>{lowStockProducts.length} {lowStockProducts.length === 1 ? "produto precisa" : "produtos precisam"} de reposição</span></header>
       {lowStockProducts.map(product=><article key={product.id}>
@@ -175,11 +249,24 @@ export function PantryPanel() {
         <span className="low-stock-value">{product.available_quantity} / {product.minimum_quantity} {unitLabels[product.base_unit]}</span>
       </article>)}
     </section>}
-    {alerts.length > 0 && <section className="pantry-alerts" aria-label="Alertas de validade">
-      <header><strong>Validade dos próximos 30 dias</strong><span>{alerts.length} {alerts.length === 1 ? "lote" : "lotes"} precisam de atenção</span></header>
+    {preferences.expiry_enabled && alerts.length > 0 && <section className="pantry-alerts" aria-label="Alertas de validade">
+      <header><strong>Validade dos próximos {preferences.expiry_window_days} dias</strong><span>{alerts.length} {alerts.length === 1 ? "lote" : "lotes"} precisam de atenção</span></header>
       {alerts.map(alert=><article key={alert.lot_id}>
         <div><strong>{alert.product_name}</strong><small>{alert.lot_code || "Lote sem código"} · {alert.quantity_remaining} {unitLabels[alert.base_unit]}</small></div>
         <span className={alert.status === "expired" ? "expired" : "expiring"}>{alert.status === "expired" ? "Vencido há " + Math.abs(alert.days_until_expiry) + (Math.abs(alert.days_until_expiry) === 1 ? " dia" : " dias") : alert.days_until_expiry === 0 ? "Vence hoje" : "Vence em " + alert.days_until_expiry + " dias"}</span>
+      </article>)}
+    </section>}
+    {preferences.restock_enabled && actionableRestock.length > 0 && <section className="pantry-alerts pantry-restock-alerts" aria-label="Estimativas de reposição">
+      <header><strong>Previsão de reposição</strong><span>Estimativa baseada no consumo registrado</span></header>
+      {actionableRestock.map(item=><article key={item.product_id}>
+        <div><strong>{item.product_name}</strong><small>
+          {item.status === "insufficient_history"
+            ? "Sem histórico de consumo suficiente para estimar a reposição"
+            : `Consumo médio: ${item.average_daily_consumption} ${unitLabels[item.base_unit]}/dia · estoque para ${item.days_until_stockout} dias`}
+        </small></div>
+        <span className={item.status === "reorder_now" ? "expired" : "expiring"}>
+          {item.status === "reorder_now" ? `Repor agora: ${item.recommended_quantity} ${unitLabels[item.base_unit]}` : item.status === "upcoming" ? `Repor ${item.recommended_quantity} ${unitLabels[item.base_unit]}` : "Sem estimativa"}
+        </span>
       </article>)}
     </section>}
     {!products.length ? <section className="empty-panel compact-empty"><p>Cadastre os produtos que deseja acompanhar. Depois, registre entradas com validade e consumo.</p></section> :

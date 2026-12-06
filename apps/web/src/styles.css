@@ -66,7 +66,7 @@
 .shopping-budget-form button{min-height:38px}
 .shopping-budget-form small{font-size:11px}
 .shopping-price-hint{flex:1 0 100%;color:var(--muted);font-size:11px}
-@media(max-width:700px){.shopping-create-form,.shopping-item-form,.shopping-budget-form{align-items:stretch;flex-direction:column}.shopping-budget-form label{max-width:none}.shopping-item{align-items:flex-start;flex-direction:column}.shopping-item-actions{width:100%;flex-wrap:wrap}.shopping-item-actions input{flex:1}.shopping-totals{padding:12px}.shopping-totals strong{font-size:12px}}
+@media(max-width:700px){.shopping-create-form,.shopping-item-form,.shopping-budget-form{align-items:stretch;flex-direction:column}.shopping-budget-form label{max-width:none}.shopping-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.shopping-item{align-items:flex-start;flex-direction:column}.shopping-item-actions{width:100%;flex-wrap:wrap}.shopping-item-actions input{flex:1}.shopping-totals{padding:12px}.shopping-totals strong{font-size:12px}}
 
 .transaction-detail-content{display:grid;gap:12px}
 .transaction-detail-content>strong{font:800 25px Manrope}

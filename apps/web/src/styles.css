@@ -377,3 +377,22 @@ button,a{touch-action:manipulation}
 :root[data-theme=dark] .pantry-restock-alerts>header span,:root[data-theme=dark] .pantry-restock-alerts article small{color:#a9bfdc}
 @media(max-width:900px){.pantry-notification-settings form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.pantry-notification-settings form{grid-template-columns:1fr}.pantry-notification-settings label:has(input[type=checkbox]){min-height:28px}}
+
+
+/* Fiscal return review and quarantine workflow */
+.fiscal-return-review{display:grid;gap:10px;grid-column:1/-1;width:100%;margin-top:10px;padding:13px;border:1px solid var(--border);border-radius:11px;background:var(--surface-muted)}
+.fiscal-return-review-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fiscal-return-review-heading>strong{font-size:12px}
+.fiscal-return-state{padding:5px 8px;border-radius:999px;background:var(--surface);font-size:10px;font-weight:700}
+.fiscal-return-state.quarantined{color:#9a6415}
+.fiscal-return-state.restocked{color:var(--success)}
+.fiscal-return-state.discarded{color:#b64b43}
+.fiscal-return-review-form,.fiscal-return-resolution{display:grid;gap:10px}
+.fiscal-return-review-form label,.fiscal-return-resolution label{display:grid;gap:5px;color:var(--muted);font-size:11px;font-weight:700}
+.fiscal-return-review-form input,.fiscal-return-review-form select,.fiscal-return-resolution input,.fiscal-return-resolution select{width:100%;min-width:0;min-height:39px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:11px}
+.fiscal-return-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.fiscal-return-review-summary{margin:0;color:var(--muted);font-size:11px;line-height:1.5}
+.fiscal-return-checkbox{display:flex!important;align-items:center;gap:8px;min-height:28px}
+.fiscal-return-checkbox input{width:16px!important;min-height:16px!important;accent-color:var(--primary)}
+.fiscal-return-review button{justify-self:start;min-height:38px}
+@media(max-width:700px){.fiscal-return-fields{grid-template-columns:1fr}.fiscal-return-review button{width:100%}}

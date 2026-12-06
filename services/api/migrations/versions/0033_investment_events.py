@@ -128,7 +128,7 @@ def downgrade() -> None:
     )
     op.drop_table("investment_events")
     op.drop_constraint(
-        "ck_investment_positions_quantity_positive",
+        "ck_investment_positions_quantity_nonnegative",
         "investment_positions",
         type_="check",
     )

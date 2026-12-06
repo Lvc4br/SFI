@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
+from sfi_api.models.catalog import CatalogProductVariant
 from sfi_api.models.finance import Account, Category, Transaction
 from sfi_api.models.shopping import ShoppingList, ShoppingListItem
 from sfi_api.models.user import User
@@ -90,6 +91,34 @@ async def _owned_item(
     return item
 
 
+async def _validate_catalog_mapping(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    product_id: uuid.UUID | None,
+    variant_id: uuid.UUID | None,
+) -> None:
+    if product_id is None and variant_id is None:
+        return
+    if product_id is None or variant_id is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Selecione o produto e a apresentação do catálogo juntos.",
+        )
+    variant = await session.scalar(
+        select(CatalogProductVariant).where(
+            CatalogProductVariant.id == variant_id,
+            CatalogProductVariant.product_id == product_id,
+            CatalogProductVariant.user_id == user_id,
+            CatalogProductVariant.is_active.is_(True),
+        )
+    )
+    if variant is None:
+        raise HTTPException(
+            status_code=422,
+            detail="A apresentação selecionada não pertence ao produto do seu catálogo.",
+        )
+
+
 @router.post(
     "/shopping-lists",
     response_model=ShoppingListResponse,
@@ -168,6 +197,12 @@ async def add_shopping_item(
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> ShoppingItemResponse:
     await _owned_list(session, list_id, user.id)
+    await _validate_catalog_mapping(
+        session,
+        user.id,
+        payload.catalog_product_id,
+        payload.catalog_variant_id,
+    )
     if payload.category_id is not None:
         category = await session.scalar(
             select(Category).where(
@@ -203,6 +238,12 @@ async def update_shopping_item(
     if item.is_completed:
         raise HTTPException(status_code=409, detail="Uma compra concluída não pode ser alterada.")
     updates = payload.model_dump(exclude_unset=True)
+    await _validate_catalog_mapping(
+        session,
+        user.id,
+        updates.get("catalog_product_id", item.catalog_product_id),
+        updates.get("catalog_variant_id", item.catalog_variant_id),
+    )
     if "category_id" in updates and updates["category_id"] is not None:
         category = await session.scalar(
             select(Category).where(

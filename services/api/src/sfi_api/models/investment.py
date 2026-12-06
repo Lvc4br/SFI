@@ -36,6 +36,8 @@ class InvestmentPosition(Base):
         UniqueConstraint("user_id", "idempotency_key", name="uq_investment_positions_idempotency"),
         CheckConstraint("quantity >= 0", name="ck_investment_positions_quantity_nonnegative"),
         CheckConstraint("average_cost_unit >= 0", name="ck_investment_positions_cost_nonnegative"),
+        CheckConstraint("initial_quantity > 0", name="ck_investment_positions_initial_quantity_positive"),
+        CheckConstraint("initial_average_cost_unit >= 0", name="ck_investment_positions_initial_cost_nonnegative"),
         CheckConstraint("current_price_unit >= 0", name="ck_investment_positions_price_nonnegative"),
         CheckConstraint(
             "asset_type IN ('stock','etf','reit','fixed_income','fund','crypto','other')",

@@ -15,7 +15,7 @@ depends_on = None
 
 def upgrade() -> None:
     op.drop_constraint(
-        "ck_investment_positions_quantity_nonnegative",
+        "ck_investment_positions_quantity_positive",
         "investment_positions",
         type_="check",
     )
@@ -128,7 +128,7 @@ def downgrade() -> None:
     )
     op.drop_table("investment_events")
     op.drop_constraint(
-        "ck_investment_positions_quantity_nonnegative",
+        "ck_investment_positions_quantity_positive",
         "investment_positions",
         type_="check",
     )

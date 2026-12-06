@@ -13,9 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
 from sfi_api.models.debt_goal_patrimony import PatrimonyItem
-from sfi_api.models.investment import InvestmentPosition, InvestmentValuation
+from sfi_api.models.finance import Transaction
+from sfi_api.models.investment import InvestmentEvent, InvestmentPosition, InvestmentValuation
 from sfi_api.models.user import User
 from sfi_api.schemas.investment import (
+    InvestmentEventCreate,
+    InvestmentEventResponse,
     InvestmentPositionCreate,
     InvestmentPositionResponse,
     InvestmentPriceUpdate,
@@ -343,3 +346,197 @@ async def list_investment_valuations(
         .limit(limit)
     )
     return [InvestmentValuationResponse.model_validate(item) for item in rows.all()]
+
+
+@router.post(
+    "/{position_id}/events",
+    response_model=InvestmentEventResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_investment_event(
+    position_id: uuid.UUID,
+    payload: InvestmentEventCreate,
+    response: Response,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> InvestmentEventResponse:
+    position = await session.scalar(
+        select(InvestmentPosition)
+        .where(
+            InvestmentPosition.id == position_id,
+            InvestmentPosition.user_id == user.id,
+        )
+        .with_for_update()
+    )
+    if position is None:
+        raise HTTPException(status_code=404, detail="Posição de investimento não encontrada.")
+
+    request_hash = _payload_hash(
+        payload.model_dump(mode="json", exclude={"idempotency_key"})
+    )
+    existing = await session.scalar(
+        select(InvestmentEvent).where(
+            InvestmentEvent.user_id == user.id,
+            InvestmentEvent.idempotency_key == payload.idempotency_key,
+        )
+    )
+    if existing is not None:
+        if existing.request_hash != request_hash:
+            raise HTTPException(
+                status_code=409,
+                detail="Chave de idempotência reutilizada com outros dados.",
+            )
+        response.status_code = status.HTTP_200_OK
+        return InvestmentEventResponse.model_validate(existing)
+
+    gross_amount = payload.gross_amount
+    if gross_amount is None:
+        raise HTTPException(status_code=422, detail="Informe o valor bruto do evento.")
+    net_amount = (
+        gross_amount + payload.fees + payload.taxes
+        if payload.event_type == "purchase"
+        else gross_amount - payload.fees - payload.taxes
+    )
+    if net_amount < 0 or net_amount > MAX_PATRIMONY_VALUE:
+        raise HTTPException(status_code=422, detail="O valor líquido do evento está fora do limite suportado.")
+
+    if payload.transaction_id is not None:
+        transaction = await session.scalar(
+            select(Transaction)
+            .where(
+                Transaction.id == payload.transaction_id,
+                Transaction.user_id == user.id,
+            )
+            .with_for_update()
+        )
+        if transaction is None:
+            raise HTTPException(status_code=404, detail="Transação financeira vinculada não encontrada.")
+        expected_type = "expense" if payload.event_type == "purchase" else "income"
+        if (
+            transaction.transaction_type != expected_type
+            or transaction.currency != position.currency
+            or transaction.amount != net_amount
+            or transaction.transfer_id is not None
+            or transaction.transfer_reversal_id is not None
+            or transaction.reversal_of_transaction_id is not None
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="A transação vinculada precisa corresponder ao tipo, moeda e valor líquido do evento.",
+            )
+        reversed_transaction = await session.scalar(
+            select(Transaction.id).where(
+                Transaction.reversal_of_transaction_id == transaction.id
+            )
+        )
+        if reversed_transaction is not None:
+            raise HTTPException(status_code=422, detail="Não é possível vincular uma transação já estornada.")
+        linked_event = await session.scalar(
+            select(InvestmentEvent.id).where(
+                InvestmentEvent.user_id == user.id,
+                InvestmentEvent.transaction_id == transaction.id,
+            )
+        )
+        if linked_event is not None:
+            raise HTTPException(status_code=409, detail="Esta transação já está vinculada a outro evento de investimento.")
+
+    realized_gain = None
+    if payload.event_type == "purchase":
+        if payload.quantity is None:
+            raise HTTPException(status_code=422, detail="Compra exige quantidade.")
+        old_cost = position.quantity * position.average_cost_unit
+        acquisition_cost = net_amount
+        new_quantity = position.quantity + payload.quantity
+        if new_quantity <= 0:
+            raise HTTPException(status_code=422, detail="A quantidade resultante da compra é inválida.")
+        position.average_cost_unit = (
+            (old_cost + acquisition_cost) / new_quantity
+        ).quantize(Decimal("0.00000001"), rounding=ROUND_HALF_UP)
+        position.quantity = new_quantity
+    elif payload.event_type == "sale":
+        if payload.quantity is None:
+            raise HTTPException(status_code=422, detail="Venda exige quantidade.")
+        if payload.quantity > position.quantity:
+            raise HTTPException(status_code=422, detail="A venda excede a quantidade disponível na posição.")
+        cost_of_sold = _money_amount(payload.quantity * position.average_cost_unit)
+        realized_gain = _money_amount(net_amount - cost_of_sold)
+        position.quantity -= payload.quantity
+
+    if payload.event_type in {"purchase", "sale"}:
+        position.updated_at = datetime.now(UTC)
+        patrimony_item = await session.scalar(
+            select(PatrimonyItem)
+            .where(
+                PatrimonyItem.id == position.patrimony_item_id,
+                PatrimonyItem.user_id == user.id,
+            )
+            .with_for_update()
+        )
+        if patrimony_item is None:
+            raise HTTPException(status_code=409, detail="O vínculo patrimonial da posição não está disponível.")
+        patrimony_item.current_value = _money_amount(
+            position.quantity * position.current_price_unit
+        )
+        patrimony_item.updated_at = datetime.now(UTC)
+
+    event = InvestmentEvent(
+        user_id=user.id,
+        position_id=position.id,
+        event_type=payload.event_type,
+        quantity=payload.quantity,
+        unit_price=payload.unit_price,
+        gross_amount=gross_amount,
+        fees=payload.fees,
+        taxes=payload.taxes,
+        net_amount=net_amount,
+        realized_gain=realized_gain,
+        transaction_id=payload.transaction_id,
+        occurred_at=payload.occurred_at,
+        source=payload.source,
+        notes=payload.notes,
+        idempotency_key=payload.idempotency_key,
+        request_hash=request_hash,
+    )
+    session.add(event)
+    try:
+        await session.commit()
+        await session.refresh(event)
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Conflito ao registrar o evento de investimento.") from None
+    return InvestmentEventResponse.model_validate(event)
+
+
+@router.get(
+    "/{position_id}/events",
+    response_model=list[InvestmentEventResponse],
+)
+async def list_investment_events(
+    position_id: uuid.UUID,
+    limit: int = 120,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> list[InvestmentEventResponse]:
+    if not 1 <= limit <= 365:
+        raise HTTPException(status_code=422, detail="O limite deve ficar entre 1 e 365.")
+    position = await session.scalar(
+        select(InvestmentPosition.id).where(
+            InvestmentPosition.id == position_id,
+            InvestmentPosition.user_id == user.id,
+        )
+    )
+    if position is None:
+        raise HTTPException(status_code=404, detail="Posição de investimento não encontrada.")
+    rows = await session.scalars(
+        select(InvestmentEvent)
+        .where(
+            InvestmentEvent.position_id == position_id,
+            InvestmentEvent.user_id == user.id,
+        )
+        .order_by(
+            InvestmentEvent.occurred_at.desc(),
+            InvestmentEvent.created_at.desc(),
+        )
+        .limit(limit)
+    )
+    return [InvestmentEventResponse.model_validate(item) for item in rows.all()]

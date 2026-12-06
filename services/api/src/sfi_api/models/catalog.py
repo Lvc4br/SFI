@@ -113,8 +113,10 @@ class CatalogPriceObservation(Base):
         UniqueConstraint("id", "user_id", name="uq_catalog_prices_id_user"),
         UniqueConstraint("user_id", "fiscal_document_item_id", name="uq_catalog_prices_fiscal_item_user"),
         CheckConstraint(
-            "(source_type = 'manual' AND fiscal_document_item_id IS NULL) OR "
-            "(source_type = 'fiscal' AND fiscal_document_item_id IS NOT NULL)",
+            "(source_type = 'manual' AND fiscal_document_item_id IS NULL "
+            "AND source_quantity IS NULL AND source_unit IS NULL) OR "
+            "(source_type = 'fiscal' AND fiscal_document_item_id IS NOT NULL "
+            "AND source_quantity IS NOT NULL AND source_unit IS NOT NULL)",
             name="ck_catalog_prices_source_reference",
         ),
         CheckConstraint("source_type IN ('manual','fiscal')", name="ck_catalog_prices_source_type"),
@@ -155,6 +157,7 @@ class CatalogPriceObservation(Base):
         String(12), default="manual", server_default="manual", nullable=False
     )
     fiscal_document_item_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
+    source_quantity: Mapped[Decimal | None] = mapped_column(Numeric(28, 4))
     source_unit: Mapped[str | None] = mapped_column(String(8))
     note: Mapped[str | None] = mapped_column(String(240))
     created_at: Mapped[datetime] = mapped_column(

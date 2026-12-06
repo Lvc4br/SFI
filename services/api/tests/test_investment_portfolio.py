@@ -38,10 +38,10 @@ def test_create_position_links_patrimony_and_calculates_nominal_result(test_clie
     )
     assert response.status_code == 201
     data = response.json()
-    assert data["cost_basis"] == "200.0000000000000000"
-    assert data["market_value"] == "250.0000000000000000"
-    assert data["unrealized_gain"] == "50.0000000000000000"
-    assert data["unrealized_return_percent"] == "25.00000000000000000000000000"
+    assert data["cost_basis"] == "200.00"
+    assert data["market_value"] == "250.00"
+    assert data["unrealized_gain"] == "50.00"
+    assert data["unrealized_return_percent"] == "25.00"
 
     positions = test_client.get("/api/v1/wealth/investments", headers=headers)
     assert positions.status_code == 200
@@ -114,7 +114,7 @@ def test_price_updates_keep_history_and_do_not_replace_newer_valuation(test_clie
 
     positions = test_client.get("/api/v1/wealth/investments", headers=headers)
     assert positions.json()[0]["current_price_unit"] == "30.00000000"
-    assert positions.json()[0]["market_value"] == "300.0000000000000000"
+    assert positions.json()[0]["market_value"] == "300.00"
 
     history = test_client.get(
         f"/api/v1/wealth/investments/{position_id}/valuations?limit=10",

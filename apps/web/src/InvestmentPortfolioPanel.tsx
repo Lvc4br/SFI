@@ -348,7 +348,7 @@ export function InvestmentPortfolioPanel({
             <div><span>Real · IPCA</span><strong>{xirrLabel(item.real_xirr_percent)}</strong><small>{performanceStatusLabel(item.real_status)}{item.real_as_of_date ? " · até " + dateLabel(item.real_as_of_date + "T12:00:00") : ""}{item.ipca_series_code ? " · SGS " + item.ipca_series_code : ""}</small></div>
           </div>
         ))}
-        <p className="field-hint">A rentabilidade real usa IPCA mensal e tem defasagem de publicação. Valores indisponíveis indicam dados insuficientes, preço desatualizado ou solução matemática ambígua.</p>
+        <p className="field-hint">A rentabilidade real usa IPCA mensal e tem defasagem de publicação. Atualize a série IPCA na seção Economia para habilitar o cálculo. Valores indisponíveis indicam dados insuficientes, preço desatualizado ou solução matemática ambígua.</p>
       </section>
       <p className="field-hint">Os valores são referências informadas pelo usuário. Não representam cotação ao vivo, recomendação de investimento ou ordem enviada a uma corretora. A posição fica vinculada ao patrimônio para não duplicar o valor total.</p>
     </section>

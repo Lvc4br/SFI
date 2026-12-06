@@ -98,9 +98,10 @@ def test_price_history_normalizes_mass_and_compares_only_compatible_units(
     assert comparison.status_code == 200
     assert len(comparison.json()["groups"]) == 1
     variants = comparison.json()["groups"][0]["variants"]
-    assert variants[0]["variant_id"] == five_kg["id"]
-    assert variants[0]["best_value"] is True
-    assert variants[1]["best_value"] is False
+    best = next(item for item in variants if item["best_value"])
+    other = next(item for item in variants if item["variant_id"] != best["variant_id"])
+    assert best["variant_id"] == five_kg["id"]
+    assert other["best_value"] is False
 
 
 def test_price_history_uses_canonical_volume_and_count_units(

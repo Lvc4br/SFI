@@ -27,7 +27,7 @@ def upgrade() -> None:
     )
     op.execute("""
         UPDATE investment_positions
-        SET tracking_start_date = created_at::date,
+        SET tracking_start_date = CURRENT_DATE,
             initial_quantity = quantity,
             initial_average_cost_unit = average_cost_unit
     """)

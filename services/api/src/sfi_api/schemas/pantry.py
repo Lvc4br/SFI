@@ -287,7 +287,7 @@ class FiscalReturnReviewInput(BaseModel):
     lot_mode: Literal["original", "new"] | None = None
     expires_on: date | None = None
     expiry_verified: bool = False
-    lot_code: str | None = Field(default=None, max_length=80)
+    lot_code: str | None = Field(default=None, max_length=60)
     note: str | None = Field(default=None, max_length=240)
 
     @field_validator("received_at")
@@ -340,7 +340,7 @@ class FiscalReturnResolveInput(BaseModel):
     lot_mode: Literal["original", "new"] | None = None
     expires_on: date | None = None
     expiry_verified: bool = False
-    lot_code: str | None = Field(default=None, max_length=80)
+    lot_code: str | None = Field(default=None, max_length=60)
     note: str | None = Field(default=None, max_length=240)
 
     @field_validator("lot_code", "note")

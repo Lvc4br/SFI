@@ -265,7 +265,7 @@ export function PantryPanel() {
             : `Consumo médio: ${item.average_daily_consumption} ${unitLabels[item.base_unit]}/dia · estoque para ${item.days_until_stockout} dias`}
         </small></div>
         <span className={item.status === "reorder_now" ? "expired" : "expiring"}>
-          {item.status === "reorder_now" ? "Repor agora" : item.status === "upcoming" ? `Repor ${item.recommended_quantity} ${unitLabels[item.base_unit]}` : "Sem estimativa"}
+          {item.status === "reorder_now" ? `Repor agora: ${item.recommended_quantity} ${unitLabels[item.base_unit]}` : item.status === "upcoming" ? `Repor ${item.recommended_quantity} ${unitLabels[item.base_unit]}` : "Sem estimativa"}
         </span>
       </article>)}
     </section>}

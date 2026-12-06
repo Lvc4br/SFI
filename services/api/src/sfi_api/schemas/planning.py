@@ -117,6 +117,7 @@ class ShoppingListResponse(BaseModel):
     created_at: datetime
     estimated_total: Decimal
     actual_total: Decimal
+    projected_total: Decimal
     budget_limit: Decimal | None
     budget_remaining: Decimal | None
     is_over_budget: bool

@@ -17,6 +17,7 @@ class InvestmentPositionCreate(BaseModel):
     market: str | None = Field(default=None, max_length=60)
     currency: str = Field(default="BRL", pattern=r"^[A-Z]{3}$")
     quantity: Decimal = Field(gt=0, max_digits=24, decimal_places=8)
+    tracking_start_date: date
     average_cost_unit: Decimal = Field(ge=0, max_digits=20, decimal_places=8)
     current_price_unit: Decimal = Field(ge=0, max_digits=20, decimal_places=8)
     price_date: date
@@ -74,6 +75,7 @@ class InvestmentPositionResponse(BaseModel):
     market: str | None
     currency: str
     quantity: Decimal
+    tracking_start_date: date
     average_cost_unit: Decimal
     current_price_unit: Decimal
     price_date: date

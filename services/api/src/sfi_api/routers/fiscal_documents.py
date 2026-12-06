@@ -206,20 +206,31 @@ async def _detail(session: AsyncSession, document: FiscalDocument) -> FiscalDocu
         ).order_by(FiscalDocumentItem.line_number)
     )
     items = rows.all()
-    imported_ids: set[uuid.UUID] = set()
+    stock_in_ids: set[uuid.UUID] = set()
+    stock_out_ids: set[uuid.UUID] = set()
     if items:
-        imported = await session.scalars(
-            select(PantryOperation.fiscal_document_item_id).where(
+        stock_rows = await session.execute(
+            select(
+                PantryOperation.fiscal_document_item_id,
+                PantryOperation.operation_type,
+            ).where(
                 PantryOperation.user_id == document.user_id,
                 PantryOperation.fiscal_document_item_id.in_([item.id for item in items]),
             )
         )
-        imported_ids = {item_id for item_id in imported.all() if item_id is not None}
+        for item_id, operation_type in stock_rows.all():
+            if item_id is None:
+                continue
+            if operation_type == "in":
+                stock_in_ids.add(item_id)
+            elif operation_type == "out":
+                stock_out_ids.add(item_id)
     data = FiscalDocumentResponse.model_validate(document).model_dump()
     item_data = []
     for item in items:
         row = FiscalDocumentItemResponse.model_validate(item).model_dump()
-        row["stock_imported"] = item.id in imported_ids
+        row["stock_imported"] = item.id in stock_in_ids
+        row["stock_consumed"] = item.id in stock_out_ids
         item_data.append(row)
     price_recorded_ids: set[uuid.UUID] = set()
     if items:

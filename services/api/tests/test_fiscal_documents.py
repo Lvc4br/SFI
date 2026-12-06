@@ -807,3 +807,132 @@ def test_fiscal_return_review_quarantine_partial_limits_and_restock_idempotency(
         },
     )
     assert over_return.status_code == 409
+
+
+def test_fiscal_return_new_lot_for_multi_lot_sale_and_discard_without_stock_entry(
+    test_client: TestClient,
+) -> None:
+    headers = register(test_client, "fiscal-return-new-lot@example.com")
+    account_id = create_account(test_client, headers)
+    income_category_id = create_category(test_client, headers, "income")
+    product = create_pantry_product(test_client, headers)
+
+    first_stock = test_client.post(
+        f"/api/v1/pantry/products/{product['id']}/stock-in",
+        headers=headers,
+        json={
+            "quantity": "1.000",
+            "unit": "un",
+            "expires_on": "2027-01-01",
+            "lot_code": "SALE-LOT-A",
+            "idempotency_key": "fiscal-return-sale-lot-a",
+            "occurred_at": "2026-11-01T12:00:00+00:00",
+        },
+    )
+    second_stock = test_client.post(
+        f"/api/v1/pantry/products/{product['id']}/stock-in",
+        headers=headers,
+        json={
+            "quantity": "1.000",
+            "unit": "un",
+            "expires_on": "2027-02-01",
+            "lot_code": "SALE-LOT-B",
+            "idempotency_key": "fiscal-return-sale-lot-b",
+            "occurred_at": "2026-11-02T12:00:00+00:00",
+        },
+    )
+    assert first_stock.status_code == second_stock.status_code == 200
+
+    original = upload(
+        test_client,
+        headers,
+        nfe_xml(
+            access_key="62345678901234567890123456789012345678901234",
+            quantity="2.0000",
+            amount="90.00",
+        ),
+    ).json()
+    confirmed = test_client.post(
+        f"/api/v1/fiscal-documents/{original['id']}/confirm",
+        headers=headers,
+        json={
+            "account_id": account_id,
+            "category_id": income_category_id,
+            "transaction_type": "income",
+        },
+    )
+    assert confirmed.status_code == 200
+    original_item_id = original["items"][0]["id"]
+    consumed = test_client.post(
+        f"/api/v1/pantry/fiscal-items/{original_item_id}/consume",
+        headers=headers,
+        json={"product_id": product["id"], "unit": "un"},
+    )
+    assert consumed.status_code == 200
+    assert consumed.json()["available_quantity"] == "0.000"
+
+    returned = upload(
+        test_client,
+        headers,
+        nfe_xml(
+            access_key="72345678901234567890123456789012345678901234",
+            quantity="1.0000",
+            purpose_code="4",
+            referenced_access_key=original["access_key"],
+        ),
+    ).json()
+    restocked = test_client.post(
+        f"/api/v1/pantry/fiscal-return-items/{returned['items'][0]['id']}/review",
+        headers=headers,
+        json={
+            "original_document_item_id": original_item_id,
+            "unit": "un",
+            "decision": "restocked",
+            "received_at": "2026-12-06T16:00:00+00:00",
+            "lot_mode": "new",
+            "lot_code": "RETURN-LOT-001",
+            "expires_on": "2027-06-01",
+            "expiry_verified": True,
+        },
+    )
+    assert restocked.status_code == 201, restocked.json()
+    assert restocked.json()["decision"] == "restocked"
+    assert restocked.json()["target_lot_id"] not in {
+        first_stock.json()["lots"][0]["id"],
+        second_stock.json()["lots"][0]["id"],
+    }
+    current = test_client.get("/api/v1/pantry/products", headers=headers)
+    assert current.status_code == 200
+    assert current.json()[0]["available_quantity"] == "1.000"
+    assert any(
+        lot["lot_code"] == "RETURN-LOT-001" and lot["expires_on"] == "2027-06-01"
+        for lot in current.json()[0]["lots"]
+    )
+
+    discarded_document = upload(
+        test_client,
+        headers,
+        nfe_xml(
+            access_key="82345678901234567890123456789012345678901234",
+            quantity="1.0000",
+            purpose_code="4",
+            referenced_access_key=original["access_key"],
+        ),
+    ).json()
+    discarded = test_client.post(
+        f"/api/v1/pantry/fiscal-return-items/{discarded_document['items'][0]['id']}/review",
+        headers=headers,
+        json={
+            "original_document_item_id": original_item_id,
+            "unit": "un",
+            "decision": "discarded",
+            "received_at": "2026-12-06T17:00:00+00:00",
+            "note": "Produto danificado e impróprio para revenda.",
+        },
+    )
+    assert discarded.status_code == 201, discarded.json()
+    assert discarded.json()["decision"] == "discarded"
+    assert discarded.json()["target_lot_id"] is None
+    current_after_discard = test_client.get("/api/v1/pantry/products", headers=headers)
+    assert current_after_discard.status_code == 200
+    assert current_after_discard.json()[0]["available_quantity"] == "1.000"

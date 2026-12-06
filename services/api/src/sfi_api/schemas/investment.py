@@ -67,7 +67,7 @@ class InvestmentPriceUpdate(BaseModel):
 
 class InvestmentPositionResponse(BaseModel):
     id: UUID
-    patrimony_item_id: uuid.UUID
+    patrimony_item_id: UUID
     name: str
     symbol: str | None
     asset_type: str
@@ -90,8 +90,8 @@ class InvestmentPositionResponse(BaseModel):
 
 class InvestmentValuationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    id: uuid.UUID
-    position_id: uuid.UUID
+    id: UUID
+    position_id: UUID
     unit_price: Decimal
     price_date: date
     source: str

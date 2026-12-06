@@ -576,3 +576,135 @@ def test_postgres_concurrent_login_rate_limit_is_atomic(postgres_test_runner):
         )
 
     postgres_test_runner(scenario)
+
+
+def test_postgres_concurrent_fiscal_returns_cannot_exceed_original_stock_exit(
+    postgres_test_runner,
+):
+    async def scenario(client, session_factory):
+        registered = await register(client, "pg-fiscal-return-race@example.com")
+        headers = {
+            "Authorization": f"Bearer {registered['access_token']}",
+            "X-Timezone": "America/Sao_Paulo",
+        }
+        account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Conta de vendas", "account_type": "checking"},
+        )
+        category = await client.post(
+            "/api/v1/finance/categories",
+            headers=headers,
+            json={"name": "Vendas", "category_type": "income"},
+        )
+        product = await client.post(
+            "/api/v1/pantry/products",
+            headers=headers,
+            json={"name": "Produto vendido", "base_unit": "un"},
+        )
+        assert account.status_code == category.status_code == product.status_code == 201
+        product_id = product.json()["id"]
+
+        stock = await client.post(
+            f"/api/v1/pantry/products/{product_id}/stock-in",
+            headers=headers,
+            json={
+                "quantity": "1.000",
+                "unit": "un",
+                "expires_on": "2027-12-01",
+                "lot_code": "PG-ORIGINAL-LOT",
+                "idempotency_key": "pg-fiscal-return-stock-001",
+                "occurred_at": "2026-12-01T12:00:00+00:00",
+            },
+        )
+        assert stock.status_code == 200
+
+        original_key = "12345678901234567890123456789012345678901234"
+
+        def fiscal_xml(access_key: str, purpose: str, reference: str | None = None):
+            ref = f"<NFref><refNFe>{reference}</refNFe></NFref>" if reference else ""
+            return f"""<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe">
+              <NFe><infNFe Id="NFe{access_key}" versao="4.00">
+                <ide><mod>55</mod><finNFe>{purpose}</finNFe>{ref}
+                  <dhEmi>2026-12-01T12:00:00-03:00</dhEmi><nNF>123</nNF><serie>1</serie>
+                </ide>
+                <emit><CNPJ>12345678000195</CNPJ><xNome>Loja de teste</xNome></emit>
+                <dest><CPF>12345678901</CPF><xNome>Comprador</xNome></dest>
+                <det nItem="1"><prod><cProd>SKU-1</cProd><xProd>Produto vendido</xProd>
+                  <uCom>UN</uCom><qCom>1.0000</qCom><vUnCom>10.00</vUnCom><vProd>10.00</vProd>
+                </prod></det>
+                <total><ICMSTot><vNF>10.00</vNF></ICMSTot></total>
+              </infNFe></NFe>
+            </nfeProc>""".encode()
+
+        original_response = await client.post(
+            "/api/v1/fiscal-documents/nfe",
+            params={"file_name": "original.xml"},
+            headers=headers,
+            content=fiscal_xml(original_key, "1"),
+        )
+        assert original_response.status_code == 201
+        original = original_response.json()
+        confirmed = await client.post(
+            f"/api/v1/fiscal-documents/{original['id']}/confirm",
+            headers=headers,
+            json={
+                "account_id": account.json()["id"],
+                "category_id": category.json()["id"],
+                "transaction_type": "income",
+            },
+        )
+        assert confirmed.status_code == 200
+        original_item_id = original["items"][0]["id"]
+        consumed = await client.post(
+            f"/api/v1/pantry/fiscal-items/{original_item_id}/consume",
+            headers=headers,
+            json={"product_id": product_id, "unit": "un"},
+        )
+        assert consumed.status_code == 200
+        assert consumed.json()["available_quantity"] == "0.000"
+
+        return_items = []
+        for access_key in (
+            "22345678901234567890123456789012345678901234",
+            "32345678901234567890123456789012345678901234",
+        ):
+            returned = await client.post(
+                "/api/v1/fiscal-documents/nfe",
+                params={"file_name": "devolucao.xml"},
+                headers=headers,
+                content=fiscal_xml(access_key, "4", original_key),
+            )
+            assert returned.status_code == 201
+            return_items.append(returned.json()["items"][0]["id"])
+
+        async def review(item_id: str, note: str):
+            return await client.post(
+                f"/api/v1/pantry/fiscal-return-items/{item_id}/review",
+                headers=headers,
+                json={
+                    "original_document_item_id": original_item_id,
+                    "unit": "un",
+                    "decision": "quarantined",
+                    "received_at": "2026-12-06T15:00:00+00:00",
+                    "note": note,
+                },
+            )
+
+        responses = await asyncio.gather(
+            review(return_items[0], "Primeira devolução em inspeção."),
+            review(return_items[1], "Segunda devolução em inspeção."),
+        )
+        assert sorted(response.status_code for response in responses) == [201, 409], [
+            response.status_code for response in responses
+        ]
+
+        history = await client.get("/api/v1/pantry/fiscal-returns", headers=headers)
+        assert history.status_code == 200
+        assert len(history.json()) == 1
+        assert history.json()[0]["decision"] == "quarantined"
+        products = await client.get("/api/v1/pantry/products", headers=headers)
+        assert products.status_code == 200
+        assert products.json()[0]["available_quantity"] == "0.000"
+
+    postgres_test_runner(scenario)

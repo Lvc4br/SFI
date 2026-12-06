@@ -102,7 +102,7 @@ class CatalogPriceObservation(Base):
                 "catalog_product_variants.user_id",
             ],
             name="fk_catalog_prices_variant_owner",
-            ondelete="RESTRICT",
+            ondelete="CASCADE",
         ),
         UniqueConstraint("id", "user_id", name="uq_catalog_prices_id_user"),
         CheckConstraint("purchase_quantity > 0", name="ck_catalog_prices_purchase_quantity_positive"),

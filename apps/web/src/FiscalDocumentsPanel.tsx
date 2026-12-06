@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { dateLabel, money, request } from "./api";
+import { FiscalReturnItemReview } from "./FiscalReturnItemReview";
 
 type Account = { id: string; name: string; account_type: string; currency: string };
 type Category = { id: string; name: string; category_type: string };
@@ -11,6 +12,18 @@ type FiscalItem = {
   ncm: string | null; cfop: string | null; unit: string | null;
   quantity: string; unit_price: string; total_amount: string; stock_imported: boolean;
   stock_consumed: boolean; price_recorded: boolean;
+};
+type FiscalReturnCandidate = {
+  original_document_item_id: string; line_number: number; description: string;
+  product_id: string; product_name: string; base_unit: PantryProduct["base_unit"];
+  original_quantity: string; already_returned: string; remaining_quantity: string;
+};
+type FiscalReturnReview = {
+  id: string; return_document_item_id: string; original_document_item_id: string;
+  product_id: string; target_lot_id: string | null;
+  decision: "quarantined" | "restocked" | "discarded"; quantity: string;
+  input_quantity: string; input_unit: PantryProduct["base_unit"]; review_note: string | null;
+  received_at: string; reviewed_at: string; resolved_at: string | null;
 };
 type FiscalDocument = {
   id: string; access_key: string; document_model: string; authorization_status: string | null;
@@ -41,6 +54,8 @@ export function FiscalDocumentsPanel({
   const [stockProductByItem, setStockProductByItem] = useState<Record<string, string>>({});
   const [stockUnitByItem, setStockUnitByItem] = useState<Record<string, PantryProduct["base_unit"] | "">>({});
   const [stockExpiryByItem, setStockExpiryByItem] = useState<Record<string, string>>({});
+  const [returnCandidatesByItem, setReturnCandidatesByItem] = useState<Record<string, FiscalReturnCandidate[]>>({});
+  const [returnReviews, setReturnReviews] = useState<FiscalReturnReview[]>([]);
   const [selected, setSelected] = useState<FiscalDocument | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [accountId, setAccountId] = useState("");
@@ -52,15 +67,31 @@ export function FiscalDocumentsPanel({
   const [message, setMessage] = useState("");
 
   const refresh = useCallback(async () => {
-    const [rows, products, catalog] = await Promise.all([
+    const [rows, products, catalog, reviews] = await Promise.all([
       request<FiscalDocument[]>("/fiscal-documents?status=all&limit=100"),
       request<PantryProduct[]>("/pantry/products"),
       request<CatalogProduct[]>("/catalog/products?limit=100"),
+      request<FiscalReturnReview[]>("/pantry/fiscal-returns"),
     ]);
     setDocuments(rows);
     setPantryProducts(products);
     setCatalogProducts(catalog);
+    setReturnReviews(reviews);
   }, []);
+
+  async function loadReturnCandidates(document: FiscalDocument) {
+    if (document.purpose_code !== "4") {
+      setReturnCandidatesByItem({});
+      return;
+    }
+    const rows = await Promise.all((document.items ?? []).map(async item => {
+      const candidates = await request<FiscalReturnCandidate[]>(
+        "/pantry/fiscal-return-items/" + item.id + "/candidates",
+      );
+      return [item.id, candidates] as const;
+    }));
+    setReturnCandidatesByItem(Object.fromEntries(rows));
+  }
 
   useEffect(() => {
     void refresh().catch(e => setError(e instanceof Error ? e.message : "Falha ao carregar notas fiscais."));
@@ -80,6 +111,7 @@ export function FiscalDocumentsPanel({
         { method: "POST", headers: { "Content-Type": "application/xml; charset=utf-8" }, body: xml },
       );
       setSelected(result);
+      await loadReturnCandidates(result);
       setFile(null);
       setMessage(result.purpose_code === "4"
         ? "Devolução fiscal identificada e vinculada à chave original. Aguarda o fluxo específico de revisão."
@@ -93,8 +125,11 @@ export function FiscalDocumentsPanel({
 
   async function openDocument(id: string) {
     setError("");
-    try { setSelected(await request<FiscalDocument>(`/fiscal-documents/${id}`)); }
-    catch (e) { setError(e instanceof Error ? e.message : "Não foi possível abrir a NF-e."); }
+    try {
+      const detail = await request<FiscalDocument>(`/fiscal-documents/${id}`);
+      setSelected(detail);
+      await loadReturnCandidates(detail);
+    } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível abrir a NF-e."); }
   }
 
   async function confirm() {
@@ -366,9 +401,20 @@ export function FiscalDocumentsPanel({
                       <button className="secondary-button" disabled={busy || !priceProductByItem[item.id] || !priceVariantByItem[item.id]} onClick={() => void mapPrice(item)}>Registrar preço no histórico</button>
                     </div>
               )}
+              {selected.status === "pending_review" && selected.purpose_code === "4" && (
+                <FiscalReturnItemReview
+                  item={item}
+                  candidates={returnCandidatesByItem[item.id] ?? []}
+                  review={returnReviews.find(row => row.return_document_item_id === item.id)}
+                  onRefresh={async () => {
+                    await refresh();
+                    await openDocument(selected.id);
+                  }}
+                />
+              )}
             </article>;
           })}</div>
-          {selected.status === "pending_review" && selected.purpose_code === "4" ? <p className="muted">Devolução fiscal identificada. A confirmação financeira comum está bloqueada; aguarde a associação ao documento e à saída original no fluxo de devoluções.</p> : selected.status === "pending_review" ? <>
+          {selected.status === "pending_review" && selected.purpose_code === "4" ? <p className="muted">Devolução fiscal identificada. A confirmação financeira comum permanece bloqueada. Revise cada item vinculando-o à saída original e decida entre quarentena, reintegração ou descarte.</p> : selected.status === "pending_review" ? <>
             <div className="fiscal-confirm-form">
               <label>Conta de pagamento<select value={accountId} onChange={e => setAccountId(e.target.value)}><option value="">Selecione</option>{eligibleAccounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
               <label>Tipo de movimentação<select value={transactionType} onChange={e => {setTransactionType(e.target.value as "expense" | "income");setCategoryId("");}}><option value="expense">Despesa</option><option value="income">Receita</option></select></label>

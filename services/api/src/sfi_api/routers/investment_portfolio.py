@@ -573,8 +573,12 @@ def _position_flows(
     position: InvestmentPosition,
     events: list[InvestmentEvent],
     end_date: date,
-) -> tuple[Decimal, list[CashFlow], str, date | None, int | None]:
+) -> tuple[Decimal, Decimal, list[CashFlow], Decimal, Decimal, int, str]:
     quantity = position.initial_quantity
+    average_cost = position.initial_average_cost_unit
+    realized_gain_total = Decimal("0.00")
+    income_total = Decimal("0.00")
+    events_count = 0
     flows = [
         CashFlow(
             position.tracking_start_date,
@@ -585,19 +589,43 @@ def _position_flows(
         event_date = event.occurred_at.date()
         if event_date < position.tracking_start_date or event_date > end_date:
             continue
+        events_count += 1
         if event.event_type == "purchase":
             if event.quantity is not None:
-                quantity += event.quantity
+                new_quantity = quantity + event.quantity
+                total_cost = quantity * average_cost + event.net_amount
+                average_cost = (
+                    total_cost / new_quantity
+                ).quantize(Decimal("0.00000001"), rounding=ROUND_HALF_UP)
+                quantity = new_quantity
             flows.append(CashFlow(event_date, -event.net_amount))
         elif event.event_type == "sale":
             if event.quantity is not None:
                 quantity -= event.quantity
+            realized_gain_total += event.realized_gain or Decimal("0.00")
             flows.append(CashFlow(event_date, event.net_amount))
         else:
+            income_total += event.net_amount
             flows.append(CashFlow(event_date, event.net_amount))
     if quantity < 0:
-        return quantity, flows, "inconsistent_position", None, None
-    return quantity, flows, "ready", None, None
+        return (
+            quantity,
+            average_cost,
+            flows,
+            realized_gain_total,
+            income_total,
+            events_count,
+            "inconsistent_position",
+        )
+    return (
+        quantity,
+        average_cost,
+        flows,
+        realized_gain_total,
+        income_total,
+        events_count,
+        "ready",
+    )
 
 
 def _terminal_value(

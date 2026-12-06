@@ -43,6 +43,8 @@ TENANT_TABLES = (
     "catalog_price_observations",
     "pantry_notification_preferences",
     "fiscal_return_reviews",
+    "investment_positions",
+    "investment_valuations",
 )
 
 

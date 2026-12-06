@@ -117,6 +117,7 @@ class PatrimonyItem(Base):
     __tablename__ = "patrimony_items"
     __table_args__ = (
         Index("ix_patrimony_items_user_valuation", "user_id", "valuation_date"),
+        UniqueConstraint("id", "user_id", name="uq_patrimony_items_id_user"),
         CheckConstraint("item_type IN ('asset','liability')", name="ck_patrimony_item_type"),
         CheckConstraint("current_value >= 0", name="ck_patrimony_value_nonnegative"),
     )

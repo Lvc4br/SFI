@@ -19,6 +19,7 @@ from sfi_api.models.bank_reconciliation import BankStatementEntry, BankStatement
 from sfi_api.models.debt_goal_patrimony import Debt, PatrimonyItem, SavingsGoal
 from sfi_api.models.finance import Account, CreditCard
 from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
+from sfi_api.models.investment import InvestmentPosition, InvestmentValuation
 from sfi_api.models.password_reset_token import PasswordResetToken
 from sfi_api.models.user import User
 
@@ -706,5 +707,57 @@ def test_postgres_concurrent_fiscal_returns_cannot_exceed_original_stock_exit(
         products = await client.get("/api/v1/pantry/products", headers=headers)
         assert products.status_code == 200
         assert products.json()[0]["available_quantity"] == "0.000"
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_rls_isolates_investment_positions_and_valuations(postgres_test_runner):
+    async def scenario(client, session_factory):
+        owner = await register(client, "pg-investment-owner@example.com")
+        other = await register(client, "pg-investment-other@example.com")
+        owner_headers = {"Authorization": f"Bearer {owner['access_token']}"}
+        other_headers = {"Authorization": f"Bearer {other['access_token']}"}
+
+        def payload(name: str, key: str):
+            return {
+                "name": name,
+                "symbol": None,
+                "asset_type": "other",
+                "currency": "BRL",
+                "quantity": "2.00000000",
+                "average_cost_unit": "10.00000000",
+                "current_price_unit": "12.00000000",
+                "price_date": "2026-12-04",
+                "price_source": "Manual",
+                "idempotency_key": key,
+            }
+
+        owner_position = await client.post(
+            "/api/v1/wealth/investments",
+            headers=owner_headers,
+            json=payload("Posição privada A", "pg-investment-position-owner-001"),
+        )
+        other_position = await client.post(
+            "/api/v1/wealth/investments",
+            headers=other_headers,
+            json=payload("Posição privada B", "pg-investment-position-other-001"),
+        )
+        assert owner_position.status_code == other_position.status_code == 201
+        assert len((await client.get("/api/v1/wealth/investments", headers=owner_headers)).json()) == 1
+        assert len((await client.get("/api/v1/wealth/investments", headers=other_headers)).json()) == 1
+
+        async with session_factory() as session:
+            await set_tenant_context(session, owner["user"]["id"])
+            positions = (await session.scalars(select(InvestmentPosition))).all()
+            valuations = (await session.scalars(select(InvestmentValuation))).all()
+            assert [str(row.id) for row in positions] == [owner_position.json()["id"]]
+            assert len(valuations) == 1
+            assert {str(row.user_id) for row in valuations} == {owner["user"]["id"]}
+
+        async with session_factory() as session:
+            positions = (await session.scalars(select(InvestmentPosition))).all()
+            valuations = (await session.scalars(select(InvestmentValuation))).all()
+            assert positions == []
+            assert valuations == []
 
     postgres_test_runner(scenario)

@@ -691,16 +691,28 @@ async def get_investment_performance(
         if position.currency == "BRL" and real_end_date is not None and position.tracking_start_date < real_end_date
     ]
     ipca_factors = None
-    if latest_ipca is not None and real_end_date is not None and eligible_real_starts:
-        earliest_start = min(eligible_real_starts)
-        ipca_factors = build_ipca_factors(
-            [
-                (row.observation_date, row.value)
-                for row in ipca_rows
-            ],
-            (earliest_start.year, earliest_start.month),
-            (real_end_date.year, real_end_date.month),
-        )
+    ipca_coverage_status = "ipca_incomplete"
+    if latest_ipca is not None and real_end_date is not None:
+        if not eligible_real_starts:
+            ipca_coverage_status = "insufficient_period"
+        else:
+            earliest_start = min(eligible_real_starts)
+            if (earliest_start.year, earliest_start.month) >= (
+                real_end_date.year,
+                real_end_date.month,
+            ):
+                ipca_coverage_status = "insufficient_period"
+            else:
+                ipca_factors = build_ipca_factors(
+                    [
+                        (row.observation_date, row.value)
+                        for row in ipca_rows
+                    ],
+                    (earliest_start.year, earliest_start.month),
+                    (real_end_date.year, real_end_date.month),
+                )
+                if ipca_factors is not None:
+                    ipca_coverage_status = "calculated"
 
     position_responses: list[InvestmentPositionPerformanceResponse] = []
     currency_data: dict[str, dict] = defaultdict(
@@ -762,7 +774,7 @@ async def get_investment_performance(
                 real_status = "insufficient_period"
                 currency_data[position.currency]["real_excluded"] += 1
             elif ipca_factors is None:
-                real_status = "ipca_incomplete"
+                real_status = ipca_coverage_status
                 currency_data[position.currency]["real_excluded"] += 1
             else:
                 real_quantity, real_base_flows, flow_status, _, _ = _position_flows(
@@ -827,7 +839,7 @@ async def get_investment_performance(
         if currency != "BRL":
             real_status = "unsupported_currency"
         elif ipca_factors is None:
-            real_status = "ipca_incomplete"
+            real_status = ipca_coverage_status
         elif data["real_included"] == 0:
             real_status = "no_valid_positions"
         elif data["real_excluded"] > 0 and real_status == "calculated":

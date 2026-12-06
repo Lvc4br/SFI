@@ -246,6 +246,7 @@ function App(){
   function selectShoppingCatalogProduct(productId:string){
     setShoppingCatalogProduct(productId);
     setShoppingCatalogVariant("");
+    setShoppingEstimate("");
     setShoppingPriceHint("");
     const product=catalogProducts.find(item=>item.id===productId);
     if(product)setShoppingItemName(product.name);
@@ -568,7 +569,7 @@ function App(){
                 <label>Nome do item<input value={shoppingItemName} onChange={e=>setShoppingItemName(e.target.value)} maxLength={120} placeholder="Nome do item" required/></label>
                 <label>Quantidade de embalagens<input value={shoppingQuantity} onChange={e=>setShoppingQuantity(e.target.value)} inputMode="decimal" placeholder="1" required/></label>
                 <label>Preço estimado por embalagem<input value={shoppingEstimate} onChange={e=>setShoppingEstimate(e.target.value)} inputMode="decimal" placeholder="Estimativa"/></label>
-                {shoppingPriceHint&&<small className="shopping-price-hint" role="status">{shoppingSuggestionBusy?"Consultando histórico...":shoppingPriceHint}</small>}
+                {(shoppingSuggestionBusy||shoppingPriceHint)&&<small className="shopping-price-hint" role="status">{shoppingSuggestionBusy?"Consultando histórico...":shoppingPriceHint}</small>}
                 <label>Categoria<select value={shoppingCategory} onChange={e=>setShoppingCategory(e.target.value)}><option value="">Sem categoria</option>{categories.filter(c=>c.category_type==="expense").map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
                 <button className="secondary-button" type="submit" disabled={shoppingBusy||Boolean(shoppingEditingItem&&shoppingEditingItem.shopping_list_id!==list.id)}>{shoppingEditingItem?.shopping_list_id===list.id?"Salvar alterações":"Adicionar item"}</button>{shoppingEditingItem?.shopping_list_id===list.id&&<button className="text-action" type="button" onClick={()=>{setShoppingEditingItem(null);setShoppingItemName("");setShoppingQuantity("1");setShoppingEstimate("");setShoppingCategory("")}}>Cancelar edição</button>}
               </form>

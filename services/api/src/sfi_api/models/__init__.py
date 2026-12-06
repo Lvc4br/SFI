@@ -5,6 +5,7 @@ from sfi_api.models.catalog import (
     CatalogProduct,
     CatalogProductVariant,
 )
+from sfi_api.models.economic_indicator import EconomicIndicatorObservation
 from sfi_api.models.debt_goal_patrimony import (
     Debt,
     DebtPayment,
@@ -54,6 +55,7 @@ __all__ = [
     "CreditCard",
     "FiscalDocument",
     "FiscalDocumentItem",
+    "EconomicIndicatorObservation",
     "CreditCardInvoice",
     "CreditCardInvoicePayment",
     "CreditCardInstallment",

@@ -45,6 +45,7 @@ TENANT_TABLES = (
     "fiscal_return_reviews",
     "investment_positions",
     "investment_valuations",
+    "investment_events",
 )
 
 

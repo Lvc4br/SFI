@@ -52,6 +52,7 @@ RLS_REQUIRED_TABLES = (
     "fiscal_return_reviews",
     "investment_positions",
     "investment_valuations",
+    "investment_events",
 )
 
 
@@ -191,7 +192,8 @@ async def check_database() -> bool:
                                  'pantry_products', 'pantry_lots',
                                  'pantry_operations', 'pantry_movements',
                                  'fiscal_return_reviews',
-                                 'investment_positions', 'investment_valuations'
+                                 'investment_positions', 'investment_valuations',
+                                 'investment_events'
                              )
                              AND c.relrowsecurity
                              AND c.relforcerowsecurity

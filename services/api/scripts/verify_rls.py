@@ -34,6 +34,8 @@ TENANT_TABLES = (
     "bank_statement_entries",
     "fiscal_documents",
     "fiscal_document_items",
+    "catalog_products",
+    "catalog_product_variants",
 )
 
 

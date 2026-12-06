@@ -158,6 +158,9 @@ export function InvestmentPortfolioPanel({
   useEffect(() => {
     let active = true;
     setLoading(true);
+    loadPerformance().catch(e => {
+      if (active) setError(e instanceof Error ? e.message : "Não foi possível calcular o desempenho.");
+    });
     request<Position[]>("/wealth/investments")
       .then(rows => {
         if (!active) return;

@@ -339,7 +339,7 @@ def test_fiscal_item_stock_import_requires_confirmed_expense_and_known_unit(
     assert blocked.status_code == 409
 
     account_id = create_account(test_client, headers)
-    category_id = create_category(test_client, headers)
+    category_id = create_category(test_client, headers, "income")
     income_document = upload(
         test_client,
         headers,

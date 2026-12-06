@@ -22,11 +22,11 @@ type Recurrence = {id:string;account_id:string;category_id:string|null;transacti
 type TransferHistory = {id:string;source_account_id:string;destination_account_id:string;amount:string;currency:string;description:string;occurred_at:string;created_at:string;is_reversed:boolean;reversal_id:string|null;reversed_at:string|null};
 type Forecast = {start_date:string;end_date:string;occurrences:{recurrence_id:string;account_id:string;account_name:string;category_id:string|null;transaction_type:"income"|"expense";amount:string;currency:string;description:string;due_date:string}[];totals_by_currency:{currency:string;income_total:string;expense_total:string;net_flow:string}[]};
 type Budget = {id:string;category_id:string;category_name:string;period:string;currency:string;limit_amount:string;spent_amount:string;remaining_amount:string;usage_percent:string;status:"within_limit"|"reached_limit"|"over_limit";created_at:string};
-type ShoppingItem = {id:string;shopping_list_id:string;category_id:string|null;catalog_product_id:string|null;catalog_variant_id:string|null;name:string;quantity:string;estimated_unit_price:string|null;actual_total:string|null;is_completed:boolean;expense_transaction_id:string|null;completed_at:string|null;created_at:string};
+type ShoppingItem = {id:string;shopping_list_id:string;category_id:string|null;catalog_product_id:string|null;catalog_variant_id:string|null;name:string;quantity:string;estimated_unit_price:string|null;target_unit_price:string|null;actual_total:string|null;is_completed:boolean;expense_transaction_id:string|null;completed_at:string|null;created_at:string};
 type CatalogVariant = {id:string;product_id:string;variant_name:string;package_quantity:string;package_unit:string;is_active:boolean};
 type CatalogProduct = {id:string;name:string;variants:CatalogVariant[]};
 type CatalogPriceSuggestion = {observation_count:number;median_package_price:string|null;latest_package_price:string|null};
-type ShoppingList = {id:string;name:string;created_at:string;estimated_total:string;actual_total:string;completed_items:number;items:ShoppingItem[]};
+type ShoppingList = {id:string;name:string;created_at:string;estimated_total:string;actual_total:string;budget_limit:string|null;budget_remaining:string|null;is_over_budget:boolean;completed_items:number;items:ShoppingItem[]};
 type TransactionPage = {items:Transaction[];total:number;limit:number;offset:number};
 type ManagementTarget = {kind:"account"|"category"|"budget";id:string;title:string;label:string;value:string};
 
@@ -53,14 +53,15 @@ function App(){
   const [transferOpen,setTransferOpen]=useState(false); const [transferSource,setTransferSource]=useState(""); const [transferDestination,setTransferDestination]=useState(""); const [transferAmount,setTransferAmount]=useState(""); const [transferDescription,setTransferDescription]=useState(""); const [transferError,setTransferError]=useState(""); const [transferSaving,setTransferSaving]=useState(false);
   const [recurrenceOpen,setRecurrenceOpen]=useState(false); const [recurrenceType,setRecurrenceType]=useState<"income"|"expense">("expense"); const [recurrenceAmount,setRecurrenceAmount]=useState(""); const [recurrenceDescription,setRecurrenceDescription]=useState(""); const [recurrenceAccount,setRecurrenceAccount]=useState(""); const [recurrenceCategory,setRecurrenceCategory]=useState(""); const [recurrenceFrequency,setRecurrenceFrequency]=useState<"weekly"|"monthly"|"yearly">("monthly"); const [recurrenceStart,setRecurrenceStart]=useState(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}); const [recurrenceError,setRecurrenceError]=useState(""); const [recurrenceSaving,setRecurrenceSaving]=useState(false);
   const [budgetOpen,setBudgetOpen]=useState(false); const [budgetCategory,setBudgetCategory]=useState(""); const [budgetLimit,setBudgetLimit]=useState(""); const [budgetError,setBudgetError]=useState(""); const [budgetSaving,setBudgetSaving]=useState(false);
-  const [shoppingLists,setShoppingLists]=useState<ShoppingList[]>([]); const [shoppingListName,setShoppingListName]=useState("");
+  const [shoppingLists,setShoppingLists]=useState<ShoppingList[]>([]); const [shoppingListName,setShoppingListName]=useState(""); const [shoppingListBudget,setShoppingListBudget]=useState("");
+  const [shoppingBudgetDrafts,setShoppingBudgetDrafts]=useState<Record<string,string>>({});
   const [catalogProducts,setCatalogProducts]=useState<CatalogProduct[]>([]);
   const [shoppingCatalogProduct,setShoppingCatalogProduct]=useState("");
   const [shoppingCatalogVariant,setShoppingCatalogVariant]=useState("");
   const [shoppingPriceHint,setShoppingPriceHint]=useState("");
   const [shoppingSuggestionBusy,setShoppingSuggestionBusy]=useState(false);
   const [shoppingItemName,setShoppingItemName]=useState(""); const [shoppingQuantity,setShoppingQuantity]=useState("1"); const [shoppingEditingItem,setShoppingEditingItem]=useState<ShoppingItem|null>(null);
-  const [shoppingEstimate,setShoppingEstimate]=useState(""); const [shoppingCategory,setShoppingCategory]=useState("");
+  const [shoppingEstimate,setShoppingEstimate]=useState(""); const [shoppingTargetPrice,setShoppingTargetPrice]=useState(""); const [shoppingCategory,setShoppingCategory]=useState("");
   const [shoppingAccount,setShoppingAccount]=useState(""); const [shoppingActualValues,setShoppingActualValues]=useState<Record<string,string>>({});
   const [shoppingError,setShoppingError]=useState(""); const [shoppingBusy,setShoppingBusy]=useState(false);
   const [detailTransaction,setDetailTransaction]=useState<Transaction|null>(null); const [detailBusy,setDetailBusy]=useState(false); const [detailError,setDetailError]=useState("");
@@ -115,7 +116,7 @@ function App(){
         request<ShoppingList[]>("/planning/shopping-lists"),
         request<CatalogProduct[]>("/catalog/products?limit=100")
       ]);
-      setSummary(s);setTransactions(t.items);setTransactionTotal(t.total);setActiveTransactionFilters("");setHasMore(t.offset+t.items.length<t.total);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingLists(sl);setCatalogProducts(cp);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
+      setSummary(s);setTransactions(t.items);setTransactionTotal(t.total);setActiveTransactionFilters("");setHasMore(t.offset+t.items.length<t.total);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingLists(sl);setShoppingBudgetDrafts(current=>{const next={...current};for(const list of sl)if(next[list.id]===undefined)next[list.id]=list.budget_limit??"";return next});setCatalogProducts(cp);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
     }catch(error){setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.")}
     finally{setDataBusy(false)}
   },[reportingBasis]);

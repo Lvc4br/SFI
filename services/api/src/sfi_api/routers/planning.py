@@ -50,21 +50,33 @@ async def _list_response(
         (item.actual_total or Decimal("0.00") for item in items if item.is_completed),
         Decimal("0.00"),
     )
+    projected = sum(
+        (
+            item.actual_total
+            if item.is_completed and item.actual_total is not None
+            else item.quantity * item.estimated_unit_price
+            for item in items
+            if (item.is_completed and item.actual_total is not None)
+            or (not item.is_completed and item.estimated_unit_price is not None)
+        ),
+        Decimal("0.00"),
+    )
     return ShoppingListResponse(
         id=shopping_list.id,
         name=shopping_list.name,
         created_at=shopping_list.created_at,
         estimated_total=estimated.quantize(Decimal("0.01")),
         actual_total=actual.quantize(Decimal("0.01")),
+        projected_total=projected.quantize(Decimal("0.01")),
         budget_limit=shopping_list.budget_limit,
         budget_remaining=(
-            (shopping_list.budget_limit - estimated).quantize(Decimal("0.01"))
+            (shopping_list.budget_limit - projected).quantize(Decimal("0.01"))
             if shopping_list.budget_limit is not None
             else None
         ),
         is_over_budget=(
             shopping_list.budget_limit is not None
-            and estimated > shopping_list.budget_limit
+            and projected > shopping_list.budget_limit
         ),
         completed_items=sum(1 for item in items if item.is_completed),
         items=[ShoppingItemResponse.model_validate(item) for item in items],

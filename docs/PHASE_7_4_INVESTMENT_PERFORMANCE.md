@@ -1,5 +1,7 @@
 # Fase 7.4 — Metodologia de desempenho nominal e real
 
+**Status:** integrada à `main` pela PR #107. Migration 0034 validada em PostgreSQL descartável; 211 testes API, Ruff, PostgreSQL/RLS, Web, Browser Session E2E e CodeQL aprovados. Nenhuma migration aplicada ao Neon.
+
 ## Objetivo
 
 Definir uma metodologia reproduzível para desempenho da carteira por posição e por moeda, usando os eventos manuais e as avaliações registradas. Não implementar indicadores de rentabilidade antes de cumprir os requisitos de dados desta especificação.

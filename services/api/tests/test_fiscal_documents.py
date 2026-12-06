@@ -391,3 +391,170 @@ def test_fiscal_item_stock_import_requires_confirmed_expense_and_known_unit(
         json={"product_id": product["id"], "unit": "un"},
     )
     assert overridden.status_code == 200, overridden.json()
+
+
+
+def test_confirmed_fiscal_revenue_item_can_consume_pantry_stock_idempotently(
+    test_client: TestClient,
+) -> None:
+    headers = register(test_client, "fiscal-stock-out@example.com")
+    account_id = create_account(test_client, headers)
+    income_category_id = create_category(test_client, headers, "income")
+    product = create_pantry_product(test_client, headers, "Produto vendido")
+
+    stocked = test_client.post(
+        f"/api/v1/pantry/products/{product['id']}/stock-in",
+        headers=headers,
+        json={
+            "quantity": "3.000",
+            "unit": "un",
+            "unit_cost": "10.0000",
+            "lot_code": "LOTE-VENDA",
+            "idempotency_key": "fiscal-stock-out-stock-in",
+            "occurred_at": "2026-11-14T12:00:00+00:00",
+        },
+    )
+    assert stocked.status_code == 200
+    assert stocked.json()["available_quantity"] == "3.000"
+
+    document = upload(
+        test_client,
+        headers,
+        nfe_xml(
+            access_key="42345678901234567890123456789012345678901234",
+            description="Produto vendido",
+            amount="45.00",
+        ),
+    ).json()
+    item_id = document["items"][0]["id"]
+    confirmed = test_client.post(
+        f"/api/v1/fiscal-documents/{document['id']}/confirm",
+        headers=headers,
+        json={
+            "account_id": account_id,
+            "category_id": income_category_id,
+            "transaction_type": "income",
+        },
+    )
+    assert confirmed.status_code == 200
+    assert confirmed.json()["items"][0]["stock_consumed"] is False
+
+    payload = {
+        "product_id": product["id"],
+        "unit": "un",
+        "occurred_at": "2026-11-15T15:00:00+00:00",
+    }
+    consumed = test_client.post(
+        f"/api/v1/pantry/fiscal-items/{item_id}/consume",
+        headers=headers,
+        json=payload,
+    )
+    assert consumed.status_code == 200
+    assert consumed.json()["current_quantity"] == "2.000"
+    assert consumed.json()["available_quantity"] == "2.000"
+
+    detail = test_client.get(
+        f"/api/v1/fiscal-documents/{document['id']}",
+        headers=headers,
+    )
+    assert detail.status_code == 200
+    assert detail.json()["items"][0]["stock_consumed"] is True
+    assert detail.json()["items"][0]["stock_imported"] is False
+
+    retry = test_client.post(
+        f"/api/v1/pantry/fiscal-items/{item_id}/consume",
+        headers=headers,
+        json=payload,
+    )
+    assert retry.status_code == 200
+    assert retry.json()["current_quantity"] == "2.000"
+
+    operations = test_client.get(
+        f"/api/v1/pantry/products/{product['id']}/operations",
+        headers=headers,
+    )
+    assert operations.status_code == 200
+    fiscal_operations = [
+        operation
+        for operation in operations.json()
+        if operation["fiscal_document_item_id"] == item_id
+    ]
+    assert len(fiscal_operations) == 1
+    assert fiscal_operations[0]["operation_type"] == "out"
+    assert fiscal_operations[0]["quantity"] == "1.000"
+
+    another_product = create_pantry_product(
+        test_client, headers, "Outro produto vendido"
+    )
+    conflict = test_client.post(
+        f"/api/v1/pantry/fiscal-items/{item_id}/consume",
+        headers=headers,
+        json={**payload, "product_id": another_product["id"]},
+    )
+    assert conflict.status_code == 409
+
+
+def test_fiscal_stock_out_requires_confirmed_revenue_and_available_quantity(
+    test_client: TestClient,
+) -> None:
+    headers = register(test_client, "fiscal-stock-out-guards@example.com")
+    product = create_pantry_product(test_client, headers)
+    account_id = create_account(test_client, headers)
+    income_category_id = create_category(test_client, headers, "income")
+    expense_category_id = create_category(test_client, headers, "expense")
+
+    pending = upload(
+        test_client,
+        headers,
+        nfe_xml(access_key="52345678901234567890123456789012345678901234"),
+    ).json()
+    pending_result = test_client.post(
+        f"/api/v1/pantry/fiscal-items/{pending['items'][0]['id']}/consume",
+        headers=headers,
+        json={"product_id": product["id"], "unit": "un"},
+    )
+    assert pending_result.status_code == 409
+
+    expense = upload(
+        test_client,
+        headers,
+        nfe_xml(access_key="62345678901234567890123456789012345678901234"),
+    ).json()
+    expense_confirmed = test_client.post(
+        f"/api/v1/fiscal-documents/{expense['id']}/confirm",
+        headers=headers,
+        json={
+            "account_id": account_id,
+            "category_id": expense_category_id,
+            "transaction_type": "expense",
+        },
+    )
+    assert expense_confirmed.status_code == 200
+    expense_result = test_client.post(
+        f"/api/v1/pantry/fiscal-items/{expense['items'][0]['id']}/consume",
+        headers=headers,
+        json={"product_id": product["id"], "unit": "un"},
+    )
+    assert expense_result.status_code == 409
+
+    income = upload(
+        test_client,
+        headers,
+        nfe_xml(access_key="72345678901234567890123456789012345678901234"),
+    ).json()
+    income_confirmed = test_client.post(
+        f"/api/v1/fiscal-documents/{income['id']}/confirm",
+        headers=headers,
+        json={
+            "account_id": account_id,
+            "category_id": income_category_id,
+            "transaction_type": "income",
+        },
+    )
+    assert income_confirmed.status_code == 200
+    insufficient = test_client.post(
+        f"/api/v1/pantry/fiscal-items/{income['items'][0]['id']}/consume",
+        headers=headers,
+        json={"product_id": product["id"], "unit": "un"},
+    )
+    assert insufficient.status_code == 409

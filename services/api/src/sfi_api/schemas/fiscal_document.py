@@ -19,6 +19,7 @@ class FiscalDocumentItemResponse(BaseModel):
     unit_price: Decimal
     total_amount: Decimal
     stock_imported: bool = False
+    stock_consumed: bool = False
     price_recorded: bool = False
 
 

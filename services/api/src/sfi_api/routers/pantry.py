@@ -23,6 +23,7 @@ from sfi_api.models.user import User
 from sfi_api.schemas.pantry import (
     PantryAdjustmentInput,
     PantryExpiryAlertResponse,
+    PantryFiscalConsumeInput,
     PantryFiscalReceiveInput,
     PantryLotResponse,
     PantryMovementResponse,
@@ -578,6 +579,149 @@ async def receive_fiscal_item(
         raise HTTPException(
             status_code=409,
             detail="Este item fiscal já foi importado para o estoque.",
+        ) from None
+    return await _product_response(session, product, _local_date(request))
+
+
+
+
+@router.post(
+    "/fiscal-items/{item_id}/consume",
+    response_model=PantryProductResponse,
+)
+async def consume_fiscal_item(
+    item_id: uuid.UUID,
+    payload: PantryFiscalConsumeInput,
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> PantryProductResponse:
+    item = await session.scalar(
+        select(FiscalDocumentItem)
+        .where(
+            FiscalDocumentItem.id == item_id,
+            FiscalDocumentItem.user_id == user.id,
+        )
+        .with_for_update()
+    )
+    if item is None:
+        raise HTTPException(status_code=404, detail="Item fiscal não encontrado.")
+    document = await session.scalar(
+        select(FiscalDocument).where(
+            FiscalDocument.id == item.document_id,
+            FiscalDocument.user_id == user.id,
+        )
+    )
+    if document is None:
+        raise HTTPException(status_code=404, detail="Documento fiscal não encontrado.")
+    if document.status != "confirmed":
+        raise HTTPException(
+            status_code=409,
+            detail="Confirme o documento fiscal antes de dar baixa no estoque.",
+        )
+    if document.transaction_type != "income":
+        raise HTTPException(
+            status_code=409,
+            detail="Somente documentos confirmados como receita podem gerar saída fiscal.",
+        )
+
+    product = await _owned_product(session, payload.product_id, user.id, lock=True)
+    mapped_unit = FISCAL_UNIT_MAP.get((item.unit or "").strip().upper())
+    input_unit = payload.unit or mapped_unit
+    if input_unit is None:
+        raise HTTPException(
+            status_code=422,
+            detail="A unidade fiscal não é reconhecida; selecione manualmente uma unidade compatível.",
+        )
+    base_quantity, input_unit = _convert_quantity(product, item.quantity, input_unit)
+    occurred_at = payload.occurred_at or document.issue_at
+    digest_fields = [
+        "fiscal-item-out",
+        str(item.id),
+        str(product.id),
+        input_unit,
+        occurred_at.isoformat(),
+    ]
+    digest = hashlib.sha256("|".join(digest_fields).encode()).hexdigest()
+    idempotency_key = f"fiscal-item:{item.id}"
+    existing = await _existing_operation(session, user.id, idempotency_key, digest)
+    if existing is not None:
+        if (
+            existing.product_id != product.id
+            or existing.fiscal_document_item_id != item.id
+            or existing.operation_type != "out"
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Este item fiscal já foi associado a outra operação de estoque.",
+            )
+        response.status_code = status.HTTP_200_OK
+        return await _product_response(session, product, _local_date(request))
+
+    today = _local_date(request)
+    lots_result = await session.scalars(
+        select(PantryLot)
+        .where(
+            PantryLot.product_id == product.id,
+            PantryLot.user_id == user.id,
+            PantryLot.quantity_remaining > 0,
+            (PantryLot.expires_on.is_(None) | (PantryLot.expires_on >= today)),
+        )
+        .order_by(
+            PantryLot.expires_on.is_(None),
+            PantryLot.expires_on,
+            PantryLot.created_at,
+        )
+        .with_for_update()
+    )
+    lots = list(lots_result.all())
+    available = sum((lot.quantity_remaining for lot in lots), Decimal("0"))
+    if available < base_quantity:
+        raise HTTPException(
+            status_code=409,
+            detail="Estoque disponível insuficiente para a saída fiscal. Lotes vencidos não podem ser consumidos.",
+        )
+
+    operation = PantryOperation(
+        user_id=user.id,
+        product_id=product.id,
+        operation_type="out",
+        idempotency_key=idempotency_key,
+        request_hash=digest,
+        quantity=base_quantity,
+        input_quantity=item.quantity,
+        input_unit=input_unit,
+        fiscal_document_item_id=item.id,
+        note=f"Saída fiscal · modelo {document.document_model} · documento {document.document_number} · item {item.line_number}",
+        occurred_at=occurred_at.astimezone(UTC),
+    )
+    session.add(operation)
+    remaining = base_quantity
+    try:
+        await session.flush()
+        for lot in lots:
+            if remaining <= 0:
+                break
+            consumed = min(lot.quantity_remaining, remaining)
+            lot.quantity_remaining -= consumed
+            remaining -= consumed
+            session.add(
+                PantryMovement(
+                    user_id=user.id,
+                    operation_id=operation.id,
+                    product_id=product.id,
+                    lot_id=lot.id,
+                    quantity_delta=-consumed,
+                )
+            )
+        await session.commit()
+        await session.refresh(product)
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Este item fiscal já foi utilizado em uma operação de estoque.",
         ) from None
     return await _product_response(session, product, _local_date(request))
 

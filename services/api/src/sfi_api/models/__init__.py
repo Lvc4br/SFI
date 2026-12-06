@@ -1,6 +1,6 @@
 from sfi_api.models.bank_reconciliation import BankStatementEntry, BankStatementImport
-from sfi_api.models.catalog import CatalogProduct, CatalogProductVariant
 from sfi_api.models.base import Base
+from sfi_api.models.catalog import CatalogProduct, CatalogProductVariant
 from sfi_api.models.debt_goal_patrimony import (
     Debt,
     DebtPayment,

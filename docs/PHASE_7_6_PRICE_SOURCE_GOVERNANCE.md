@@ -115,3 +115,44 @@ A definição exata de thresholds exige documentação do provedor e do mercado.
 6. Segredos não chegam ao cliente ou logs.
 7. API, testes com fixtures, PostgreSQL/RLS, lint, build Web, Browser Session E2E e CodeQL aprovados.
 8. Sem ordens ou alterações automáticas no ledger.
+
+
+## Avaliação preliminar de provedores (06/12/2026)
+
+Esta avaliação é uma triagem técnica/comercial baseada em páginas oficiais consultadas em 06/12/2026. Não constitui aprovação jurídica, contratação ou autorização para exibir dados em produção. Preços promocionais, cobertura e termos podem mudar; confirmar diretamente antes de contratar.
+
+| Provedor | Cobertura/condições observadas | Implicação para o SFI |
+|---|---|---|
+| brapi | API focada no mercado brasileiro, com ações, FIIs, fundos, Tesouro, derivativos, câmbio, cripto e macro. Plano Gratuito: 1.000 chamadas/mês. Startup: R$ 1.199,90/ano, 150 mil chamadas/mês e atraso aproximado de 15 min. Pro: R$ 1.399,90/ano, 500 mil chamadas/mês e atraso aproximado de 5 min. | Melhor candidato técnico para protótipo de ativos brasileiros e teste de cobertura. A FAQ informa que a empresa não é distribuidora/redistribuidora licenciada da B3 e que redistribuição pode exigir licenças adicionais. Não aprovar exibição pública/para usuários do SFI sem confirmação escrita dos direitos aplicáveis aos dados e instrumentos específicos. |
+| Twelve Data | Plano Basic gratuito é para avaliação/uso interno não exibido externamente. Business Venture aparece a partir de US$ 149/mês (ou US$ 124/mês no anual), inclui external display data access; preços de regiões fora dos EUA exigem aprovação adicional e redistribuição requer acordo separado. | Cobertura global potencialmente útil, mas custo e aprovação adicional para Brasil impedem adoção sem cotação comercial específica. |
+| CoinGecko | Planos pagos incluem direitos comerciais padrão para exibir dados em produtos/serviços com atribuição; redistribuição, revenda, sublicença ou feed de dados exigem licença customizada. | Candidato separado para criptoativos, não substitui fonte de ações/FIIs/fundos brasileiros. Confirmar plano e condições de cache/uso pretendido. |
+| Alpha Vantage | Documentação diferencia dados históricos, cotações atrasadas em 15 min e realtime para ações dos EUA; para uso comercial orienta contato com vendas. | Não é candidato inicial para carteira brasileira; avaliar futuramente para ativos dos EUA após proposta comercial e verificação de cobertura. |
+
+### Regras e bloqueios de distribuição B3
+
+- A FAQ oficial da B3 informa que acesso a dados brutos de Market Data em tempo real ou com atraso de até 15 minutos, com distribuição interna ou externa, exige contrato de distribuição.
+- A política de consumo B3 vigente desde 01/11/2026 prevê licenças distintas, inclusive distribuição, uso interno e desenvolvimento de produto; distribuição requer avaliação/aprovação prévia e formalização contratual.
+- Dados EOD/históricos D-1 podem ter tratamento diferente, mas isso não deve ser generalizado para cotações intradiárias nem presumido para todos os campos/índices.
+- Portanto, nenhuma cotação intradiária da B3 será exposta pelo SFI sem evidência documental da cadeia de licenças do provedor e do direito de exibição/distribuição para usuários finais.
+
+### Decisão técnica provisória
+
+1. **Não conectar nem contratar provedor nesta etapa.**
+2. Usar brapi apenas em sandbox/testes técnicos com ativos permitidos, sem tornar a saída disponível a usuários de produção até receber esclarecimento escrito sobre a licença da fonte e redistribuição.
+3. Manter avaliação manual como caminho oficial de produção até a revisão contratual.
+4. Avaliar CoinGecko separadamente apenas se o escopo de cripto for priorizado e o plano pago/licença de exibição for aprovado.
+5. Solicitar ao provedor candidato: contrato/termos aplicáveis, cobertura por símbolo e mercado, direitos de exibição em aplicação autenticada multiusuário, regras de cache/histórico, atribuição obrigatória, limites, SLA, retenção e custo total.
+6. Não usar Twelve Data ou Alpha Vantage com plano pessoal/gratuito para alimentar uma aplicação que exibe dados a usuários externos.
+
+### Fontes oficiais consultadas
+
+- brapi — documentação: https://brapi.dev/docs
+- brapi — preços: https://brapi.dev/pricing
+- brapi — FAQ de uso comercial: https://brapi.dev/faq/posso-usar-a-brapi-para-construir-um-app-comercial-ou-para-minha-empresa
+- brapi — FAQ de fontes de dados: https://brapi.dev/faq/fonte-de-dados
+- brapi — FAQ de atraso: https://brapi.dev/faq/qual-a-diferenca-real-no-atraso-delay-dos-dados-entre-os-planos
+- B3 — FAQ de Market Data: https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/market-data/distribuidores/perguntas-frequentes/
+- B3 — política de consumo: https://www.b3.com.br/data/files/75/95/28/D6/9D881A10F75B881AAC094EA8/Market%20Data%20B3%20Consumption%20Policy%20V1.2.1.pdf
+- Twelve Data — preços comerciais: https://twelvedata.com/pricing-business
+- CoinGecko — preços/licenças: https://www.coingecko.com/en/api/pricing
+- Alpha Vantage — documentação: https://www.alphavantage.co/documentation/

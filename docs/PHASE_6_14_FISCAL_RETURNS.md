@@ -47,3 +47,19 @@ Registrar devoluções vinculadas a uma venda fiscal já confirmada e cuja baixa
 - Emitir nota de crédito, cancelar documento fiscal ou alterar a receita original.
 - Integrar transportadoras, pagamentos, adquirentes ou sistemas contábeis.
 - Reintroduzir automaticamente produtos sem avaliação de condição.
+
+
+## Implementação integrada
+
+- PR #93: o parser persiste `finNFe` e a chave da NF-e original; devoluções exigem exatamente uma chave `refNFe` válida. A confirmação financeira comum é bloqueada para `finNFe=4`.
+- PR #94: ledger de revisão por item, FKs compostas, RLS, idempotência, lock da saída original, limite cumulativo de devoluções, quarentena, reintegração e descarte; candidatos elegíveis, histórico e exportação de dados pessoais.
+- PR #95: interface para associação manual ao item original, unidade, condição, destino do lote, validade verificada e resolução da quarentena.
+- Migrations 0030 e 0031 são executadas nos bancos descartáveis do CI. Não foram aplicadas ao Neon de produção.
+
+### Limite funcional atual
+
+Cada documento de devolução deve referenciar exatamente uma NF-e original. Documentos com múltiplas referências são rejeitados até que o fluxo suporte alocações entre várias notas originais.
+
+### Evidências de validação
+
+A suíte cobre identificação da devolução, bloqueio financeiro, referência ausente/ambígua, associação à saída original, devolução parcial cumulativa, quarentena, resolução idempotente, novo lote quando a venda consumiu múltiplos lotes, descarte sem entrada e isolamento RLS. O teste PostgreSQL de concorrência verifica que duas devoluções simultâneas não ultrapassam a quantidade efetivamente baixada.

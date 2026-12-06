@@ -7,7 +7,8 @@ Permitir que o usuário defina um teto para a lista e metas de preço por embala
 - O orçamento da lista é opcional e não pode ser negativo.
 - O preço-alvo por embalagem é opcional e não pode ser negativo.
 - Total planejado = soma da quantidade de embalagens × preço estimado por embalagem.
-- Saldo do orçamento = limite definido − total planejado; saldo negativo sinaliza previsão acima do teto.
+- Previsão de gasto = valor efetivamente pago nos itens concluídos + estimativa por embalagem nos itens pendentes com preço estimado.
+- Saldo do orçamento = limite definido − previsão de gasto; saldo negativo sinaliza previsão acima do teto.
 - A comparação do preço estimado com o preço-alvo é informativa e não bloqueia a compra.
 - O valor efetivamente pago continua sendo informado e confirmado pelo usuário no fechamento do item.
 - Itens sem preço estimado não entram no total planejado; a interface mostra que ainda não há comparação com a meta.

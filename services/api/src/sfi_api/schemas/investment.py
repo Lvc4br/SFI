@@ -17,6 +17,7 @@ class InvestmentPositionCreate(BaseModel):
     market: str | None = Field(default=None, max_length=60)
     currency: str = Field(default="BRL", pattern=r"^[A-Z]{3}$")
     quantity: Decimal = Field(gt=0, max_digits=24, decimal_places=8)
+    tracking_start_date: date
     average_cost_unit: Decimal = Field(ge=0, max_digits=20, decimal_places=8)
     current_price_unit: Decimal = Field(ge=0, max_digits=20, decimal_places=8)
     price_date: date
@@ -74,6 +75,7 @@ class InvestmentPositionResponse(BaseModel):
     market: str | None
     currency: str
     quantity: Decimal
+    tracking_start_date: date
     average_cost_unit: Decimal
     current_price_unit: Decimal
     price_date: date
@@ -173,3 +175,42 @@ class InvestmentEventResponse(BaseModel):
     source: str
     notes: str | None
     created_at: datetime
+
+
+class InvestmentPositionPerformanceResponse(BaseModel):
+    position_id: UUID
+    name: str
+    currency: str
+    tracking_start_date: date
+    quantity_at_end: Decimal
+    valuation_date: date | None
+    price_age_days: int | None
+    nominal_xirr_percent: Decimal | None
+    nominal_status: str
+    real_xirr_percent: Decimal | None
+    real_status: str
+    real_valuation_date: date | None
+
+
+class InvestmentCurrencyPerformanceResponse(BaseModel):
+    currency: str
+    nominal_xirr_percent: Decimal | None
+    nominal_status: str
+    positions_included: int
+    positions_excluded: int
+    real_xirr_percent: Decimal | None
+    real_status: str
+    real_positions_included: int
+    real_positions_excluded: int
+    real_as_of_date: date | None
+    ipca_last_observation_date: date | None
+    ipca_source_name: str | None
+    ipca_series_code: str | None
+    ipca_source_url: str | None
+
+
+class InvestmentPerformanceResponse(BaseModel):
+    as_of_date: date
+    real_as_of_date: date | None
+    positions: list[InvestmentPositionPerformanceResponse]
+    by_currency: list[InvestmentCurrencyPerformanceResponse]

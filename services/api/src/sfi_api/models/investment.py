@@ -36,6 +36,8 @@ class InvestmentPosition(Base):
         UniqueConstraint("user_id", "idempotency_key", name="uq_investment_positions_idempotency"),
         CheckConstraint("quantity >= 0", name="ck_investment_positions_quantity_nonnegative"),
         CheckConstraint("average_cost_unit >= 0", name="ck_investment_positions_cost_nonnegative"),
+        CheckConstraint("initial_quantity > 0", name="ck_investment_positions_initial_quantity_positive"),
+        CheckConstraint("initial_average_cost_unit >= 0", name="ck_investment_positions_initial_cost_nonnegative"),
         CheckConstraint("current_price_unit >= 0", name="ck_investment_positions_price_nonnegative"),
         CheckConstraint(
             "asset_type IN ('stock','etf','reit','fixed_income','fund','crypto','other')",
@@ -52,6 +54,9 @@ class InvestmentPosition(Base):
     market: Mapped[str | None] = mapped_column(String(60))
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     quantity: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    tracking_start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    initial_quantity: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    initial_average_cost_unit: Mapped[Decimal] = mapped_column(Numeric(20, 8), nullable=False)
     average_cost_unit: Mapped[Decimal] = mapped_column(Numeric(20, 8), nullable=False)
     current_price_unit: Mapped[Decimal] = mapped_column(Numeric(20, 8), nullable=False)
     price_date: Mapped[date] = mapped_column(Date, nullable=False)

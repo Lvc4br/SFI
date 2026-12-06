@@ -10,6 +10,19 @@ type LegacyInvestmentItem = {
   currency: string;
 };
 
+type CurrencyPerformance = {
+  currency: string;
+  nominal_xirr_percent: string | null;
+  nominal_status: string;
+  positions_included: number;
+  positions_excluded: number;
+  real_xirr_percent: string | null;
+  real_status: string;
+  real_as_of_date: string | null;
+  ipca_series_code: string | null;
+};
+type Performance = { as_of_date: string; real_as_of_date: string | null; by_currency: CurrencyPerformance[] };
+
 type Position = {
   id: string;
   patrimony_item_id: string;
@@ -19,6 +32,7 @@ type Position = {
   market: string | null;
   currency: string;
   quantity: string;
+  tracking_start_date: string;
   average_cost_unit: string;
   current_price_unit: string;
   price_date: string;
@@ -51,6 +65,23 @@ function quantityLabel(value: string) {
   return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 8 }).format(Number(value));
 }
 
+function xirrLabel(value: string | null) {
+  if (value === null) return "Indisponível";
+  return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value)) + "% a.a.";
+}
+
+function performanceStatusLabel(value: string) {
+  const labels: Record<string, string> = {
+    calculated: "Calculado", partial_data: "Dados parciais", no_valid_positions: "Sem posições válidas",
+    insufficient_cashflows: "Fluxos insuficientes", insufficient_period: "Período insuficiente",
+    no_root: "Sem solução matemática", multiple_roots: "Mais de uma solução",
+    non_convergent: "Não convergiu", stale_price: "Preço desatualizado", no_valuation: "Sem avaliação",
+    ipca_incomplete: "IPCA incompleto", unsupported_currency: "Moeda sem índice compatível",
+    tracking_not_started: "Acompanhamento ainda não iniciado",
+  };
+  return labels[value] ?? value;
+}
+
 function percentageLabel(value: string | null) {
   if (value === null) return "Sem custo médio";
   return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value)) + "%";
@@ -64,6 +95,8 @@ export function InvestmentPortfolioPanel({
   onRefresh?: () => Promise<void>;
 }) {
   const [positions, setPositions] = useState<Position[]>([]);
+  const [performance, setPerformance] = useState<Performance | null>(null);
+  const [performanceLoading, setPerformanceLoading] = useState(true);
   const [history, setHistory] = useState<Valuation[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [legacyItemId, setLegacyItemId] = useState("");
@@ -76,6 +109,7 @@ export function InvestmentPortfolioPanel({
   const [averageCost, setAverageCost] = useState("");
   const [currentPrice, setCurrentPrice] = useState("");
   const [priceDate, setPriceDate] = useState(localDate());
+  const [trackingStartDate, setTrackingStartDate] = useState(localDate());
   const [priceSource, setPriceSource] = useState("Informado manualmente");
   const [priceSourceUrl, setPriceSourceUrl] = useState("");
   const [updatePrice, setUpdatePrice] = useState("");
@@ -111,9 +145,22 @@ export function InvestmentPortfolioPanel({
     setHistory(rows);
   }, []);
 
+  const loadPerformance = useCallback(async () => {
+    setPerformanceLoading(true);
+    try {
+      const result = await request<Performance>("/wealth/investments/performance");
+      setPerformance(result);
+    } finally {
+      setPerformanceLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     setLoading(true);
+    loadPerformance().catch(e => {
+      if (active) setError(e instanceof Error ? e.message : "Não foi possível calcular o desempenho.");
+    });
     request<Position[]>("/wealth/investments")
       .then(rows => {
         if (!active) return;
@@ -125,7 +172,7 @@ export function InvestmentPortfolioPanel({
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [loadPerformance]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -146,6 +193,7 @@ export function InvestmentPortfolioPanel({
     try {
       await action();
       await loadPositions();
+      await loadPerformance();
       await onRefresh?.();
       setMessage(success);
     } catch (e) {
@@ -167,6 +215,7 @@ export function InvestmentPortfolioPanel({
           market: market.trim() || null,
           currency: currency.trim().toUpperCase(),
           quantity: moneyInput(quantity),
+          tracking_start_date: trackingStartDate,
           average_cost_unit: moneyInput(averageCost),
           current_price_unit: moneyInput(currentPrice),
           price_date: priceDate,
@@ -234,6 +283,7 @@ export function InvestmentPortfolioPanel({
             <label>Quantidade<input required inputMode="decimal" value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="Ex.: 10"/></label>
             <label>Custo médio por unidade<input required inputMode="decimal" value={averageCost} onChange={e => setAverageCost(e.target.value)} placeholder="0,00"/></label>
             <label>Preço de referência por unidade<input required inputMode="decimal" value={currentPrice} onChange={e => setCurrentPrice(e.target.value)} placeholder="0,00"/></label>
+            <label>Início do acompanhamento<input required type="date" value={trackingStartDate} onChange={e => setTrackingStartDate(e.target.value)}/></label>
             <label>Data do preço<input required type="date" value={priceDate} onChange={e => setPriceDate(e.target.value)}/></label>
             <label>Origem do preço<input required maxLength={100} value={priceSource} onChange={e => setPriceSource(e.target.value)} placeholder="Informado manualmente"/></label>
             <label>Link da fonte (opcional)<input type="url" maxLength={500} value={priceSourceUrl} onChange={e => setPriceSourceUrl(e.target.value)} placeholder="https://"/></label>
@@ -267,7 +317,7 @@ export function InvestmentPortfolioPanel({
                 <div><span>Valor de referência</span><strong>{money(selected.market_value, selected.currency)}</strong></div>
                 <div><span>Resultado nominal</span><strong className={Number(selected.unrealized_gain) >= 0 ? "positive" : "negative"}>{money(selected.unrealized_gain, selected.currency)}</strong></div>
               </div>
-              <p className="field-hint">Preço de {dateLabel(selected.price_date + "T12:00:00")} · {selected.price_source}. Resultado não realizado, sem proventos, taxas ou impostos.</p>
+              <p className="field-hint">Acompanhamento desde {dateLabel(selected.tracking_start_date + "T12:00:00")}. Preço de {dateLabel(selected.price_date + "T12:00:00")} · {selected.price_source}. Resultado não realizado, sem proventos, taxas ou impostos.</p>
               <form className="investment-price-form" onSubmit={recordPrice}>
                 <strong>Atualizar preço de referência</strong>
                 <label>Novo preço unitário<input required inputMode="decimal" value={updatePrice} onChange={e => setUpdatePrice(e.target.value)} placeholder="0,00"/></label>
@@ -282,11 +332,24 @@ export function InvestmentPortfolioPanel({
                   <div key={row.id}><span>{dateLabel(row.price_date + "T12:00:00")} · {row.source}</span><strong>{money(row.unit_price, selected.currency)}</strong></div>
                 ))}
               </div>
-              <InvestmentEventsPanel position={selected} onEventChanged={async () => { await loadPositions(); await onRefresh?.(); }}/>
+              <InvestmentEventsPanel position={selected} onEventChanged={async () => { await loadPositions(); await loadPerformance(); await onRefresh?.(); }}/>
             </div>
           )}
         </article>
       </div>
+      <section className="investment-performance">
+        <div className="investment-events-heading"><strong>Desempenho da carteira</strong><span>Retorno ponderado pelo dinheiro · XIRR</span></div>
+        {performanceLoading ? <p className="muted">Calculando desempenho…</p> : !performance || performance.by_currency.length === 0 ? (
+          <p className="muted">Cadastre uma posição para iniciar o acompanhamento.</p>
+        ) : performance.by_currency.map(item => (
+          <div className="investment-performance-row" key={item.currency}>
+            <strong>{item.currency}</strong>
+            <div><span>Nominal</span><strong>{xirrLabel(item.nominal_xirr_percent)}</strong><small>{performanceStatusLabel(item.nominal_status)} · {item.positions_included} incluídas · {item.positions_excluded} excluídas</small></div>
+            <div><span>Real · IPCA</span><strong>{xirrLabel(item.real_xirr_percent)}</strong><small>{performanceStatusLabel(item.real_status)}{item.real_as_of_date ? " · até " + dateLabel(item.real_as_of_date + "T12:00:00") : ""}{item.ipca_series_code ? " · SGS " + item.ipca_series_code : ""}</small></div>
+          </div>
+        ))}
+        <p className="field-hint">A rentabilidade real usa IPCA mensal e tem defasagem de publicação. Atualize a série IPCA na seção Economia para habilitar o cálculo. Valores indisponíveis indicam dados insuficientes, preço desatualizado ou solução matemática ambígua.</p>
+      </section>
       <p className="field-hint">Os valores são referências informadas pelo usuário. Não representam cotação ao vivo, recomendação de investimento ou ordem enviada a uma corretora. A posição fica vinculada ao patrimônio para não duplicar o valor total.</p>
     </section>
   );

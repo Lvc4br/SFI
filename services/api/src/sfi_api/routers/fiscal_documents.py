@@ -23,6 +23,7 @@ from sfi_api.price_normalization import (
     normalize_fiscal_quantity,
 )
 from sfi_api.models.user import User
+from sfi_api.schemas.catalog import CatalogPriceObservationResponse
 from sfi_api.schemas.fiscal_document import (
     FiscalCatalogPriceMap,
     FiscalDocumentConfirm,

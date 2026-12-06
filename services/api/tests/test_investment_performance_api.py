@@ -19,7 +19,9 @@ def register(test_client: TestClient, email: str) -> dict[str, str]:
 def seed_ipca(test_client: TestClient) -> None:
     async def insert_observations():
         override = test_client.app.dependency_overrides[get_session]
-        async for session in override():
+        generator = override()
+        session = await generator.__anext__()
+        try:
             year, month = 2025, 12
             for _ in range(12):
                 session.add(
@@ -37,7 +39,8 @@ def seed_ipca(test_client: TestClient) -> None:
                 else:
                     month += 1
             await session.commit()
-            break
+        finally:
+            await generator.aclose()
 
     asyncio.run(insert_observations())
 

@@ -106,6 +106,7 @@ def postgres_test_runner(monkeypatch):
         "pantry_lots",
         "pantry_operations",
         "pantry_movements",
+        "fiscal_return_reviews",
         "bank_statement_imports",
         "bank_statement_entries",
         "credit_cards",

@@ -37,6 +37,7 @@ def nfe_xml(
     access_key: str = ACCESS_KEY,
     description: str = "Produto de teste",
     amount: str = "45.00",
+    quantity: str = "1.0000",
     model: str = "55",
     authorization_status: str | None = None,
     purpose_code: str = "1",
@@ -62,7 +63,7 @@ def nfe_xml(
       <dest><CPF>12345678901</CPF><xNome>Comprador</xNome></dest>
       <det nItem="1">
         <prod><cProd>SKU-1</cProd><xProd>{description}</xProd><NCM>12345678</NCM>
-          <CFOP>5102</CFOP><uCom>UN</uCom><qCom>1.0000</qCom>
+          <CFOP>5102</CFOP><uCom>UN</uCom><qCom>{quantity}</qCom>
           <vUnCom>{amount}</vUnCom><vProd>{amount}</vProd>
         </prod>
       </det>
@@ -264,6 +265,7 @@ def test_privacy_export_includes_fiscal_xml_and_extracted_items(test_client: Tes
     assert ACCESS_KEY in documents[0]["raw_xml"]
     assert len(items) == 1
     assert items[0]["description"] == "Produto de teste"
+    assert exported.json()["fiscal_return_reviews"] == []
 
 
 
@@ -628,3 +630,180 @@ def test_return_nfe_is_identified_and_cannot_create_ordinary_financial_transacti
         ),
     )
     assert ambiguous_reference.status_code == 422
+
+
+def test_fiscal_return_review_quarantine_partial_limits_and_restock_idempotency(
+    test_client: TestClient,
+) -> None:
+    headers = register(test_client, "fiscal-return-review@example.com")
+    account_id = create_account(test_client, headers)
+    income_category_id = create_category(test_client, headers, "income")
+    product = create_pantry_product(test_client, headers)
+
+    stocked = test_client.post(
+        f"/api/v1/pantry/products/{product['id']}/stock-in",
+        headers=headers,
+        json={
+            "quantity": "2.000",
+            "unit": "un",
+            "expires_on": "2027-12-01",
+            "lot_code": "LOTE-ORIGINAL",
+            "idempotency_key": "fiscal-return-original-stock",
+            "occurred_at": "2026-11-14T12:00:00+00:00",
+        },
+    )
+    assert stocked.status_code == 200
+
+    original = upload(
+        test_client,
+        headers,
+        nfe_xml(
+            access_key="22345678901234567890123456789012345678901234",
+            quantity="2.0000",
+            amount="90.00",
+        ),
+    ).json()
+    original_confirmed = test_client.post(
+        f"/api/v1/fiscal-documents/{original['id']}/confirm",
+        headers=headers,
+        json={
+            "account_id": account_id,
+            "category_id": income_category_id,
+            "transaction_type": "income",
+        },
+    )
+    assert original_confirmed.status_code == 200
+    original_item_id = original["items"][0]["id"]
+    consumed = test_client.post(
+        f"/api/v1/pantry/fiscal-items/{original_item_id}/consume",
+        headers=headers,
+        json={"product_id": product["id"], "unit": "un"},
+    )
+    assert consumed.status_code == 200
+    assert consumed.json()["available_quantity"] == "0.000"
+
+    original_key = original["access_key"]
+    return_one = upload(
+        test_client,
+        headers,
+        nfe_xml(
+            access_key="32345678901234567890123456789012345678901234",
+            quantity="1.0000",
+            purpose_code="4",
+            referenced_access_key=original_key,
+        ),
+    ).json()
+    return_item_one = return_one["items"][0]["id"]
+    candidates = test_client.get(
+        f"/api/v1/pantry/fiscal-return-items/{return_item_one}/candidates",
+        headers=headers,
+    )
+    assert candidates.status_code == 200
+    assert candidates.json()[0]["original_document_item_id"] == original_item_id
+    assert candidates.json()[0]["remaining_quantity"] == "2.000"
+    review_payload = {
+        "original_document_item_id": original_item_id,
+        "unit": "un",
+        "decision": "quarantined",
+        "received_at": "2026-12-06T12:00:00+00:00",
+        "note": "Condição do produto precisa de inspeção.",
+    }
+    quarantined = test_client.post(
+        f"/api/v1/pantry/fiscal-return-items/{return_item_one}/review",
+        headers=headers,
+        json=review_payload,
+    )
+    assert quarantined.status_code == 201, quarantined.json()
+    quarantine_record = quarantined.json()
+    assert quarantine_record["decision"] == "quarantined"
+    assert quarantine_record["target_lot_id"] is None
+    assert quarantine_record["resolved_at"] is None
+    history = test_client.get("/api/v1/pantry/fiscal-returns", headers=headers)
+    assert history.status_code == 200
+    assert len(history.json()) == 1
+    exported_reviews = test_client.get("/api/v1/privacy/export", headers=headers)
+    assert exported_reviews.status_code == 200
+    assert len(exported_reviews.json()["fiscal_return_reviews"]) == 1
+
+    quarantine_retry = test_client.post(
+        f"/api/v1/pantry/fiscal-return-items/{return_item_one}/review",
+        headers=headers,
+        json=review_payload,
+    )
+    assert quarantine_retry.status_code == 200
+    assert quarantine_retry.json()["id"] == quarantine_record["id"]
+
+    resolved = test_client.post(
+        f"/api/v1/pantry/fiscal-returns/{quarantine_record['id']}/resolve",
+        headers=headers,
+        json={
+            "decision": "restocked",
+            "lot_mode": "original",
+            "expiry_verified": True,
+        },
+    )
+    assert resolved.status_code == 200, resolved.json()
+    assert resolved.json()["decision"] == "restocked"
+    assert resolved.json()["target_lot_id"] == stocked.json()["lots"][0]["id"]
+
+    resolve_retry = test_client.post(
+        f"/api/v1/pantry/fiscal-returns/{quarantine_record['id']}/resolve",
+        headers=headers,
+        json={
+            "decision": "restocked",
+            "lot_mode": "original",
+            "expiry_verified": True,
+        },
+    )
+    assert resolve_retry.status_code == 200
+    assert resolve_retry.json()["id"] == quarantine_record["id"]
+
+    return_two = upload(
+        test_client,
+        headers,
+        nfe_xml(
+            access_key="42345678901234567890123456789012345678901234",
+            quantity="1.0000",
+            purpose_code="4",
+            referenced_access_key=original_key,
+        ),
+    ).json()
+    restocked = test_client.post(
+        f"/api/v1/pantry/fiscal-return-items/{return_two['items'][0]['id']}/review",
+        headers=headers,
+        json={
+            "original_document_item_id": original_item_id,
+            "unit": "un",
+            "decision": "restocked",
+            "received_at": "2026-12-06T13:00:00+00:00",
+            "lot_mode": "original",
+            "expiry_verified": True,
+        },
+    )
+    assert restocked.status_code == 201, restocked.json()
+    assert restocked.json()["decision"] == "restocked"
+
+    return_three = upload(
+        test_client,
+        headers,
+        nfe_xml(
+            access_key="52345678901234567890123456789012345678901234",
+            quantity="0.5000",
+            amount="22.50",
+            purpose_code="4",
+            referenced_access_key=original_key,
+        ),
+    ).json()
+    over_return = test_client.post(
+        f"/api/v1/pantry/fiscal-return-items/{return_three['items'][0]['id']}/review",
+        headers=headers,
+        json={
+            "original_document_item_id": original_item_id,
+            "unit": "un",
+            "decision": "restocked",
+            "received_at": "2026-12-06T14:00:00+00:00",
+            "lot_mode": "original",
+            "expiry_verified": True,
+        },
+    )
+    assert over_return.status_code == 409

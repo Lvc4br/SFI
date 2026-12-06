@@ -1,6 +1,7 @@
 import httpx
 from sqlalchemy import select
 
+from sfi_api.models.fiscal_return import FiscalReturnReview
 from sfi_api.models.pantry import (
     PantryLot,
     PantryMovement,
@@ -62,6 +63,7 @@ def test_pantry_tables_enforce_tenant_rls(postgres_test_runner):
             assert len((await session.scalars(select(PantryLot))).all()) == 1
             assert len((await session.scalars(select(PantryOperation))).all()) == 1
             assert len((await session.scalars(select(PantryMovement))).all()) == 1
+            assert (await session.scalars(select(FiscalReturnReview))).all() == []
             assert len(
                 (await session.scalars(select(PantryNotificationPreference))).all()
             ) == 1
@@ -72,6 +74,7 @@ def test_pantry_tables_enforce_tenant_rls(postgres_test_runner):
             assert (await session.scalars(select(PantryLot))).all() == []
             assert (await session.scalars(select(PantryOperation))).all() == []
             assert (await session.scalars(select(PantryMovement))).all() == []
+            assert (await session.scalars(select(FiscalReturnReview))).all() == []
             assert (
                 await session.scalars(select(PantryNotificationPreference))
             ).all() == []

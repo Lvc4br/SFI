@@ -3,7 +3,7 @@ import hashlib
 import json
 import uuid
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
@@ -25,15 +25,22 @@ from sfi_api.schemas.investment import (
 router = APIRouter(prefix="/wealth/investments", tags=["investment-portfolio"])
 
 
+MAX_PATRIMONY_VALUE = Decimal("9999999999999999.99")
+
+
+def _money_amount(value: Decimal) -> Decimal:
+    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
 def _payload_hash(payload: dict) -> str:
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _position_response(position: InvestmentPosition) -> InvestmentPositionResponse:
-    cost_basis = position.quantity * position.average_cost_unit
-    market_value = position.quantity * position.current_price_unit
-    unrealized_gain = market_value - cost_basis
+    cost_basis = _money_amount(position.quantity * position.average_cost_unit)
+    market_value = _money_amount(position.quantity * position.current_price_unit)
+    unrealized_gain = _money_amount(market_value - cost_basis)
     unrealized_return = (
         unrealized_gain / cost_basis * Decimal("100")
         if cost_basis > 0
@@ -92,13 +99,18 @@ async def create_investment_position(
         response.status_code = status.HTTP_200_OK
         return _position_response(existing)
 
+    if payload.quantity * payload.current_price_unit > MAX_PATRIMONY_VALUE:
+        raise HTTPException(status_code=422, detail="O valor total da posição excede o limite patrimonial suportado.")
+    if payload.quantity * payload.average_cost_unit > MAX_PATRIMONY_VALUE:
+        raise HTTPException(status_code=422, detail="O custo total da posição excede o limite suportado.")
+
     if payload.patrimony_item_id is None:
         patrimony_item = PatrimonyItem(
             user_id=user.id,
             item_type="asset",
             name=payload.name,
             category="investment",
-            current_value=payload.quantity * payload.current_price_unit,
+            current_value=_money_amount(payload.quantity * payload.current_price_unit),
             currency=payload.currency,
             valuation_date=payload.price_date,
             notes=payload.notes,
@@ -134,7 +146,7 @@ async def create_investment_position(
         if linked is not None:
             raise HTTPException(status_code=409, detail="Este item patrimonial já possui uma posição vinculada.")
         patrimony_item.name = payload.name
-        patrimony_item.current_value = payload.quantity * payload.current_price_unit
+        patrimony_item.current_value = _money_amount(payload.quantity * payload.current_price_unit)
         patrimony_item.valuation_date = payload.price_date
         patrimony_item.notes = payload.notes
 
@@ -240,6 +252,9 @@ async def record_investment_valuation(
         response.status_code = status.HTTP_200_OK
         return InvestmentValuationResponse.model_validate(existing)
 
+    if position.quantity * payload.unit_price > MAX_PATRIMONY_VALUE:
+        raise HTTPException(status_code=422, detail="O valor atualizado excede o limite patrimonial suportado.")
+
     source_url = str(payload.source_url) if payload.source_url else None
     valuation = InvestmentValuation(
         user_id=user.id,
@@ -282,7 +297,7 @@ async def record_investment_valuation(
         )
         if patrimony_item is None:
             raise HTTPException(status_code=409, detail="O vínculo patrimonial da posição não está disponível.")
-        patrimony_item.current_value = position.quantity * latest.unit_price
+        patrimony_item.current_value = _money_amount(position.quantity * latest.unit_price)
         patrimony_item.valuation_date = latest.price_date
         patrimony_item.updated_at = datetime.now(UTC)
 

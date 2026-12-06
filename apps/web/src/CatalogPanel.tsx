@@ -31,6 +31,9 @@ type PriceObservation = {
   normalized_quantity: string;
   normalized_unit: NormalizedUnit;
   normalized_unit_price: string;
+  source_type: "manual" | "fiscal";
+  source_quantity: string | null;
+  source_unit: string | null;
   note: string | null;
 };
 type PriceComparisonVariant = {
@@ -225,7 +228,7 @@ export function CatalogPanel() {
       {priceHistory.length === 0 ? <p className="empty-panel">Nenhum preço registrado para esta apresentação.</p> : priceHistory.map(item => <article className="transaction-row" key={item.id}>
         <span className="transaction-icon">R$</span>
         <div className="transaction-description"><strong>{money(item.total_price)} no total</strong>
-          <small>{new Date(item.observed_at).toLocaleDateString("pt-BR")} · {item.purchase_quantity} embalagem(ns) · {item.normalized_quantity} {item.normalized_unit}</small>
+          <small>{new Date(item.observed_at).toLocaleDateString("pt-BR")} · {item.source_type === "fiscal" ? `NF-e: ${item.source_quantity} ${item.source_unit ?? ""}` : `${item.purchase_quantity} embalagem(ns)`} · {item.normalized_quantity} {item.normalized_unit}</small>
           <small>{money(item.normalized_unit_price)} por {item.normalized_unit}{item.note ? ` · ${item.note}` : ""}</small>
         </div>
       </article>)}

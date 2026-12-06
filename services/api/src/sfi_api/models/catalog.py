@@ -137,7 +137,7 @@ class CatalogPriceObservation(Base):
     total_price: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
     normalized_quantity: Mapped[Decimal] = mapped_column(Numeric(38, 6), nullable=False)
     normalized_unit: Mapped[str] = mapped_column(String(2), nullable=False)
-    normalized_unit_price: Mapped[Decimal] = mapped_column(Numeric(28, 12), nullable=False)
+    normalized_unit_price: Mapped[Decimal] = mapped_column(Numeric(38, 12), nullable=False)
     note: Mapped[str | None] = mapped_column(String(240))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

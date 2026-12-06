@@ -4,10 +4,13 @@ import { dateLabel, money, request } from "./api";
 type Account = { id: string; name: string; account_type: string; currency: string };
 type Category = { id: string; name: string; category_type: string };
 type PantryProduct = { id: string; name: string; base_unit: "un" | "kg" | "g" | "l" | "ml" };
+type CatalogVariant = { id: string; variant_name: string };
+type CatalogProduct = { id: string; name: string; variants: CatalogVariant[] };
 type FiscalItem = {
   id: string; line_number: number; product_code: string | null; description: string;
   ncm: string | null; cfop: string | null; unit: string | null;
   quantity: string; unit_price: string; total_amount: string; stock_imported: boolean;
+  price_recorded: boolean;
 };
 type FiscalDocument = {
   id: string; access_key: string; document_model: string; authorization_status: string | null;
@@ -31,6 +34,9 @@ export function FiscalDocumentsPanel({
   const eligibleAccounts = accounts.filter(item => item.account_type !== "credit" && item.currency === "BRL");
   const [documents, setDocuments] = useState<FiscalDocument[]>([]);
   const [pantryProducts, setPantryProducts] = useState<PantryProduct[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<CatalogProduct[]>([]);
+  const [priceProductByItem, setPriceProductByItem] = useState<Record<string, string>>({});
+  const [priceVariantByItem, setPriceVariantByItem] = useState<Record<string, string>>({});
   const [stockProductByItem, setStockProductByItem] = useState<Record<string, string>>({});
   const [stockUnitByItem, setStockUnitByItem] = useState<Record<string, PantryProduct["base_unit"] | "">>({});
   const [stockExpiryByItem, setStockExpiryByItem] = useState<Record<string, string>>({});
@@ -45,12 +51,14 @@ export function FiscalDocumentsPanel({
   const [message, setMessage] = useState("");
 
   const refresh = useCallback(async () => {
-    const [rows, products] = await Promise.all([
+    const [rows, products, catalog] = await Promise.all([
       request<FiscalDocument[]>("/fiscal-documents?status=all&limit=100"),
       request<PantryProduct[]>("/pantry/products"),
+      request<CatalogProduct[]>("/catalog/products?limit=100"),
     ]);
     setDocuments(rows);
     setPantryProducts(products);
+    setCatalogProducts(catalog);
   }, []);
 
   useEffect(() => {
@@ -160,6 +168,32 @@ export function FiscalDocumentsPanel({
     finally { setBusy(false); }
   }
 
+
+  async function mapPrice(item: FiscalItem) {
+    if (!selected || selected.status !== "confirmed" || selected.transaction_type !== "expense") return;
+    const productId = priceProductByItem[item.id];
+    const variantId = priceVariantByItem[item.id];
+    if (!productId || !variantId) {
+      setError("Selecione explicitamente o produto e a apresentação do catálogo.");
+      return;
+    }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await request(
+        `/fiscal-documents/${selected.id}/items/${item.id}/catalog-price`,
+        {
+          method: "POST",
+          body: JSON.stringify({ product_id: productId, variant_id: variantId }),
+        },
+      );
+      setMessage(item.description + " registrado no histórico de preços.");
+      await openDocument(selected.id);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível registrar o preço fiscal.");
+    } finally { setBusy(false); }
+  }
+
   async function reject() {
     if (!selected || !rejectReason.trim()) return;
     setBusy(true); setError(""); setMessage("");
@@ -243,6 +277,25 @@ export function FiscalDocumentsPanel({
                       {selectedProduct && !unitCompatible && <small role="alert" className="form-error">Unidade fiscal {mappedUnit} incompatível com {selectedProduct.base_unit}. Escolha outro produto.</small>}
                       <input aria-label={"Validade para " + item.description} type="date" value={stockExpiryByItem[item.id]||""} onChange={e=>setStockExpiryByItem(v=>({...v,[item.id]:e.target.value}))}/>
                       <button className="secondary-button" disabled={busy || !selectedProduct || !selectedUnit || !unitCompatible} onClick={()=>void importItem(item)}>Adicionar ao estoque</button>
+                    </div>
+              )}
+              {selected.status === "confirmed" && selected.transaction_type === "expense" && (item.price_recorded
+                ? <span className="fiscal-stock-imported">Preço registrado no histórico</span>
+                : catalogProducts.length === 0
+                  ? <small className="muted">Cadastre um produto e uma apresentação no Catálogo para registrar o preço.</small>
+                  : <div className="fiscal-stock-form fiscal-price-form">
+                      <select aria-label={"Produto do catálogo para " + item.description} value={priceProductByItem[item.id] || ""} onChange={e => {
+                        setPriceProductByItem(v => ({...v, [item.id]: e.target.value}));
+                        setPriceVariantByItem(v => ({...v, [item.id]: ""}));
+                      }}>
+                        <option value="">Selecione um produto do catálogo</option>
+                        {catalogProducts.map(product => <option key={product.id} value={product.id}>{product.name}</option>)}
+                      </select>
+                      <select aria-label={"Apresentação do catálogo para " + item.description} value={priceVariantByItem[item.id] || ""} onChange={e => setPriceVariantByItem(v => ({...v, [item.id]: e.target.value}))}>
+                        <option value="">Selecione a apresentação</option>
+                        {catalogProducts.find(product => product.id === priceProductByItem[item.id])?.variants.map(variant => <option key={variant.id} value={variant.id}>{variant.variant_name}</option>)}
+                      </select>
+                      <button className="secondary-button" disabled={busy || !priceProductByItem[item.id] || !priceVariantByItem[item.id]} onClick={() => void mapPrice(item)}>Registrar preço no histórico</button>
                     </div>
               )}
             </article>;

@@ -145,6 +145,7 @@ class CatalogPriceObservationResponse(BaseModel):
     normalized_unit_price: Decimal
     source_type: str
     fiscal_document_item_id: uuid.UUID | None
+    source_quantity: Decimal | None
     source_unit: str | None
     note: str | None
     created_at: datetime

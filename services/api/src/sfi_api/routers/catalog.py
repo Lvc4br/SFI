@@ -1,6 +1,6 @@
 import uuid
 from datetime import UTC, datetime, timedelta
-from decimal import ROUND_HALF_UP, Decimal, localcontext
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
@@ -15,6 +15,10 @@ from sfi_api.models.catalog import (
     CatalogProductVariant,
 )
 from sfi_api.models.user import User
+from sfi_api.price_normalization import (
+    calculate_normalized_unit_price,
+    normalize_package_quantity,
+)
 from sfi_api.schemas.catalog import (
     CatalogPriceComparisonGroup,
     CatalogPriceComparisonResponse,
@@ -29,21 +33,6 @@ from sfi_api.schemas.catalog import (
 )
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
-PRICE_SCALE = Decimal("0.000000000001")
-
-
-def _normalized_unit(package_unit: str) -> str:
-    if package_unit in {"kg", "g"}:
-        return "g"
-    if package_unit in {"l", "ml"}:
-        return "ml"
-    return "un"
-
-
-def _normalization_factor(package_unit: str) -> Decimal:
-    return Decimal("1000") if package_unit in {"kg", "l"} else Decimal("1")
-
-
 async def _owned_product(
     session: AsyncSession, product_id: uuid.UUID, user_id: uuid.UUID
 ) -> CatalogProduct:
@@ -227,16 +216,15 @@ async def create_price_observation(
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> CatalogPriceObservationResponse:
     variant = await _owned_variant(session, product_id, variant_id, user.id)
-    factor = _normalization_factor(variant.package_unit)
-    normalized_unit = _normalized_unit(variant.package_unit)
-    normalized_quantity = (
-        variant.package_quantity * payload.purchase_quantity * factor
-    ).quantize(Decimal("0.000001"))
-    with localcontext() as context:
-        context.prec = 40
-        normalized_unit_price = (payload.total_price / normalized_quantity).quantize(
-            PRICE_SCALE, rounding=ROUND_HALF_UP
-        )
+    normalized_quantity, normalized_unit = normalize_package_quantity(
+        variant.package_quantity,
+        variant.package_unit,
+        payload.purchase_quantity,
+    )
+    normalized_unit_price = calculate_normalized_unit_price(
+        payload.total_price,
+        normalized_quantity,
+    )
     observation = CatalogPriceObservation(
         user_id=user.id,
         product_id=product_id,
@@ -332,7 +320,7 @@ async def compare_product_prices(
 
     grouped: dict[str, list[CatalogPriceComparisonVariant]] = {}
     for variant in variants:
-        unit = _normalized_unit(variant.package_unit)
+        unit = normalize_package_quantity(variant.package_quantity, variant.package_unit, Decimal("1"))[1]
         observations = by_variant.get(variant.id, [])
         prices = sorted(item.normalized_unit_price for item in observations)
         median_price = None

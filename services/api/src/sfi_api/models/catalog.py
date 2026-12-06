@@ -104,7 +104,22 @@ class CatalogPriceObservation(Base):
             name="fk_catalog_prices_variant_owner",
             ondelete="CASCADE",
         ),
+        ForeignKeyConstraint(
+            ["fiscal_document_item_id", "user_id"],
+            ["fiscal_document_items.id", "fiscal_document_items.user_id"],
+            name="fk_catalog_prices_fiscal_item_owner",
+            ondelete="CASCADE",
+        ),
         UniqueConstraint("id", "user_id", name="uq_catalog_prices_id_user"),
+        UniqueConstraint("user_id", "fiscal_document_item_id", name="uq_catalog_prices_fiscal_item_user"),
+        CheckConstraint(
+            "(source_type = 'manual' AND fiscal_document_item_id IS NULL "
+            "AND source_quantity IS NULL AND source_unit IS NULL) OR "
+            "(source_type = 'fiscal' AND fiscal_document_item_id IS NOT NULL "
+            "AND source_quantity IS NOT NULL AND source_unit IS NOT NULL)",
+            name="ck_catalog_prices_source_reference",
+        ),
+        CheckConstraint("source_type IN ('manual','fiscal')", name="ck_catalog_prices_source_type"),
         CheckConstraint("purchase_quantity > 0", name="ck_catalog_prices_purchase_quantity_positive"),
         CheckConstraint("total_price > 0", name="ck_catalog_prices_total_positive"),
         CheckConstraint("normalized_quantity > 0", name="ck_catalog_prices_normalized_quantity_positive"),
@@ -138,6 +153,12 @@ class CatalogPriceObservation(Base):
     normalized_quantity: Mapped[Decimal] = mapped_column(Numeric(38, 6), nullable=False)
     normalized_unit: Mapped[str] = mapped_column(String(2), nullable=False)
     normalized_unit_price: Mapped[Decimal] = mapped_column(Numeric(38, 12), nullable=False)
+    source_type: Mapped[str] = mapped_column(
+        String(12), default="manual", server_default="manual", nullable=False
+    )
+    fiscal_document_item_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
+    source_quantity: Mapped[Decimal | None] = mapped_column(Numeric(28, 4))
+    source_unit: Mapped[str | None] = mapped_column(String(8))
     note: Mapped[str | None] = mapped_column(String(240))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

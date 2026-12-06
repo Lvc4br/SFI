@@ -80,7 +80,6 @@ class FiscalDocumentReject(BaseModel):
         return value
 
 
-
 class FiscalCatalogPriceMap(BaseModel):
     product_id: uuid.UUID
     variant_id: uuid.UUID

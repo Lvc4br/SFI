@@ -49,6 +49,7 @@ RLS_REQUIRED_TABLES = (
     "pantry_lots",
     "pantry_operations",
     "pantry_movements",
+    "fiscal_return_reviews",
 )
 
 
@@ -186,7 +187,8 @@ async def check_database() -> bool:
                                  'catalog_price_observations',
                                  'pantry_notification_preferences',
                                  'pantry_products', 'pantry_lots',
-                                 'pantry_operations', 'pantry_movements'
+                                 'pantry_operations', 'pantry_movements',
+                                 'fiscal_return_reviews'
                              )
                              AND c.relrowsecurity
                              AND c.relforcerowsecurity

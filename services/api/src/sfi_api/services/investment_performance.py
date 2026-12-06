@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-import math
+from math import exp, expm1, isfinite, log
 from typing import Iterable
 
 
@@ -36,10 +36,10 @@ def calculate_xirr(cashflows: Iterable[CashFlow]) -> XirrResult:
         for amount, years in normalized:
             exponent = -log_rate * years
             exponent = max(-700.0, min(700.0, exponent))
-            total += float(amount) * math.exp(exponent)
+            total += float(amount) * exp(exponent)
         return total
 
-    lower = math.log(0.0001)
+    lower = log(0.0001)
     upper = math.log(1_000_001.0)
     steps = 1200
     roots: list[float] = []
@@ -78,8 +78,8 @@ def calculate_xirr(cashflows: Iterable[CashFlow]) -> XirrResult:
         return XirrResult(None, "no_root")
     if len(unique_roots) > 1:
         return XirrResult(None, "multiple_roots")
-    rate = math.expm1(unique_roots[0]) * 100
-    if not math.isfinite(rate):
+    rate = expm1(unique_roots[0]) * 100
+    if not isfinite(rate):
         return XirrResult(None, "non_convergent")
     return XirrResult(Decimal(str(rate)).quantize(Decimal("0.0001")), "calculated")
 

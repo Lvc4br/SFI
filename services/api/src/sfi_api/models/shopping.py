@@ -57,9 +57,30 @@ class ShoppingListItem(Base):
             name="fk_shopping_items_expense_owner",
             ondelete="RESTRICT",
         ),
+        ForeignKeyConstraint(
+            ["catalog_product_id", "user_id"],
+            ["catalog_products.id", "catalog_products.user_id"],
+            name="fk_shopping_items_catalog_product_owner",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["catalog_variant_id", "catalog_product_id", "user_id"],
+            [
+                "catalog_product_variants.id",
+                "catalog_product_variants.product_id",
+                "catalog_product_variants.user_id",
+            ],
+            name="fk_shopping_items_catalog_variant_owner",
+            ondelete="RESTRICT",
+        ),
         UniqueConstraint("id", "user_id", name="uq_shopping_items_id_user"),
         UniqueConstraint("expense_transaction_id", name="uq_shopping_items_expense_transaction"),
         CheckConstraint("quantity > 0", name="ck_shopping_items_quantity_positive"),
+        CheckConstraint(
+            "(catalog_product_id IS NULL AND catalog_variant_id IS NULL) OR "
+            "(catalog_product_id IS NOT NULL AND catalog_variant_id IS NOT NULL)",
+            name="ck_shopping_items_catalog_mapping_pair",
+        ),
         CheckConstraint(
             "estimated_unit_price IS NULL OR estimated_unit_price >= 0",
             name="ck_shopping_items_estimate_nonnegative",
@@ -77,6 +98,8 @@ class ShoppingListItem(Base):
     )
     shopping_list_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     category_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    catalog_product_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    catalog_variant_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     quantity: Mapped[Decimal] = mapped_column(Numeric(12, 3), default=Decimal("1"), nullable=False)
     estimated_unit_price: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)

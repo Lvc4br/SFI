@@ -89,3 +89,63 @@ class InvestmentValuation(Base):
     idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
     request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class InvestmentEvent(Base):
+    __tablename__ = "investment_events"
+    __table_args__ = (
+        Index("ix_investment_events_user_position_occurred", "user_id", "position_id", "occurred_at"),
+        ForeignKeyConstraint(
+            ["position_id", "user_id"],
+            ["investment_positions.id", "investment_positions.user_id"],
+            name="fk_investment_events_position_owner",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["transaction_id", "user_id"],
+            ["transactions.id", "transactions.user_id"],
+            name="fk_investment_events_transaction_owner",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("id", "user_id", name="uq_investment_events_id_user"),
+        UniqueConstraint("user_id", "idempotency_key", name="uq_investment_events_idempotency"),
+        UniqueConstraint("transaction_id", "user_id", name="uq_investment_events_transaction"),
+        CheckConstraint("event_type IN ('purchase','sale','dividend','interest')", name="ck_investment_events_type"),
+        CheckConstraint("gross_amount >= 0", name="ck_investment_events_gross_nonnegative"),
+        CheckConstraint("fees >= 0 AND taxes >= 0", name="ck_investment_events_costs_nonnegative"),
+        CheckConstraint("net_amount >= 0", name="ck_investment_events_net_nonnegative"),
+        CheckConstraint(
+            "((event_type IN ('purchase','sale') AND quantity > 0 AND unit_price >= 0) OR "
+            "(event_type IN ('dividend','interest') AND quantity IS NULL AND unit_price IS NULL))",
+            name="ck_investment_events_quantity_price",
+        ),
+        CheckConstraint(
+            "(event_type = 'purchase' AND net_amount = gross_amount + fees + taxes) OR "
+            "(event_type IN ('sale','dividend','interest') AND net_amount = gross_amount - fees - taxes)",
+            name="ck_investment_events_net_calculation",
+        ),
+        CheckConstraint(
+            "(event_type = 'sale' AND realized_gain IS NOT NULL) OR "
+            "(event_type <> 'sale' AND realized_gain IS NULL)",
+            name="ck_investment_events_realized_gain",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    position_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(24, 8))
+    unit_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
+    gross_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    fees: Mapped[Decimal] = mapped_column(Numeric(18, 2), default=Decimal("0.00"), server_default="0", nullable=False)
+    taxes: Mapped[Decimal] = mapped_column(Numeric(18, 2), default=Decimal("0.00"), server_default="0", nullable=False)
+    net_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    realized_gain: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
+    transaction_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    source: Mapped[str] = mapped_column(String(100), nullable=False)
+    notes: Mapped[str | None] = mapped_column(String(500))
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

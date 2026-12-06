@@ -93,7 +93,7 @@ def test_economic_indicator_refresh_persists_series_and_uses_cache(
         "2026-12-02",
         "2026-12-01",
     ]
-    assert series.json()[0]["value"] == "13.75"
+    assert Decimal(series.json()[0]["value"]) == Decimal("13.75")
     assert "ultimos/2" in series.json()[0]["source_url"]
 
     cached = test_client.post(

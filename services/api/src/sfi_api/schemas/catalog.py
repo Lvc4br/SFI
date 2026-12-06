@@ -173,3 +173,14 @@ class CatalogPriceComparisonResponse(BaseModel):
     product_id: uuid.UUID
     window_days: int
     groups: list[CatalogPriceComparisonGroup]
+
+
+
+class CatalogPriceSuggestionResponse(BaseModel):
+    product_id: uuid.UUID
+    variant_id: uuid.UUID
+    observation_count: int
+    window_days: int
+    median_package_price: Decimal | None
+    latest_package_price: Decimal | None
+    latest_observed_at: datetime | None

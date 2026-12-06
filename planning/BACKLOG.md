@@ -22,10 +22,10 @@ Dívidas, cronogramas, cartões, faturas, estratégias de quitação, objetivos 
 Upload, antimalware, hash, parser XML, OCR, confiança por campo, revisão, confirmação e integração financeira.
 
 ## E08 — Compras
-**Integrado:** catálogo, variantes e códigos (PR #84); histórico manual e comparação normalizada de preços (PR #85); integração fiscal de itens confirmados ao histórico com associação explícita e proveniência (PR #86). **Pendências:** OCR/PDF, NFSe/CTe, listas conectadas ao catálogo, preço-alvo e orçamento de compras.
+**Integrado:** catálogo, variantes e códigos (PR #84); histórico manual e comparação normalizada de preços (PR #85); integração fiscal de itens confirmados ao histórico com associação explícita e proveniência (PR #86). **Em andamento:** conexão das listas de compras ao catálogo e sugestão de preço por embalagem pela mediana normalizada (PR #88). **Pendências:** OCR/PDF, NFSe/CTe, preço-alvo e orçamento de compras.
 
 ## E09 — Estoque e comparação
-**Integrado:** despensa/lotes/FEFO/RLS (PR #74); descarte de vencidos (PR #75); alertas de validade (PR #76); ajustes auditáveis e estoque mínimo (PR #77); conversão de unidades compatíveis (PR #78); associação de itens fiscais confirmados à despensa (PR #79); catálogo privado de produtos e variantes (PR #84); histórico manual e comparação normalizada de preços (PR #85); associação fiscal explícita ao histórico (PR #86). **Em andamento:** estimativas de reposição baseadas no consumo e preferências de alertas por usuário. **Pendências:** notificações externas, saídas fiscais e integração de compras/listas com o catálogo.
+**Integrado:** despensa/lotes/FEFO/RLS (PR #74); descarte de vencidos (PR #75); alertas de validade (PR #76); ajustes auditáveis e estoque mínimo (PR #77); conversão de unidades compatíveis (PR #78); associação de itens fiscais confirmados à despensa (PR #79); catálogo privado de produtos e variantes (PR #84); histórico manual e comparação normalizada de preços (PR #85); associação fiscal explícita ao histórico (PR #86). **Em andamento:** estimativas de reposição baseadas no consumo e preferências de alertas por usuário. **Integrado:** estimativa de reposição e preferências de alertas por usuário (PR #87). **Em andamento:** vínculo entre listas de compras e catálogo, com sugestão de preço baseada no histórico (PR #88). **Pendências:** notificações externas, saídas fiscais e automação de reposição.
 
 ## E10 — Patrimônio e investimentos
 Ativos/passivos, posições, eventos, fontes, rentabilidade e relatórios.

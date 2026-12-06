@@ -60,6 +60,7 @@
 .shopping-item-form{margin:14px;border:0;background:var(--surface-muted);flex-wrap:wrap}
 .shopping-item-form label{min-width:110px}
 .shopping-item-form button{min-height:42px}
+.shopping-price-hint{flex:1 0 100%;color:var(--muted);font-size:11px}
 @media(max-width:700px){.shopping-create-form,.shopping-item-form{align-items:stretch;flex-direction:column}.shopping-item{align-items:flex-start;flex-direction:column}.shopping-item-actions{width:100%;flex-wrap:wrap}.shopping-item-actions input{flex:1}.shopping-totals{padding:12px}.shopping-totals strong{font-size:12px}}
 
 .transaction-detail-content{display:grid;gap:12px}

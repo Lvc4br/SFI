@@ -22,7 +22,10 @@ type Recurrence = {id:string;account_id:string;category_id:string|null;transacti
 type TransferHistory = {id:string;source_account_id:string;destination_account_id:string;amount:string;currency:string;description:string;occurred_at:string;created_at:string;is_reversed:boolean;reversal_id:string|null;reversed_at:string|null};
 type Forecast = {start_date:string;end_date:string;occurrences:{recurrence_id:string;account_id:string;account_name:string;category_id:string|null;transaction_type:"income"|"expense";amount:string;currency:string;description:string;due_date:string}[];totals_by_currency:{currency:string;income_total:string;expense_total:string;net_flow:string}[]};
 type Budget = {id:string;category_id:string;category_name:string;period:string;currency:string;limit_amount:string;spent_amount:string;remaining_amount:string;usage_percent:string;status:"within_limit"|"reached_limit"|"over_limit";created_at:string};
-type ShoppingItem = {id:string;shopping_list_id:string;category_id:string|null;name:string;quantity:string;estimated_unit_price:string|null;actual_total:string|null;is_completed:boolean;expense_transaction_id:string|null;completed_at:string|null;created_at:string};
+type ShoppingItem = {id:string;shopping_list_id:string;category_id:string|null;catalog_product_id:string|null;catalog_variant_id:string|null;name:string;quantity:string;estimated_unit_price:string|null;actual_total:string|null;is_completed:boolean;expense_transaction_id:string|null;completed_at:string|null;created_at:string};
+type CatalogVariant = {id:string;product_id:string;variant_name:string;package_quantity:string;package_unit:string;is_active:boolean};
+type CatalogProduct = {id:string;name:string;variants:CatalogVariant[]};
+type CatalogPriceSuggestion = {observation_count:number;median_package_price:string|null;latest_package_price:string|null};
 type ShoppingList = {id:string;name:string;created_at:string;estimated_total:string;actual_total:string;completed_items:number;items:ShoppingItem[]};
 type TransactionPage = {items:Transaction[];total:number;limit:number;offset:number};
 type ManagementTarget = {kind:"account"|"category"|"budget";id:string;title:string;label:string;value:string};
@@ -51,6 +54,11 @@ function App(){
   const [recurrenceOpen,setRecurrenceOpen]=useState(false); const [recurrenceType,setRecurrenceType]=useState<"income"|"expense">("expense"); const [recurrenceAmount,setRecurrenceAmount]=useState(""); const [recurrenceDescription,setRecurrenceDescription]=useState(""); const [recurrenceAccount,setRecurrenceAccount]=useState(""); const [recurrenceCategory,setRecurrenceCategory]=useState(""); const [recurrenceFrequency,setRecurrenceFrequency]=useState<"weekly"|"monthly"|"yearly">("monthly"); const [recurrenceStart,setRecurrenceStart]=useState(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}); const [recurrenceError,setRecurrenceError]=useState(""); const [recurrenceSaving,setRecurrenceSaving]=useState(false);
   const [budgetOpen,setBudgetOpen]=useState(false); const [budgetCategory,setBudgetCategory]=useState(""); const [budgetLimit,setBudgetLimit]=useState(""); const [budgetError,setBudgetError]=useState(""); const [budgetSaving,setBudgetSaving]=useState(false);
   const [shoppingLists,setShoppingLists]=useState<ShoppingList[]>([]); const [shoppingListName,setShoppingListName]=useState("");
+  const [catalogProducts,setCatalogProducts]=useState<CatalogProduct[]>([]);
+  const [shoppingCatalogProduct,setShoppingCatalogProduct]=useState("");
+  const [shoppingCatalogVariant,setShoppingCatalogVariant]=useState("");
+  const [shoppingPriceHint,setShoppingPriceHint]=useState("");
+  const [shoppingSuggestionBusy,setShoppingSuggestionBusy]=useState(false);
   const [shoppingItemName,setShoppingItemName]=useState(""); const [shoppingQuantity,setShoppingQuantity]=useState("1"); const [shoppingEditingItem,setShoppingEditingItem]=useState<ShoppingItem|null>(null);
   const [shoppingEstimate,setShoppingEstimate]=useState(""); const [shoppingCategory,setShoppingCategory]=useState("");
   const [shoppingAccount,setShoppingAccount]=useState(""); const [shoppingActualValues,setShoppingActualValues]=useState<Record<string,string>>({});
@@ -96,7 +104,7 @@ function App(){
       const date=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
       const period=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
       const forecastEnd=new Date(now);forecastEnd.setDate(forecastEnd.getDate()+30);
-      const [s,t,a,c,b,r,f,tr,sl]=await Promise.all([
+      const [s,t,a,c,b,r,f,tr,sl,cp]=await Promise.all([
         request<Summary>("/finance/summary?start_date="+date(start)+"&end_date="+date(now)+"&basis="+reportingBasis),
         request<TransactionPage>("/finance/transactions/page?limit=200&offset=0"),
         request<Account[]>("/finance/accounts"),request<Category[]>("/finance/categories"),
@@ -104,9 +112,10 @@ function App(){
         request<Recurrence[]>("/finance/recurrences?active_only=false"),
         request<Forecast>("/finance/cash-flow/forecast?start_date="+date(now)+"&end_date="+date(forecastEnd)),
         request<TransferHistory[]>("/finance/transfers?limit=100&offset=0"),
-        request<ShoppingList[]>("/planning/shopping-lists")
+        request<ShoppingList[]>("/planning/shopping-lists"),
+        request<CatalogProduct[]>("/catalog/products?limit=100")
       ]);
-      setSummary(s);setTransactions(t.items);setTransactionTotal(t.total);setActiveTransactionFilters("");setHasMore(t.offset+t.items.length<t.total);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingLists(sl);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
+      setSummary(s);setTransactions(t.items);setTransactionTotal(t.total);setActiveTransactionFilters("");setHasMore(t.offset+t.items.length<t.total);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingLists(sl);setCatalogProducts(cp);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
     }catch(error){setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.")}
     finally{setDataBusy(false)}
   },[reportingBasis]);
@@ -213,6 +222,9 @@ function App(){
   }
   async function addShoppingItem(event:FormEvent,listId:string){
     event.preventDefault();setShoppingError("");
+    if(Boolean(shoppingCatalogProduct)!==Boolean(shoppingCatalogVariant)){
+      setShoppingError("Selecione produto e apresentação do catálogo juntos.");return;
+    }
     const quantity=Number(shoppingQuantity.replace(",","."));
     const estimate=shoppingEstimate.trim()?parseMoney(shoppingEstimate):null;
     if(!shoppingItemName.trim()||!Number.isFinite(quantity)||quantity<=0||(estimate!==null&&(!Number.isFinite(estimate)||estimate<0))){
@@ -223,13 +235,46 @@ function App(){
       const editing=shoppingEditingItem?.shopping_list_id===listId;
       const endpoint="/planning/shopping-lists/"+listId+"/items"+(editing?"/"+shoppingEditingItem.id:"");
       await request<ShoppingItem>(endpoint,{method:editing?"PATCH":"POST",body:JSON.stringify({
-        name:shoppingItemName.trim(),quantity:quantity.toFixed(3),estimated_unit_price:estimate===null?null:estimate.toFixed(2),category_id:shoppingCategory||null
+        name:shoppingItemName.trim(),quantity:quantity.toFixed(3),estimated_unit_price:estimate===null?null:estimate.toFixed(2),category_id:shoppingCategory||null,catalog_product_id:shoppingCatalogProduct||null,catalog_variant_id:shoppingCatalogVariant||null
       })});
-      setShoppingItemName("");setShoppingQuantity("1");setShoppingEstimate("");setShoppingCategory("");setShoppingEditingItem(null);
+      setShoppingItemName("");setShoppingQuantity("1");setShoppingEstimate("");setShoppingCategory("");setShoppingCatalogProduct("");setShoppingCatalogVariant("");setShoppingPriceHint("");setShoppingEditingItem(null);
       await loadData();
     }catch(error){setShoppingError(error instanceof Error?error.message:"Não foi possível adicionar o item.")}
     finally{setShoppingBusy(false)}
   }
+
+  function selectShoppingCatalogProduct(productId:string){
+    setShoppingCatalogProduct(productId);
+    setShoppingCatalogVariant("");
+    setShoppingEstimate("");
+    setShoppingPriceHint("");
+    const product=catalogProducts.find(item=>item.id===productId);
+    if(product)setShoppingItemName(product.name);
+  }
+
+  async function selectShoppingCatalogVariant(variantId:string){
+    setShoppingCatalogVariant(variantId);
+    setShoppingPriceHint("");
+    if(!shoppingCatalogProduct||!variantId)return;
+    setShoppingSuggestionBusy(true);
+    try{
+      const suggestion=await request<CatalogPriceSuggestion>(
+        `/catalog/products/${shoppingCatalogProduct}/variants/${variantId}/price-suggestion?window_days=90`
+      );
+      const value=suggestion.median_package_price??suggestion.latest_package_price;
+      if(value!==null){
+        setShoppingEstimate(value);
+        setShoppingPriceHint(
+          `Sugestão de ${money(value)} por embalagem, baseada em ${suggestion.observation_count} registro(s) dos últimos 90 dias.`
+        );
+      }else{
+        setShoppingPriceHint("Ainda não há histórico de preço para esta apresentação. Informe sua estimativa.");
+      }
+    }catch(error){
+      setShoppingPriceHint(error instanceof Error?error.message:"Não foi possível consultar o histórico de preços.");
+    }finally{setShoppingSuggestionBusy(false)}
+  }
+
   async function completeShoppingItem(item:ShoppingItem){
     setShoppingError("");
     const actual=parseMoney(shoppingActualValues[item.id]||"");
@@ -515,13 +560,16 @@ function App(){
               <header className="shopping-card-header"><div><h3>{list.name}</h3><span>{list.items.length} {list.items.length===1?"item":"itens"} · {list.completed_items} concluídos</span></div><button className="text-action" type="button" onClick={()=>void deleteShoppingList(list)} disabled={shoppingBusy}>Excluir lista</button></header>
               <div className="shopping-totals"><div><span>Planejado</span><strong>{money(list.estimated_total)}</strong></div><div><span>Realizado</span><strong>{money(list.actual_total)}</strong></div><div><span>Diferença</span><strong className={Number(list.actual_total)>Number(list.estimated_total)?"negative":"positive"}>{money(Number(list.estimated_total)-Number(list.actual_total))}</strong></div></div>
               {list.items.length===0?<p className="muted">Adicione produtos para começar a planejar.</p>:<div className="shopping-items">{list.items.map(item=><div className="shopping-item" key={item.id}>
-                <div className="shopping-item-info"><strong>{item.name}</strong><small>{item.quantity} un. · {item.estimated_unit_price?money(item.estimated_unit_price)+" / un.":"Sem estimativa"}</small></div>
+                <div className="shopping-item-info"><strong>{item.name}</strong><small>{item.quantity} × {item.catalog_variant_id?(catalogProducts.find(product=>product.id===item.catalog_product_id)?.variants.find(variant=>variant.id===item.catalog_variant_id)?.variant_name||"embalagem"):"un."} · {item.estimated_unit_price?money(item.estimated_unit_price)+" / embalagem":"Sem estimativa"}</small></div>
                 {item.is_completed?<div className="shopping-completed"><span>Compra registrada</span><strong>{money(item.actual_total||"0")}</strong></div>:<div className="shopping-item-actions"><input aria-label={"Valor pago por "+item.name} inputMode="decimal" placeholder="Valor pago" value={shoppingActualValues[item.id]||""} onChange={e=>setShoppingActualValues(current=>({...current,[item.id]:e.target.value}))}/><button className="text-action" type="button" disabled={shoppingBusy||!shoppingAccount} onClick={()=>void completeShoppingItem(item)}>Concluir e lançar</button><button className="text-action danger-action" type="button" disabled={shoppingBusy} onClick={()=>void deleteShoppingItem(item)}>Remover</button></div>}
               </div>)}</div>}
               <form className="shopping-item-form" onSubmit={e=>void addShoppingItem(e,list.id)}>
-                <label>Produto<input value={shoppingItemName} onChange={e=>setShoppingItemName(e.target.value)} maxLength={120} placeholder="Nome do item" required/></label>
-                <label>Quantidade<input value={shoppingQuantity} onChange={e=>setShoppingQuantity(e.target.value)} inputMode="decimal" placeholder="1" required/></label>
-                <label>Preço unitário<input value={shoppingEstimate} onChange={e=>setShoppingEstimate(e.target.value)} inputMode="decimal" placeholder="Estimativa"/></label>
+                <label>Vincular ao catálogo<select value={shoppingCatalogProduct} onChange={e=>selectShoppingCatalogProduct(e.target.value)}><option value="">Item livre (sem vínculo)</option>{catalogProducts.map(product=><option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
+                <label>Apresentação<select value={shoppingCatalogVariant} onChange={e=>void selectShoppingCatalogVariant(e.target.value)} disabled={!shoppingCatalogProduct}><option value="">Selecione a apresentação</option>{catalogProducts.find(product=>product.id===shoppingCatalogProduct)?.variants.filter(variant=>variant.is_active).map(variant=><option key={variant.id} value={variant.id}>{variant.variant_name} · {variant.package_quantity} {variant.package_unit}</option>)}</select></label>
+                <label>Nome do item<input value={shoppingItemName} onChange={e=>setShoppingItemName(e.target.value)} maxLength={120} placeholder="Nome do item" required/></label>
+                <label>Quantidade de embalagens<input value={shoppingQuantity} onChange={e=>setShoppingQuantity(e.target.value)} inputMode="decimal" placeholder="1" required/></label>
+                <label>Preço estimado por embalagem<input value={shoppingEstimate} onChange={e=>setShoppingEstimate(e.target.value)} inputMode="decimal" placeholder="Estimativa"/></label>
+                {(shoppingSuggestionBusy||shoppingPriceHint)&&<small className="shopping-price-hint" role="status">{shoppingSuggestionBusy?"Consultando histórico...":shoppingPriceHint}</small>}
                 <label>Categoria<select value={shoppingCategory} onChange={e=>setShoppingCategory(e.target.value)}><option value="">Sem categoria</option>{categories.filter(c=>c.category_type==="expense").map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
                 <button className="secondary-button" type="submit" disabled={shoppingBusy||Boolean(shoppingEditingItem&&shoppingEditingItem.shopping_list_id!==list.id)}>{shoppingEditingItem?.shopping_list_id===list.id?"Salvar alterações":"Adicionar item"}</button>{shoppingEditingItem?.shopping_list_id===list.id&&<button className="text-action" type="button" onClick={()=>{setShoppingEditingItem(null);setShoppingItemName("");setShoppingQuantity("1");setShoppingEstimate("");setShoppingCategory("")}}>Cancelar edição</button>}
               </form>

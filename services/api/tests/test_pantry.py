@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 from fastapi.testclient import TestClient
 
 
@@ -225,17 +227,18 @@ def test_pantry_expiry_alerts_are_local_and_windowed(test_client: TestClient) ->
     soon_product = create_product(test_client, owner, name="Pão", base_unit="un")
     later_product = create_product(test_client, owner, name="Macarrão", base_unit="kg")
 
+    today = datetime.now(UTC).date()
     assert stock_in(
         test_client, owner, expired_product["id"],
-        key="alert-expired-lot", quantity="1.000", expires_on="2026-12-02",
+        key="alert-expired-lot", quantity="1.000", expires_on=(today - timedelta(days=1)).isoformat(),
     ).status_code == 200
     assert stock_in(
         test_client, owner, soon_product["id"],
-        key="alert-soon-lot", quantity="2.000", expires_on="2026-12-20",
+        key="alert-soon-lot", quantity="2.000", expires_on=(today + timedelta(days=17)).isoformat(),
     ).status_code == 200
     assert stock_in(
         test_client, owner, later_product["id"],
-        key="alert-later-lot", quantity="3.000", expires_on="2027-02-01",
+        key="alert-later-lot", quantity="3.000", expires_on=(today + timedelta(days=60)).isoformat(),
     ).status_code == 200
 
     alerts = test_client.get("/api/v1/pantry/alerts?days=30", headers=owner)

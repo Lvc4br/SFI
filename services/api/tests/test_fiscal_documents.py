@@ -366,12 +366,13 @@ def test_fiscal_item_stock_import_requires_confirmed_expense_and_known_unit(
         access_key="32345678901234567890123456789012345678901234"
     ).replace(b"<uCom>UN</uCom>", b"<uCom>CX</uCom>")
     unknown = upload(test_client, headers, unknown_unit_xml).json()
+    expense_category_id = create_category(test_client, headers, "expense")
     unknown_confirmed = test_client.post(
         f"/api/v1/fiscal-documents/{unknown['id']}/confirm",
         headers=headers,
         json={
             "account_id": account_id,
-            "category_id": category_id,
+            "category_id": expense_category_id,
             "transaction_type": "expense",
         },
     )

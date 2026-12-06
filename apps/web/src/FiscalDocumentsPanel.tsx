@@ -32,7 +32,7 @@ export function FiscalDocumentsPanel({
   const [documents, setDocuments] = useState<FiscalDocument[]>([]);
   const [pantryProducts, setPantryProducts] = useState<PantryProduct[]>([]);
   const [stockProductByItem, setStockProductByItem] = useState<Record<string, string>>({});
-  const [stockUnitByItem, setStockUnitByItem] = useState<Record<string, PantryProduct["base_unit"]>>({});
+  const [stockUnitByItem, setStockUnitByItem] = useState<Record<string, PantryProduct["base_unit"] | "">>({});
   const [stockExpiryByItem, setStockExpiryByItem] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<FiscalDocument | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -124,14 +124,23 @@ export function FiscalDocumentsPanel({
 
   async function importItem(item: FiscalItem) {
     if (!selected || selected.status !== "confirmed" || selected.transaction_type !== "expense") return;
-    const productId = stockProductByItem[item.id] || pantryProducts[0]?.id;
+    const productId = stockProductByItem[item.id];
     const product = pantryProducts.find(row => row.id === productId);
     if (!product) {
-      setError("Cadastre um produto na Despensa antes de importar este item.");
+      setError("Associe manualmente este item a um produto da Despensa antes de importar.");
       return;
     }
     const mappedUnit = fiscalUnit(item.unit);
-    const unit = stockUnitByItem[item.id] || (mappedUnit && compatibleUnits(product.base_unit).includes(mappedUnit) ? mappedUnit : product.base_unit);
+    const allowedUnits = compatibleUnits(product.base_unit);
+    if (mappedUnit && !allowedUnits.includes(mappedUnit)) {
+      setError("A unidade fiscal não é compatível com a unidade-base do produto. Escolha outro produto.");
+      return;
+    }
+    const unit = stockUnitByItem[item.id] || (mappedUnit && allowedUnits.includes(mappedUnit) ? mappedUnit : "");
+    if (!unit || !allowedUnits.includes(unit)) {
+      setError("Selecione manualmente uma unidade compatível para este item.");
+      return;
+    }
     setBusy(true); setError(""); setMessage("");
     try {
       await request("/pantry/fiscal-items/" + item.id + "/receive", {
@@ -205,10 +214,11 @@ export function FiscalDocumentsPanel({
           </div>
           <h4>Itens identificados</h4>
           <div className="fiscal-item-list">{(selected.items ?? []).map(item => {
-            const selectedProduct = pantryProducts.find(row => row.id === (stockProductByItem[item.id] || pantryProducts[0]?.id));
+            const selectedProduct = pantryProducts.find(row => row.id === stockProductByItem[item.id]);
             const options = selectedProduct ? compatibleUnits(selectedProduct.base_unit) : [];
             const mappedUnit = fiscalUnit(item.unit);
-            const selectedUnit = stockUnitByItem[item.id] || (mappedUnit && options.includes(mappedUnit) ? mappedUnit : selectedProduct?.base_unit || "un");
+            const unitCompatible = !mappedUnit || options.includes(mappedUnit);
+            const selectedUnit = stockUnitByItem[item.id] || (mappedUnit && unitCompatible ? mappedUnit : "");
             return <article key={item.id}>
               <div><strong>{item.description}</strong><small>{item.product_code ?? "Sem código"}{item.ncm ? ` · NCM ${item.ncm}` : ""} · {item.quantity} {item.unit ?? ""}</small></div>
               <strong>{money(item.total_amount, selected.currency)}</strong>
@@ -220,18 +230,19 @@ export function FiscalDocumentsPanel({
                       <select aria-label={"Produto de estoque para " + item.description} value={selectedProduct?.id || ""} onChange={e => {
                         const product = pantryProducts.find(row => row.id === e.target.value);
                         setStockProductByItem(v => ({...v,[item.id]:e.target.value}));
-                        if (product) {
-                          const unit = fiscalUnit(item.unit);
-                          setStockUnitByItem(v => ({...v,[item.id]:unit && compatibleUnits(product.base_unit).includes(unit) ? unit : product.base_unit}));
-                        }
+                        const unit = fiscalUnit(item.unit);
+                        setStockUnitByItem(v => ({...v,[item.id]:product && unit && compatibleUnits(product.base_unit).includes(unit) ? unit : ""}));
                       }}>
+                        <option value="">Selecione um produto</option>
                         {pantryProducts.map(product=><option key={product.id} value={product.id}>{product.name} · {product.base_unit}</option>)}
                       </select>
-                      <select aria-label={"Unidade para " + item.description} value={selectedUnit} onChange={e=>setStockUnitByItem(v=>({...v,[item.id]:e.target.value as PantryProduct["base_unit"]}))} disabled={!selectedProduct}>
+                      <select aria-label={"Unidade para " + item.description} value={selectedUnit} onChange={e=>setStockUnitByItem(v=>({...v,[item.id]:e.target.value as PantryProduct["base_unit"]}))} disabled={!selectedProduct || !unitCompatible}>
+                        <option value="">Selecione a unidade</option>
                         {options.map(unit=><option key={unit} value={unit}>{unit}</option>)}
                       </select>
+                      {selectedProduct && !unitCompatible && <small role="alert" className="form-error">Unidade fiscal {mappedUnit} incompatível com {selectedProduct.base_unit}. Escolha outro produto.</small>}
                       <input aria-label={"Validade para " + item.description} type="date" value={stockExpiryByItem[item.id]||""} onChange={e=>setStockExpiryByItem(v=>({...v,[item.id]:e.target.value}))}/>
-                      <button className="secondary-button" disabled={busy || !selectedProduct} onClick={()=>void importItem(item)}>Adicionar ao estoque</button>
+                      <button className="secondary-button" disabled={busy || !selectedProduct || !selectedUnit || !unitCompatible} onClick={()=>void importItem(item)}>Adicionar ao estoque</button>
                     </div>
               )}
             </article>;

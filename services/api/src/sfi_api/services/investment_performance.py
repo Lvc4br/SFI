@@ -32,12 +32,12 @@ def calculate_xirr(cashflows: Iterable[CashFlow]) -> XirrResult:
     ]
 
     def npv(log_rate: float) -> float:
-        total = 0.0
-        for amount, years in normalized:
-            exponent = -log_rate * years
-            exponent = max(-700.0, min(700.0, exponent))
-            total += float(amount) * exp(exponent)
-        return total
+        exponents = [-log_rate * years for _, years in normalized]
+        scale = max(exponents)
+        return sum(
+            float(amount) * exp(exponent - scale)
+            for (amount, _), exponent in zip(normalized, exponents, strict=True)
+        )
 
     lower = log(0.0001)
     upper = math.log(1_000_001.0)

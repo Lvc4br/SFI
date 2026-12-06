@@ -44,6 +44,7 @@ RLS_REQUIRED_TABLES = (
     "catalog_products",
     "catalog_product_variants",
     "catalog_price_observations",
+    "pantry_notification_preferences",
     "pantry_products",
     "pantry_lots",
     "pantry_operations",
@@ -183,6 +184,7 @@ async def check_database() -> bool:
                                  'fiscal_documents', 'fiscal_document_items',
                                  'catalog_products', 'catalog_product_variants',
                                  'catalog_price_observations',
+                                 'pantry_notification_preferences',
                                  'pantry_products', 'pantry_lots',
                                  'pantry_operations', 'pantry_movements'
                              )

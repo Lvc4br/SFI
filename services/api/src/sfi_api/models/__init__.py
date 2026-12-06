@@ -12,6 +12,7 @@ from sfi_api.models.debt_goal_patrimony import (
     PatrimonyItem,
     SavingsGoal,
 )
+from sfi_api.models.economic_indicator import EconomicIndicatorObservation
 from sfi_api.models.finance import (
     Account,
     Budget,

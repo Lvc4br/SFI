@@ -14,6 +14,7 @@ type FiscalItem = {
 };
 type FiscalDocument = {
   id: string; access_key: string; document_model: string; authorization_status: string | null;
+  purpose_code: string | null; referenced_access_key: string | null;
   file_name: string; issuer_name: string; issuer_tax_id: string | null;
   recipient_name: string | null; recipient_tax_id: string | null;
   document_number: string; series: string | null; issue_at: string;
@@ -80,7 +81,11 @@ export function FiscalDocumentsPanel({
       );
       setSelected(result);
       setFile(null);
-      setMessage(result.status === "pending_review" ? "NF-e importada para revisão. Nenhuma movimentação foi criada." : "Esta NF-e já estava importada.");
+      setMessage(result.purpose_code === "4"
+        ? "Devolução fiscal identificada e vinculada à chave original. Aguarda o fluxo específico de revisão."
+        : result.status === "pending_review"
+          ? "NF-e importada para revisão. Nenhuma movimentação foi criada."
+          : "Esta NF-e já estava importada.");
       await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível importar o XML."); }
     finally { setBusy(false); }
@@ -283,6 +288,8 @@ export function FiscalDocumentsPanel({
             <span>Destinatário: {selected.recipient_name ?? "Não informado"}</span>
             <span>Protocolo: {selected.authorization_status ?? "Não incluído no XML"}</span>
             <span>Status: {statusLabel(selected.status)}</span>
+            <span>Finalidade: {selected.purpose_code === "4" ? "Devolução" : selected.purpose_code === "1" ? "Normal" : selected.purpose_code === "2" ? "Complementar" : selected.purpose_code === "3" ? "Ajuste" : "Não informada"}</span>
+            {selected.referenced_access_key && <span>Documento original: {selected.referenced_access_key}</span>}
           </div>
           <h4>Itens identificados</h4>
           <div className="fiscal-item-list">{(selected.items ?? []).map(item => {
@@ -361,7 +368,7 @@ export function FiscalDocumentsPanel({
               )}
             </article>;
           })}</div>
-          {selected.status === "pending_review" ? <>
+          {selected.status === "pending_review" && selected.purpose_code === "4" ? <p className="muted">Devolução fiscal identificada. A confirmação financeira comum está bloqueada; aguarde a associação ao documento e à saída original no fluxo de devoluções.</p> : selected.status === "pending_review" ? <>
             <div className="fiscal-confirm-form">
               <label>Conta de pagamento<select value={accountId} onChange={e => setAccountId(e.target.value)}><option value="">Selecione</option>{eligibleAccounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
               <label>Tipo de movimentação<select value={transactionType} onChange={e => {setTransactionType(e.target.value as "expense" | "income");setCategoryId("");}}><option value="expense">Despesa</option><option value="income">Receita</option></select></label>

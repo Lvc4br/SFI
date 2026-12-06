@@ -24,8 +24,8 @@ Eventos são a fonte dos fluxos. Uma transação financeira vinculada é apenas 
 
 A posição criada manualmente é uma fotografia inicial, não um histórico completo de compras. Adicionar `tracking_start_date` explícita à posição:
 - Para posições novas, o usuário escolhe a data em que começa o acompanhamento.
-- Posições já existentes recebem backfill para a data de criação do registro; isso deve ser apresentado como início do acompanhamento, não como data de aquisição.
-- Eventos anteriores à data inicial são rejeitados; o usuário deve ajustar a data inicial antes de inserir eventos históricos.
+- Posições já existentes recebem backfill para a data da migration 0034, com a quantidade e o custo médio vigentes nesse instante como fotografia-base. Eventos anteriores à ativação não são recontados, evitando dupla contagem; isso deve ser apresentado como início do acompanhamento, não como data de aquisição.
+- Eventos anteriores à data inicial são rejeitados. Para posições existentes, o histórico anterior à ativação não é reconstruído; posições novas permitem escolher uma data-base explícita.
 - O custo-base inicial é tratado como fluxo negativo nessa data.
 
 ## Rentabilidade real pelo IPCA

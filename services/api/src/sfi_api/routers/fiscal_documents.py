@@ -18,11 +18,11 @@ from sfi_api.models.catalog import CatalogPriceObservation, CatalogProductVarian
 from sfi_api.models.finance import Account, Category, Transaction
 from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
 from sfi_api.models.pantry import PantryOperation
+from sfi_api.models.user import User
 from sfi_api.price_normalization import (
     calculate_normalized_unit_price,
     normalize_fiscal_quantity,
 )
-from sfi_api.models.user import User
 from sfi_api.schemas.catalog import CatalogPriceObservationResponse
 from sfi_api.schemas.fiscal_document import (
     FiscalCatalogPriceMap,

@@ -1,10 +1,7 @@
-import asyncio
 from datetime import date
+from decimal import Decimal
 
 from fastapi.testclient import TestClient
-
-from sfi_api.database import get_session
-from sfi_api.models.economic_indicator import EconomicIndicatorObservation
 
 
 def register(test_client: TestClient, email: str) -> dict[str, str]:
@@ -16,36 +13,28 @@ def register(test_client: TestClient, email: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-def seed_ipca(test_client: TestClient) -> None:
-    async def insert_observations():
-        override = test_client.app.dependency_overrides[get_session]
-        generator = override()
-        session = await generator.__anext__()
-        try:
-            year, month = 2025, 12
-            for _ in range(12):
-                session.add(
-                    EconomicIndicatorObservation(
-                        indicator_code="ipca",
-                        observation_date=date(year, month, 1),
-                        value="1.00000000",
-                        source_name="Banco Central do Brasil — SGS",
-                        source_series_code="433",
-                        source_url="https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados",
-                    )
-                )
-                if month == 12:
-                    year, month = year + 1, 1
-                else:
-                    month += 1
-            await session.commit()
-        finally:
-            await generator.aclose()
+def seed_ipca(test_client: TestClient, headers: dict[str, str], monkeypatch) -> None:
+    async def fake_fetch(_definition, _limit):
+        observations = []
+        year, month = 2025, 12
+        for _ in range(12):
+            observations.append((date(year, month, 1), Decimal("1.00000000")))
+            if month == 12:
+                year, month = year + 1, 1
+            else:
+                month += 1
+        return observations
 
-    asyncio.run(insert_observations())
+    monkeypatch.setattr("sfi_api.routers.economy.fetch_bcb_series", fake_fetch)
+    response = test_client.post(
+        "/api/v1/economy/indicators/ipca/refresh?limit=12",
+        headers=headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["updated_observations"] == 12
 
 
-def test_performance_calculates_nominal_and_ipca_adjusted_xirr(test_client: TestClient) -> None:
+def test_performance_calculates_nominal_and_ipca_adjusted_xirr(test_client: TestClient, monkeypatch) -> None:
     headers = register(test_client, "investment-performance-xirr@example.com")
     position = test_client.post(
         "/api/v1/wealth/investments",
@@ -65,7 +54,7 @@ def test_performance_calculates_nominal_and_ipca_adjusted_xirr(test_client: Test
         },
     )
     assert position.status_code == 201
-    seed_ipca(test_client)
+    seed_ipca(test_client, headers, monkeypatch)
 
     response = test_client.get(
         "/api/v1/wealth/investments/performance?as_of_date=2026-12-01",

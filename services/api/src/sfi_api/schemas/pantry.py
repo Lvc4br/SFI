@@ -205,7 +205,7 @@ class PantryFiscalReceiveInput(BaseModel):
     product_id: UUID
     unit: str | None = None
     expires_on: date | None = None
-    lot_code: str | None = Field(default=None, max_length=80)
+    lot_code: str | None = Field(default=None, max_length=60)
     occurred_at: datetime | None = None
 
     @field_validator("unit")
@@ -283,11 +283,19 @@ class FiscalReturnReviewInput(BaseModel):
     original_document_item_id: UUID
     unit: str
     decision: Literal["quarantined", "restocked", "discarded"]
+    received_at: datetime
     lot_mode: Literal["original", "new"] | None = None
     expires_on: date | None = None
     expiry_verified: bool = False
     lot_code: str | None = Field(default=None, max_length=80)
     note: str | None = Field(default=None, max_length=240)
+
+    @field_validator("received_at")
+    @classmethod
+    def require_received_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("A data de recebimento precisa conter fuso horário.")
+        return value
 
     @field_validator("unit")
     @classmethod
@@ -378,5 +386,6 @@ class FiscalReturnReviewResponse(BaseModel):
     input_quantity: Decimal
     input_unit: str
     review_note: str | None
+    received_at: datetime
     reviewed_at: datetime
     resolved_at: datetime | None

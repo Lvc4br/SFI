@@ -58,6 +58,7 @@ def _position_response(position: InvestmentPosition) -> InvestmentPositionRespon
         market=position.market,
         currency=position.currency,
         quantity=position.quantity,
+        tracking_start_date=position.tracking_start_date,
         average_cost_unit=position.average_cost_unit,
         current_price_unit=position.current_price_unit,
         price_date=position.price_date,
@@ -102,6 +103,8 @@ async def create_investment_position(
         response.status_code = status.HTTP_200_OK
         return _position_response(existing)
 
+    if payload.tracking_start_date > payload.price_date:
+        raise HTTPException(status_code=422, detail="A data inicial do acompanhamento não pode ser posterior à data do preço inicial.")
     if payload.quantity * payload.current_price_unit > MAX_PATRIMONY_VALUE:
         raise HTTPException(status_code=422, detail="O valor total da posição excede o limite patrimonial suportado.")
     if payload.quantity * payload.average_cost_unit > MAX_PATRIMONY_VALUE:
@@ -162,6 +165,9 @@ async def create_investment_position(
         market=payload.market,
         currency=payload.currency,
         quantity=payload.quantity,
+        tracking_start_date=payload.tracking_start_date,
+        initial_quantity=payload.quantity,
+        initial_average_cost_unit=payload.average_cost_unit,
         average_cost_unit=payload.average_cost_unit,
         current_price_unit=payload.current_price_unit,
         price_date=payload.price_date,

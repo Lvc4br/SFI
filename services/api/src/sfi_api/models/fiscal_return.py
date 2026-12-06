@@ -115,6 +115,7 @@ class FiscalReturnReview(Base):
     request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     resolution_hash: Mapped[str | None] = mapped_column(String(64))
     review_note: Mapped[str | None] = mapped_column(String(240))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(

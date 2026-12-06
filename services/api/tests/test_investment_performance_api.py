@@ -97,6 +97,18 @@ def test_performance_marks_stale_valuation_unavailable(test_client: TestClient) 
         },
     )
     assert position.status_code == 201
+    income = test_client.post(
+        f"/api/v1/wealth/investments/{position.json()['id']}/events",
+        headers=headers,
+        json={
+            "event_type": "interest",
+            "gross_amount": "3.00",
+            "occurred_at": "2026-10-02T12:00:00Z",
+            "source": "Juros",
+            "idempotency_key": "investment-performance-stale-income-001",
+        },
+    )
+    assert income.status_code == 201
     response = test_client.get(
         "/api/v1/wealth/investments/performance?as_of_date=2026-12-06",
         headers=headers,
@@ -104,6 +116,12 @@ def test_performance_marks_stale_valuation_unavailable(test_client: TestClient) 
     assert response.status_code == 200
     assert response.json()["positions"][0]["nominal_status"] == "stale_price"
     assert response.json()["positions"][0]["nominal_xirr_percent"] is None
+    detail = response.json()["positions"][0]
+    assert detail["market_value_terminal"] is None
+    assert detail["unrealized_gain"] is None
+    assert detail["realized_gain"] == "0.00"
+    assert detail["income_net"] == "3.00"
+    assert detail["event_count"] == 1
 
 
 def test_event_before_tracking_start_is_rejected(test_client: TestClient) -> None:

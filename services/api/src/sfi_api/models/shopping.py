@@ -23,6 +23,10 @@ class ShoppingList(Base):
     __tablename__ = "shopping_lists"
     __table_args__ = (
         UniqueConstraint("id", "user_id", name="uq_shopping_lists_id_user"),
+        CheckConstraint(
+            "budget_limit IS NULL OR budget_limit >= 0",
+            name="ck_shopping_lists_budget_nonnegative",
+        ),
         Index("ix_shopping_lists_user_created", "user_id", "created_at"),
     )
 
@@ -31,6 +35,7 @@ class ShoppingList(Base):
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
+    budget_limit: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -89,6 +94,10 @@ class ShoppingListItem(Base):
             "actual_total IS NULL OR actual_total >= 0",
             name="ck_shopping_items_actual_nonnegative",
         ),
+        CheckConstraint(
+            "target_unit_price IS NULL OR target_unit_price >= 0",
+            name="ck_shopping_items_target_price_nonnegative",
+        ),
         Index("ix_shopping_items_list_created", "shopping_list_id", "created_at"),
     )
 
@@ -103,6 +112,7 @@ class ShoppingListItem(Base):
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     quantity: Mapped[Decimal] = mapped_column(Numeric(12, 3), default=Decimal("1"), nullable=False)
     estimated_unit_price: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
+    target_unit_price: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
     actual_total: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
     is_completed: Mapped[bool] = mapped_column(default=False, nullable=False)
     expense_transaction_id: Mapped[uuid.UUID | None] = mapped_column(

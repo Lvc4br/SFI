@@ -22,6 +22,10 @@ from sfi_api.models.pantry import (
 )
 from sfi_api.models.user import User
 from sfi_api.schemas.pantry import (
+    FiscalReturnCandidateResponse,
+    FiscalReturnResolveInput,
+    FiscalReturnReviewInput,
+    FiscalReturnReviewResponse,
     PantryAdjustmentInput,
     PantryExpiryAlertResponse,
     PantryFiscalConsumeInput,
@@ -36,10 +40,6 @@ from sfi_api.schemas.pantry import (
     PantryRestockEstimateResponse,
     PantryStockInput,
     PantryStockOutput,
-    FiscalReturnReviewInput,
-    FiscalReturnResolveInput,
-    FiscalReturnReviewResponse,
-    FiscalReturnCandidateResponse,
 )
 
 router = APIRouter(prefix="/pantry", tags=["pantry"])

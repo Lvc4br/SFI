@@ -1,6 +1,6 @@
 import uuid
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
@@ -25,6 +25,7 @@ from sfi_api.schemas.catalog import (
     CatalogPriceComparisonVariant,
     CatalogPriceObservationCreate,
     CatalogPriceObservationResponse,
+    CatalogPriceSuggestionResponse,
     CatalogProductCreate,
     CatalogProductResponse,
     CatalogProductUpdate,
@@ -281,6 +282,75 @@ async def list_price_observations(
         CatalogPriceObservationResponse.model_validate(item)
         for item in result.all()
     ]
+
+
+
+
+@router.get(
+    "/products/{product_id}/variants/{variant_id}/price-suggestion",
+    response_model=CatalogPriceSuggestionResponse,
+)
+async def suggest_variant_package_price(
+    product_id: uuid.UUID,
+    variant_id: uuid.UUID,
+    window_days: int = Query(default=90, ge=1, le=365),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> CatalogPriceSuggestionResponse:
+    variant = await _owned_variant(session, product_id, variant_id, user.id)
+    cutoff = datetime.now(UTC) - timedelta(days=window_days)
+    observations_result = await session.scalars(
+        select(CatalogPriceObservation)
+        .where(
+            CatalogPriceObservation.user_id == user.id,
+            CatalogPriceObservation.product_id == product_id,
+            CatalogPriceObservation.variant_id == variant_id,
+            CatalogPriceObservation.observed_at >= cutoff,
+        )
+        .order_by(
+            CatalogPriceObservation.observed_at.desc(),
+            CatalogPriceObservation.id.desc(),
+        )
+    )
+    observations = list(observations_result.all())
+    median_package_price = None
+    latest_package_price = None
+    latest_observed_at = None
+    if observations:
+        package_quantity, _ = normalize_package_quantity(
+            variant.package_quantity,
+            variant.package_unit,
+            Decimal("1"),
+        )
+        normalized_prices = sorted(
+            item.normalized_unit_price for item in observations
+        )
+        middle = len(normalized_prices) // 2
+        median_unit_price = (
+            normalized_prices[middle]
+            if len(normalized_prices) % 2
+            else (
+                normalized_prices[middle - 1] + normalized_prices[middle]
+            ) / Decimal("2")
+        )
+        median_package_price = (
+            median_unit_price * package_quantity
+        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        latest = observations[0]
+        latest_package_price = (
+            latest.normalized_unit_price * package_quantity
+        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        latest_observed_at = latest.observed_at
+
+    return CatalogPriceSuggestionResponse(
+        product_id=product_id,
+        variant_id=variant_id,
+        observation_count=len(observations),
+        window_days=window_days,
+        median_package_price=median_package_price,
+        latest_package_price=latest_package_price,
+        latest_observed_at=latest_observed_at,
+    )
 
 
 @router.get(

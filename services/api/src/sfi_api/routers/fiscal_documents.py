@@ -126,6 +126,19 @@ def _parse_nfe(raw: bytes, timezone: ZoneInfo) -> dict:
     if ide is None or emit is None or icms_total is None:
         raise ValueError("A NF-e não contém os grupos ide, emit ou total/ICMSTot.")
     model = _text(ide, "mod", required=True)
+    purpose_code = _text(ide, "finNFe")
+    if purpose_code is not None and purpose_code not in {"1", "2", "3", "4"}:
+        raise ValueError("Finalidade da NF-e inválida.")
+    referenced_keys = [
+        (item.text or "").strip()
+        for item in ide.iter()
+        if _local_name(item.tag) == "refNFe"
+    ]
+    referenced_access_key = None
+    if purpose_code == "4":
+        if len(referenced_keys) != 1 or not re.fullmatch(r"\d{44}", referenced_keys[0]):
+            raise ValueError("Devolução deve referenciar exatamente uma NF-e original válida.")
+        referenced_access_key = referenced_keys[0]
     if model not in {"55", "65"}:
         raise ValueError("Somente NF-e modelo 55 e NFC-e modelo 65 são aceitas.")
     issuer_name = _text(emit, "xNome", required=True)
@@ -186,6 +199,8 @@ def _parse_nfe(raw: bytes, timezone: ZoneInfo) -> dict:
         "access_key": access_key,
         "document_model": model,
         "authorization_status": authorization_status,
+        "purpose_code": purpose_code,
+        "referenced_access_key": referenced_access_key,
         "issuer_name": issuer_name[:180],
         "issuer_tax_id": _tax_id(emit),
         "recipient_name": (_text(dest, "xNome") or "")[:180] or None if dest is not None else None,
@@ -307,6 +322,8 @@ async def upload_nfe(
         access_key=parsed["access_key"],
         document_model=parsed["document_model"],
         authorization_status=parsed["authorization_status"],
+        purpose_code=parsed["purpose_code"],
+        referenced_access_key=parsed["referenced_access_key"],
         xml_sha256=digest,
         file_name=normalized_name[:180],
         raw_xml=xml_content,
@@ -385,6 +402,8 @@ async def confirm_fiscal_document(
     if not description:
         raise HTTPException(status_code=422, detail="Informe uma descrição válida.")
     description = description[:160]
+    if document.purpose_code == "4":
+        raise HTTPException(status_code=409, detail="Documento de devolução exige o fluxo específico de devoluções; não pode gerar receita ou despesa comum.")
     if document.status == "confirmed":
         existing = await session.scalar(select(Transaction).where(
             Transaction.id == document.transaction_id,

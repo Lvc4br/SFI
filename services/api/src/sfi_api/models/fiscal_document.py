@@ -35,6 +35,12 @@ class FiscalDocument(Base):
         ),
         CheckConstraint("total_amount > 0", name="ck_fiscal_documents_total_positive"),
         CheckConstraint("document_model IN ('55','65')", name="ck_fiscal_documents_model"),
+        CheckConstraint("purpose_code IS NULL OR purpose_code IN ('1','2','3','4')", name="ck_fiscal_documents_purpose_code"),
+        CheckConstraint(
+            "(purpose_code = '4' AND referenced_access_key IS NOT NULL) OR "
+            "(purpose_code IS DISTINCT FROM '4' AND referenced_access_key IS NULL)",
+            name="ck_fiscal_documents_return_reference",
+        ),
         CheckConstraint("authorization_status IS NULL OR authorization_status IN ('100','150')", name="ck_fiscal_documents_authorization_status"),
         CheckConstraint(
             "status IN ('pending_review','confirmed','rejected')",
@@ -59,6 +65,8 @@ class FiscalDocument(Base):
     access_key: Mapped[str] = mapped_column(String(44), nullable=False)
     document_model: Mapped[str] = mapped_column(String(2), nullable=False)
     authorization_status: Mapped[str | None] = mapped_column(String(3))
+    purpose_code: Mapped[str | None] = mapped_column(String(1))
+    referenced_access_key: Mapped[str | None] = mapped_column(String(44))
     xml_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     file_name: Mapped[str] = mapped_column(String(180), nullable=False)
     raw_xml: Mapped[str] = mapped_column(Text, nullable=False)

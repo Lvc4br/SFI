@@ -103,8 +103,6 @@ async def create_investment_position(
         response.status_code = status.HTTP_200_OK
         return _position_response(existing)
 
-    if payload.tracking_start_date > payload.price_date:
-        raise HTTPException(status_code=422, detail="A data inicial do acompanhamento não pode ser posterior à data do preço inicial.")
     if payload.quantity * payload.current_price_unit > MAX_PATRIMONY_VALUE:
         raise HTTPException(status_code=422, detail="O valor total da posição excede o limite patrimonial suportado.")
     if payload.quantity * payload.average_cost_unit > MAX_PATRIMONY_VALUE:

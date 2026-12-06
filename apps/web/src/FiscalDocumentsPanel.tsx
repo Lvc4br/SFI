@@ -10,7 +10,7 @@ type FiscalItem = {
   id: string; line_number: number; product_code: string | null; description: string;
   ncm: string | null; cfop: string | null; unit: string | null;
   quantity: string; unit_price: string; total_amount: string; stock_imported: boolean;
-  price_recorded: boolean;
+  stock_consumed: boolean; price_recorded: boolean;
 };
 type FiscalDocument = {
   id: string; access_key: string; document_model: string; authorization_status: string | null;
@@ -169,6 +169,44 @@ export function FiscalDocumentsPanel({
   }
 
 
+
+
+  async function consumeItem(item: FiscalItem) {
+    if (!selected || selected.status !== "confirmed" || selected.transaction_type !== "income") return;
+    const productId = stockProductByItem[item.id];
+    const product = pantryProducts.find(row => row.id === productId);
+    if (!product) {
+      setError("Associe manualmente este item a um produto da Despensa antes de dar baixa.");
+      return;
+    }
+    const mappedUnit = fiscalUnit(item.unit);
+    const allowedUnits = compatibleUnits(product.base_unit);
+    if (mappedUnit && !allowedUnits.includes(mappedUnit)) {
+      setError("A unidade fiscal não é compatível com a unidade-base do produto. Escolha outro produto.");
+      return;
+    }
+    const unit = stockUnitByItem[item.id] || (mappedUnit && allowedUnits.includes(mappedUnit) ? mappedUnit : "");
+    if (!unit || !allowedUnits.includes(unit)) {
+      setError("Selecione manualmente uma unidade compatível para este item.");
+      return;
+    }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await request("/pantry/fiscal-items/" + item.id + "/consume", {
+        method: "POST",
+        body: JSON.stringify({
+          product_id: product.id,
+          unit,
+          occurred_at: selected.issue_at,
+        }),
+      });
+      setMessage(item.description + " baixado da Despensa pela saída fiscal.");
+      await openDocument(selected.id);
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível dar baixa no estoque."); }
+    finally { setBusy(false); }
+  }
+
   async function mapPrice(item: FiscalItem) {
     if (!selected || selected.status !== "confirmed" || selected.transaction_type !== "expense") return;
     const productId = priceProductByItem[item.id];
@@ -277,6 +315,29 @@ export function FiscalDocumentsPanel({
                       {selectedProduct && !unitCompatible && <small role="alert" className="form-error">Unidade fiscal {mappedUnit} incompatível com {selectedProduct.base_unit}. Escolha outro produto.</small>}
                       <input aria-label={"Validade para " + item.description} type="date" value={stockExpiryByItem[item.id]||""} onChange={e=>setStockExpiryByItem(v=>({...v,[item.id]:e.target.value}))}/>
                       <button className="secondary-button" disabled={busy || !selectedProduct || !selectedUnit || !unitCompatible} onClick={()=>void importItem(item)}>Adicionar ao estoque</button>
+                    </div>
+              )}
+
+              {selected.status === "confirmed" && selected.transaction_type === "income" && (item.stock_consumed
+                ? <span className="fiscal-stock-imported">Saída registrada na Despensa</span>
+                : pantryProducts.length === 0
+                  ? <small className="muted">Cadastre um produto na Despensa para registrar a saída fiscal.</small>
+                  : <div className="fiscal-stock-form">
+                      <select aria-label={"Produto de estoque para saída de " + item.description} value={selectedProduct?.id || ""} onChange={e => {
+                        const product = pantryProducts.find(row => row.id === e.target.value);
+                        setStockProductByItem(v => ({...v,[item.id]:e.target.value}));
+                        const unit = fiscalUnit(item.unit);
+                        setStockUnitByItem(v => ({...v,[item.id]:product && unit && compatibleUnits(product.base_unit).includes(unit) ? unit : ""}));
+                      }}>
+                        <option value="">Selecione um produto da Despensa</option>
+                        {pantryProducts.map(product=><option key={product.id} value={product.id}>{product.name} · {product.base_unit}</option>)}
+                      </select>
+                      <select aria-label={"Unidade da saída para " + item.description} value={selectedUnit} onChange={e=>setStockUnitByItem(v=>({...v,[item.id]:e.target.value as PantryProduct["base_unit"]}))} disabled={!selectedProduct || !unitCompatible}>
+                        <option value="">Selecione a unidade</option>
+                        {options.map(unit=><option key={unit} value={unit}>{unit}</option>)}
+                      </select>
+                      {selectedProduct && !unitCompatible && <small role="alert" className="form-error">Unidade fiscal {mappedUnit} incompatível com {selectedProduct.base_unit}. Escolha outro produto.</small>}
+                      <button className="secondary-button" disabled={busy || !selectedProduct || !selectedUnit || !unitCompatible} onClick={()=>void consumeItem(item)}>Dar baixa no estoque</button>
                     </div>
               )}
               {selected.status === "confirmed" && selected.transaction_type === "expense" && (item.price_recorded

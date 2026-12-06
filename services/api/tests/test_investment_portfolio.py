@@ -19,6 +19,7 @@ def position_payload(**overrides):
         "market": "B3",
         "currency": "BRL",
         "quantity": "10.00000000",
+        "tracking_start_date": "2026-12-04",
         "average_cost_unit": "20.00000000",
         "current_price_unit": "25.00000000",
         "price_date": "2026-12-04",

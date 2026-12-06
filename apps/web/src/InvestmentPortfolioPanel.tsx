@@ -1,0 +1,291 @@
+import { useCallback, useEffect, useState } from "react";
+import { dateLabel, money, request } from "./api";
+
+type LegacyInvestmentItem = {
+  id: string;
+  name: string;
+  item_type: "asset" | "liability";
+  category: string;
+  currency: string;
+};
+
+type Position = {
+  id: string;
+  patrimony_item_id: string;
+  name: string;
+  symbol: string | null;
+  asset_type: string;
+  market: string | null;
+  currency: string;
+  quantity: string;
+  average_cost_unit: string;
+  current_price_unit: string;
+  price_date: string;
+  price_source: string;
+  cost_basis: string;
+  market_value: string;
+  unrealized_gain: string;
+  unrealized_return_percent: string | null;
+};
+
+type Valuation = {
+  id: string;
+  unit_price: string;
+  price_date: string;
+  source: string;
+  source_url: string | null;
+  recorded_at: string;
+};
+
+const moneyInput = (value: string) => value.trim().includes(",")
+  ? value.trim().replace(/\./g, "").replace(",", ".")
+  : value.trim();
+
+function localDate() {
+  const now = new Date();
+  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+}
+
+function quantityLabel(value: string) {
+  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 8 }).format(Number(value));
+}
+
+function percentageLabel(value: string | null) {
+  if (value === null) return "Sem custo médio";
+  return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value)) + "%";
+}
+
+export function InvestmentPortfolioPanel({
+  legacyItems,
+  onRefresh,
+}: {
+  legacyItems: LegacyInvestmentItem[];
+  onRefresh?: () => Promise<void>;
+}) {
+  const [positions, setPositions] = useState<Position[]>([]);
+  const [history, setHistory] = useState<Valuation[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [legacyItemId, setLegacyItemId] = useState("");
+  const [name, setName] = useState("");
+  const [symbol, setSymbol] = useState("");
+  const [assetType, setAssetType] = useState("stock");
+  const [market, setMarket] = useState("B3");
+  const [currency, setCurrency] = useState("BRL");
+  const [quantity, setQuantity] = useState("");
+  const [averageCost, setAverageCost] = useState("");
+  const [currentPrice, setCurrentPrice] = useState("");
+  const [priceDate, setPriceDate] = useState(localDate());
+  const [priceSource, setPriceSource] = useState("Informado manualmente");
+  const [priceSourceUrl, setPriceSourceUrl] = useState("");
+  const [updatePrice, setUpdatePrice] = useState("");
+  const [updateDate, setUpdateDate] = useState(localDate());
+  const [updateSource, setUpdateSource] = useState("Informado manualmente");
+  const [updateSourceUrl, setUpdateSourceUrl] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const selected = positions.find(item => item.id === selectedId) ?? null;
+  const linkedPatrimonyIds = new Set(positions.map(item => item.patrimony_item_id));
+  const availableLegacyItems = legacyItems.filter(
+    item => item.item_type === "asset" && item.category === "investment"
+      && !linkedPatrimonyIds.has(item.id),
+  );
+
+  const loadPositions = useCallback(async () => {
+    const rows = await request<Position[]>("/wealth/investments");
+    setPositions(rows);
+    if (rows.length && !rows.some(item => item.id === selectedId)) {
+      setSelectedId(rows[0].id);
+    }
+    if (!rows.length) setSelectedId("");
+    return rows;
+  }, [selectedId]);
+
+  const loadHistory = useCallback(async (positionId: string) => {
+    const rows = await request<Valuation[]>(
+      "/wealth/investments/" + positionId + "/valuations?limit=30",
+    );
+    setHistory(rows);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    request<Position[]>("/wealth/investments")
+      .then(rows => {
+        if (!active) return;
+        setPositions(rows);
+        if (rows.length) setSelectedId(rows[0].id);
+      })
+      .catch(e => {
+        if (active) setError(e instanceof Error ? e.message : "Não foi possível carregar a carteira.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setHistory([]);
+      return;
+    }
+    let active = true;
+    loadHistory(selectedId).catch(e => {
+      if (active) setError(e instanceof Error ? e.message : "Não foi possível carregar o histórico de avaliações.");
+    });
+    return () => { active = false; };
+  }, [selectedId, loadHistory]);
+
+  async function submit(action: () => Promise<void>, success: string) {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await action();
+      await loadPositions();
+      await onRefresh?.();
+      setMessage(success);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível concluir a operação.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createPosition(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await submit(async () => {
+      const created = await request<Position>("/wealth/investments", {
+        method: "POST",
+        body: JSON.stringify({
+          name: name.trim(),
+          symbol: symbol.trim() || null,
+          asset_type: assetType,
+          market: market.trim() || null,
+          currency: currency.trim().toUpperCase(),
+          quantity: moneyInput(quantity),
+          average_cost_unit: moneyInput(averageCost),
+          current_price_unit: moneyInput(currentPrice),
+          price_date: priceDate,
+          price_source: priceSource.trim(),
+          price_source_url: priceSourceUrl.trim() || null,
+          patrimony_item_id: legacyItemId || null,
+          idempotency_key: crypto.randomUUID(),
+        }),
+      });
+      setSelectedId(created.id);
+      setName("");
+      setSymbol("");
+      setQuantity("");
+      setAverageCost("");
+      setCurrentPrice("");
+      setPriceSourceUrl("");
+      setLegacyItemId("");
+    }, "Posição registrada e vinculada ao patrimônio.");
+  }
+
+  async function recordPrice(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+    await submit(async () => {
+      await request("/wealth/investments/" + selected.id + "/valuations", {
+        method: "POST",
+        body: JSON.stringify({
+          unit_price: moneyInput(updatePrice),
+          price_date: updateDate,
+          source: updateSource.trim(),
+          source_url: updateSourceUrl.trim() || null,
+          idempotency_key: crypto.randomUUID(),
+        }),
+      });
+      setUpdatePrice("");
+      setUpdateSourceUrl("");
+      await loadHistory(selected.id);
+    }, "Avaliação registrada no histórico.");
+  }
+
+  return (
+    <section className="investment-portfolio">
+      <div className="section-heading">
+        <div>
+          <span className="eyebrow">CARTEIRA INFORMATIVA</span>
+          <h3>Posições de investimento</h3>
+          <p>Cadastre posições e avaliações informadas manualmente. Não há cotação em tempo real nem execução de ordens.</p>
+        </div>
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {message && <p className="success-message" role="status">{message}</p>}
+
+      <div className="investment-portfolio-grid">
+        <article className="feature-card">
+          <span className="eyebrow">NOVA POSIÇÃO</span>
+          <h3>Registrar investimento</h3>
+          <form className="transaction-form" onSubmit={createPosition}>
+            <label>Nome do ativo<input required maxLength={120} value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: ETF Ibovespa"/></label>
+            <label>Ticker (opcional)<input maxLength={24} value={symbol} onChange={e => setSymbol(e.target.value)} placeholder="Ex.: BOVA11"/></label>
+            <label>Classe<select value={assetType} onChange={e => setAssetType(e.target.value)}>
+              <option value="stock">Ação</option><option value="etf">ETF</option><option value="reit">FII</option><option value="fixed_income">Renda fixa</option><option value="fund">Fundo</option><option value="crypto">Criptoativo</option><option value="other">Outro</option>
+            </select></label>
+            <label>Mercado / emissor<input maxLength={60} value={market} onChange={e => setMarket(e.target.value)} placeholder="Ex.: B3 ou emissor"/></label>
+            <label>Moeda<input required minLength={3} maxLength={3} pattern="[A-Za-z]{3}" value={currency} onChange={e => setCurrency(e.target.value.toUpperCase())}/></label>
+            <label>Quantidade<input required inputMode="decimal" value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="Ex.: 10"/></label>
+            <label>Custo médio por unidade<input required inputMode="decimal" value={averageCost} onChange={e => setAverageCost(e.target.value)} placeholder="0,00"/></label>
+            <label>Preço de referência por unidade<input required inputMode="decimal" value={currentPrice} onChange={e => setCurrentPrice(e.target.value)} placeholder="0,00"/></label>
+            <label>Data do preço<input required type="date" value={priceDate} onChange={e => setPriceDate(e.target.value)}/></label>
+            <label>Origem do preço<input required maxLength={100} value={priceSource} onChange={e => setPriceSource(e.target.value)} placeholder="Informado manualmente"/></label>
+            <label>Link da fonte (opcional)<input type="url" maxLength={500} value={priceSourceUrl} onChange={e => setPriceSourceUrl(e.target.value)} placeholder="https://"/></label>
+            {availableLegacyItems.length > 0 && <label>Vincular ativo patrimonial existente (opcional)<select value={legacyItemId} onChange={e => setLegacyItemId(e.target.value)}>
+              <option value="">Criar novo item patrimonial</option>
+              {availableLegacyItems.map(item => <option key={item.id} value={item.id}>{item.name} · {item.currency}</option>)}
+            </select></label>}
+            <button className="primary-button" disabled={busy}>Adicionar à carteira</button>
+          </form>
+        </article>
+
+        <article className="feature-card">
+          <span className="eyebrow">MINHAS POSIÇÕES</span>
+          <h3>Carteira</h3>
+          {loading ? <p className="muted">Carregando posições…</p> : positions.length === 0 ? (
+            <p className="muted">Nenhuma posição cadastrada. Adicione seu primeiro investimento ao lado.</p>
+          ) : (
+            <div className="investment-position-list">
+              {positions.map(position => (
+                <button type="button" key={position.id} className={selectedId === position.id ? "investment-position-row active" : "investment-position-row"} onClick={() => setSelectedId(position.id)} aria-pressed={selectedId === position.id}>
+                  <span><strong>{position.symbol || position.name}</strong><small>{position.name} · {quantityLabel(position.quantity)} unidades · {dateLabel(position.price_date + "T12:00:00")}</small></span>
+                  <span><strong>{money(position.market_value, position.currency)}</strong><small className={Number(position.unrealized_gain) >= 0 ? "positive" : "negative"}>{money(position.unrealized_gain, position.currency)} · {percentageLabel(position.unrealized_return_percent)}</small></span>
+                </button>
+              ))}
+            </div>
+          )}
+          {selected && (
+            <div className="investment-position-detail">
+              <div className="investment-detail-metrics">
+                <div><span>Custo estimado</span><strong>{money(selected.cost_basis, selected.currency)}</strong></div>
+                <div><span>Valor de referência</span><strong>{money(selected.market_value, selected.currency)}</strong></div>
+                <div><span>Resultado nominal</span><strong className={Number(selected.unrealized_gain) >= 0 ? "positive" : "negative"}>{money(selected.unrealized_gain, selected.currency)}</strong></div>
+              </div>
+              <p className="field-hint">Preço de {dateLabel(selected.price_date + "T12:00:00")} · {selected.price_source}. Resultado não realizado, sem proventos, taxas ou impostos.</p>
+              <form className="investment-price-form" onSubmit={recordPrice}>
+                <strong>Atualizar preço de referência</strong>
+                <label>Novo preço unitário<input required inputMode="decimal" value={updatePrice} onChange={e => setUpdatePrice(e.target.value)} placeholder="0,00"/></label>
+                <label>Data da avaliação<input required type="date" value={updateDate} onChange={e => setUpdateDate(e.target.value)}/></label>
+                <label>Origem<input required maxLength={100} value={updateSource} onChange={e => setUpdateSource(e.target.value)}/></label>
+                <label>Link da fonte (opcional)<input type="url" maxLength={500} value={updateSourceUrl} onChange={e => setUpdateSourceUrl(e.target.value)} placeholder="https://"/></label>
+                <button className="primary-button" disabled={busy}>Registrar avaliação</button>
+              </form>
+              <div className="investment-history">
+                <strong>Histórico de avaliações</strong>
+                {history.length === 0 ? <p className="muted">Nenhuma avaliação registrada.</p> : history.map(row => (
+                  <div key={row.id}><span>{dateLabel(row.price_date + "T12:00:00")} · {row.source}</span><strong>{money(row.unit_price, selected.currency)}</strong></div>
+                ))}
+              </div>
+            </div>
+          )}
+        </article>
+      </div>
+      <p className="field-hint">Os valores são referências informadas pelo usuário. Não representam cotação ao vivo, recomendação de investimento ou ordem enviada a uma corretora. A posição fica vinculada ao patrimônio para não duplicar o valor total.</p>
+    </section>
+  );
+}

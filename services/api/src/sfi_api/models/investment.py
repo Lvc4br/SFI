@@ -34,7 +34,7 @@ class InvestmentPosition(Base):
         UniqueConstraint("id", "user_id", name="uq_investment_positions_id_user"),
         UniqueConstraint("user_id", "patrimony_item_id", name="uq_investment_positions_patrimony"),
         UniqueConstraint("user_id", "idempotency_key", name="uq_investment_positions_idempotency"),
-        CheckConstraint("quantity > 0", name="ck_investment_positions_quantity_positive"),
+        CheckConstraint("quantity >= 0", name="ck_investment_positions_quantity_nonnegative"),
         CheckConstraint("average_cost_unit >= 0", name="ck_investment_positions_cost_nonnegative"),
         CheckConstraint("current_price_unit >= 0", name="ck_investment_positions_price_nonnegative"),
         CheckConstraint(

@@ -240,6 +240,7 @@ class PantryNotificationPreferencesInput(BaseModel):
 
 
 class PantryNotificationPreferencesResponse(PantryNotificationPreferencesInput):
+    model_config = ConfigDict(from_attributes=True)
     updated_at: datetime | None = None
 
 

@@ -21,7 +21,16 @@ type CurrencyPerformance = {
   real_as_of_date: string | null;
   ipca_series_code: string | null;
 };
-type Performance = { as_of_date: string; real_as_of_date: string | null; by_currency: CurrencyPerformance[] };
+type PerformancePosition = {
+  position_id: string; name: string; currency: string; tracking_start_date: string;
+  quantity_at_end: string; valuation_date: string | null; price_age_days: number | null;
+  nominal_xirr_percent: string | null; nominal_status: string;
+  real_xirr_percent: string | null; real_status: string; real_valuation_date: string | null;
+  market_value_terminal: string | null; market_value_status: string;
+  cost_basis_remaining: string; unrealized_gain: string | null;
+  realized_gain: string; income_net: string; event_count: number;
+};
+type Performance = { as_of_date: string; real_as_of_date: string | null; positions: PerformancePosition[]; by_currency: CurrencyPerformance[] };
 
 type Position = {
   id: string;
@@ -97,6 +106,7 @@ export function InvestmentPortfolioPanel({
   const [positions, setPositions] = useState<Position[]>([]);
   const [performance, setPerformance] = useState<Performance | null>(null);
   const [performanceLoading, setPerformanceLoading] = useState(true);
+  const [performanceDate, setPerformanceDate] = useState(localDate());
   const [history, setHistory] = useState<Valuation[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [legacyItemId, setLegacyItemId] = useState("");
@@ -145,10 +155,12 @@ export function InvestmentPortfolioPanel({
     setHistory(rows);
   }, []);
 
-  const loadPerformance = useCallback(async () => {
+  const loadPerformance = useCallback(async (asOfDate: string) => {
     setPerformanceLoading(true);
     try {
-      const result = await request<Performance>("/wealth/investments/performance");
+      const result = await request<Performance>(
+        "/wealth/investments/performance?as_of_date=" + encodeURIComponent(asOfDate),
+      );
       setPerformance(result);
     } finally {
       setPerformanceLoading(false);
@@ -158,7 +170,7 @@ export function InvestmentPortfolioPanel({
   useEffect(() => {
     let active = true;
     setLoading(true);
-    loadPerformance().catch(e => {
+    loadPerformance(localDate()).catch(e => {
       if (active) setError(e instanceof Error ? e.message : "Não foi possível calcular o desempenho.");
     });
     request<Position[]>("/wealth/investments")
@@ -193,7 +205,7 @@ export function InvestmentPortfolioPanel({
     try {
       await action();
       await loadPositions();
-      await loadPerformance();
+      await loadPerformance(performanceDate);
       await onRefresh?.();
       setMessage(success);
     } catch (e) {
@@ -332,23 +344,50 @@ export function InvestmentPortfolioPanel({
                   <div key={row.id}><span>{dateLabel(row.price_date + "T12:00:00")} · {row.source}</span><strong>{money(row.unit_price, selected.currency)}</strong></div>
                 ))}
               </div>
-              <InvestmentEventsPanel position={selected} onEventChanged={async () => { await loadPositions(); await loadPerformance(); await onRefresh?.(); }}/>
+              <InvestmentEventsPanel position={selected} onEventChanged={async () => { await loadPositions(); await loadPerformance(performanceDate); await onRefresh?.(); }}/>
             </div>
           )}
         </article>
       </div>
       <section className="investment-performance">
         <div className="investment-events-heading"><strong>Desempenho da carteira</strong><span>Retorno ponderado pelo dinheiro · XIRR</span></div>
+        <form className="investment-performance-date" onSubmit={event => { event.preventDefault(); void loadPerformance(performanceDate).catch(e => setError(e instanceof Error ? e.message : "Não foi possível recalcular o histórico.")); }}>
+          <label>Data de referência<input type="date" value={performanceDate} onChange={event => setPerformanceDate(event.target.value)} required /></label>
+          <button className="primary-button" type="submit" disabled={performanceLoading}>Recalcular desempenho</button>
+          {performance && <span className="field-hint">Resultado até {dateLabel(performance.as_of_date + "T12:00:00")}</span>}
+        </form>
         {performanceLoading ? <p className="muted">Calculando desempenho…</p> : !performance || performance.by_currency.length === 0 ? (
           <p className="muted">Cadastre uma posição para iniciar o acompanhamento.</p>
-        ) : performance.by_currency.map(item => (
-          <div className="investment-performance-row" key={item.currency}>
-            <strong>{item.currency}</strong>
-            <div><span>Nominal</span><strong>{xirrLabel(item.nominal_xirr_percent)}</strong><small>{performanceStatusLabel(item.nominal_status)} · {item.positions_included} incluídas · {item.positions_excluded} excluídas</small></div>
-            <div><span>Real · IPCA</span><strong>{xirrLabel(item.real_xirr_percent)}</strong><small>{performanceStatusLabel(item.real_status)}{item.real_as_of_date ? " · até " + dateLabel(item.real_as_of_date + "T12:00:00") : ""}{item.ipca_series_code ? " · SGS " + item.ipca_series_code : ""}</small></div>
-          </div>
-        ))}
-        <p className="field-hint">A rentabilidade real usa IPCA mensal e tem defasagem de publicação. Atualize a série IPCA na seção Economia para habilitar o cálculo. Valores indisponíveis indicam dados insuficientes, preço desatualizado ou solução matemática ambígua.</p>
+        ) : (
+          <>
+            {performance.by_currency.map(item => (
+              <div className="investment-performance-row" key={item.currency}>
+                <strong>{item.currency}</strong>
+                <div><span>Nominal</span><strong>{xirrLabel(item.nominal_xirr_percent)}</strong><small>{performanceStatusLabel(item.nominal_status)} · {item.positions_included} incluídas · {item.positions_excluded} excluídas</small></div>
+                <div><span>Real · IPCA</span><strong>{xirrLabel(item.real_xirr_percent)}</strong><small>{performanceStatusLabel(item.real_status)}{item.real_as_of_date ? " · até " + dateLabel(item.real_as_of_date + "T12:00:00") : ""}{item.ipca_series_code ? " · SGS " + item.ipca_series_code : ""}</small></div>
+              </div>
+            ))}
+            <div className="investment-performance-details">
+              <strong>Resultado por posição</strong>
+              {performance.positions.map(item => (
+                <article className="investment-performance-position" key={item.position_id}>
+                  <header><strong>{item.name}</strong><span>{item.currency} · desde {dateLabel(item.tracking_start_date + "T12:00:00")}</span></header>
+                  <div className="investment-detail-metrics">
+                    <div><span>Quantidade na data</span><strong>{quantityLabel(item.quantity_at_end)}</strong></div>
+                    <div><span>Custo-base remanescente</span><strong>{money(item.cost_basis_remaining, item.currency)}</strong></div>
+                    <div><span>Valor terminal</span><strong>{item.market_value_terminal === null ? "Indisponível" : money(item.market_value_terminal, item.currency)}</strong></div>
+                    <div><span>Resultado não realizado</span><strong className={item.unrealized_gain === null ? "" : Number(item.unrealized_gain) >= 0 ? "positive" : "negative"}>{item.unrealized_gain === null ? "Indisponível" : money(item.unrealized_gain, item.currency)}</strong></div>
+                    <div><span>Resultado realizado</span><strong>{money(item.realized_gain, item.currency)}</strong></div>
+                    <div><span>Rendimentos líquidos</span><strong>{money(item.income_net, item.currency)}</strong></div>
+                  </div>
+                  <p className="field-hint">XIRR nominal: {xirrLabel(item.nominal_xirr_percent)} · {performanceStatusLabel(item.nominal_status)}. XIRR real: {xirrLabel(item.real_xirr_percent)} · {performanceStatusLabel(item.real_status)}.</p>
+                  <small className="field-hint">Preço: {item.valuation_date ? dateLabel(item.valuation_date + "T12:00:00") + " · " + item.price_age_days + " dias" : performanceStatusLabel(item.market_value_status)} · {item.event_count} eventos considerados.</small>
+                </article>
+              ))}
+            </div>
+          </>
+        )}
+        <p className="field-hint">A consulta histórica considera somente eventos e avaliações até a data escolhida. A rentabilidade real usa IPCA mensal e pode ter defasagem de publicação. Valores indisponíveis não são estimados.</p>
       </section>
       <p className="field-hint">Os valores são referências informadas pelo usuário. Não representam cotação ao vivo, recomendação de investimento ou ordem enviada a uma corretora. A posição fica vinculada ao patrimônio para não duplicar o valor total.</p>
     </section>

@@ -10,6 +10,19 @@ type LegacyInvestmentItem = {
   currency: string;
 };
 
+type CurrencyPerformance = {
+  currency: string;
+  nominal_xirr_percent: string | null;
+  nominal_status: string;
+  positions_included: number;
+  positions_excluded: number;
+  real_xirr_percent: string | null;
+  real_status: string;
+  real_as_of_date: string | null;
+  ipca_series_code: string | null;
+};
+type Performance = { as_of_date: string; real_as_of_date: string | null; by_currency: CurrencyPerformance[] };
+
 type Position = {
   id: string;
   patrimony_item_id: string;
@@ -52,6 +65,23 @@ function quantityLabel(value: string) {
   return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 8 }).format(Number(value));
 }
 
+function xirrLabel(value: string | null) {
+  if (value === null) return "Indisponível";
+  return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value)) + "% a.a.";
+}
+
+function performanceStatusLabel(value: string) {
+  const labels: Record<string, string> = {
+    calculated: "Calculado", partial_data: "Dados parciais", no_valid_positions: "Sem posições válidas",
+    insufficient_cashflows: "Fluxos insuficientes", insufficient_period: "Período insuficiente",
+    no_root: "Sem solução matemática", multiple_roots: "Mais de uma solução",
+    non_convergent: "Não convergiu", stale_price: "Preço desatualizado", no_valuation: "Sem avaliação",
+    ipca_incomplete: "IPCA incompleto", unsupported_currency: "Moeda sem índice compatível",
+    tracking_not_started: "Acompanhamento ainda não iniciado",
+  };
+  return labels[value] ?? value;
+}
+
 function percentageLabel(value: string | null) {
   if (value === null) return "Sem custo médio";
   return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value)) + "%";
@@ -65,6 +95,8 @@ export function InvestmentPortfolioPanel({
   onRefresh?: () => Promise<void>;
 }) {
   const [positions, setPositions] = useState<Position[]>([]);
+  const [performance, setPerformance] = useState<Performance | null>(null);
+  const [performanceLoading, setPerformanceLoading] = useState(true);
   const [history, setHistory] = useState<Valuation[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [legacyItemId, setLegacyItemId] = useState("");
@@ -113,6 +145,16 @@ export function InvestmentPortfolioPanel({
     setHistory(rows);
   }, []);
 
+  const loadPerformance = useCallback(async () => {
+    setPerformanceLoading(true);
+    try {
+      const result = await request<Performance>("/wealth/investments/performance");
+      setPerformance(result);
+    } finally {
+      setPerformanceLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -148,6 +190,7 @@ export function InvestmentPortfolioPanel({
     try {
       await action();
       await loadPositions();
+      await loadPerformance();
       await onRefresh?.();
       setMessage(success);
     } catch (e) {
@@ -286,11 +329,24 @@ export function InvestmentPortfolioPanel({
                   <div key={row.id}><span>{dateLabel(row.price_date + "T12:00:00")} · {row.source}</span><strong>{money(row.unit_price, selected.currency)}</strong></div>
                 ))}
               </div>
-              <InvestmentEventsPanel position={selected} onEventChanged={async () => { await loadPositions(); await onRefresh?.(); }}/>
+              <InvestmentEventsPanel position={selected} onEventChanged={async () => { await loadPositions(); await loadPerformance(); await onRefresh?.(); }}/>
             </div>
           )}
         </article>
       </div>
+      <section className="investment-performance">
+        <div className="investment-events-heading"><strong>Desempenho da carteira</strong><span>Retorno ponderado pelo dinheiro · XIRR</span></div>
+        {performanceLoading ? <p className="muted">Calculando desempenho…</p> : !performance || performance.by_currency.length === 0 ? (
+          <p className="muted">Cadastre uma posição para iniciar o acompanhamento.</p>
+        ) : performance.by_currency.map(item => (
+          <div className="investment-performance-row" key={item.currency}>
+            <strong>{item.currency}</strong>
+            <div><span>Nominal</span><strong>{xirrLabel(item.nominal_xirr_percent)}</strong><small>{performanceStatusLabel(item.nominal_status)} · {item.positions_included} incluídas · {item.positions_excluded} excluídas</small></div>
+            <div><span>Real · IPCA</span><strong>{xirrLabel(item.real_xirr_percent)}</strong><small>{performanceStatusLabel(item.real_status)}{item.real_as_of_date ? " · até " + dateLabel(item.real_as_of_date + "T12:00:00") : ""}{item.ipca_series_code ? " · SGS " + item.ipca_series_code : ""}</small></div>
+          </div>
+        ))}
+        <p className="field-hint">A rentabilidade real usa IPCA mensal e tem defasagem de publicação. Valores indisponíveis indicam dados insuficientes, preço desatualizado ou solução matemática ambígua.</p>
+      </section>
       <p className="field-hint">Os valores são referências informadas pelo usuário. Não representam cotação ao vivo, recomendação de investimento ou ordem enviada a uma corretora. A posição fica vinculada ao patrimônio para não duplicar o valor total.</p>
     </section>
   );

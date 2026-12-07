@@ -123,3 +123,31 @@ def test_samesite_none_requires_secure_cookie():
 def test_samesite_none_accepts_secure_cookie():
     settings = Settings(session_cookie_samesite="NONE", session_cookie_secure=True)
     assert settings.session_cookie_samesite == "none"
+
+
+def test_quote_adapter_mode_defaults_to_disabled():
+    assert Settings().quote_adapter_mode == "disabled"
+
+
+def test_quote_adapter_mode_is_normalized_and_validated():
+    assert Settings(quote_adapter_mode=" SANDBOX ").quote_adapter_mode == "sandbox"
+    with pytest.raises(ValueError, match="SFI_QUOTE_ADAPTER_MODE"):
+        Settings(quote_adapter_mode="live")
+
+
+def test_production_requires_quote_adapters_to_remain_disabled():
+    with pytest.raises(ValueError, match="SFI_QUOTE_ADAPTER_MODE"):
+        Settings(
+            environment="production",
+            quote_adapter_mode="sandbox",
+            session_cookie_secure=True,
+            database_url="postgresql+asyncpg://user:pass@db.example.com/sfi?sslmode=require",
+            database_runtime_role="sfi_runtime",
+            jwt_secret_key="production-secret-key-with-more-than-32-bytes",
+            cors_origins="https://sfi.example.com",
+            smtp_host="smtp.example.com",
+            smtp_username="sfi",
+            smtp_password="test-smtp-password",
+            smtp_from_email="no-reply@sfi.example.com",
+            frontend_base_url="https://sfi.example.com",
+        )

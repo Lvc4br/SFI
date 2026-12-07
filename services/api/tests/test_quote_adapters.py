@@ -1,7 +1,6 @@
+import asyncio
 from datetime import UTC, datetime
 from decimal import Decimal
-
-import asyncio
 
 import pytest
 
@@ -25,11 +24,12 @@ def test_sandbox_mode_uses_only_deterministic_fixture_data():
     assert isinstance(adapter, DeterministicSandboxQuoteAdapter)
 
 
-@pytest.mark.asyncio
-async def test_sandbox_adapter_returns_typed_fixture_without_external_provider():
+def test_sandbox_adapter_returns_typed_fixture_without_external_provider():
     adapter = DeterministicSandboxQuoteAdapter()
-    observation = await adapter.fetch_quote(
-        QuoteRequest(instrument_id="internal-1", symbol="BOVA11", market="B3", currency="BRL")
+    observation = asyncio.run(
+        adapter.fetch_quote(
+            QuoteRequest(instrument_id="internal-1", symbol="BOVA11", market="B3", currency="BRL")
+        )
     )
     assert observation.provider_id == "deterministic-sandbox"
     assert observation.price == Decimal("125.50")

@@ -12,6 +12,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -52,8 +53,8 @@ class InvestmentInstrumentMapping(Base):
             "position_id",
             "provider",
             unique=True,
-            postgresql_where="status = 'confirmed'",
-            sqlite_where="status = 'confirmed'",
+            postgresql_where=text("status = 'confirmed'"),
+            sqlite_where=text("status = 'confirmed'"),
         ),
         Index(
             "ix_investment_instrument_mappings_user_position",

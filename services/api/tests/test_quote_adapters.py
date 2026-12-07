@@ -1,6 +1,8 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 
+import asyncio
+
 import pytest
 
 from sfi_api.quote_adapters import (
@@ -39,8 +41,6 @@ async def test_sandbox_adapter_returns_typed_fixture_without_external_provider()
 def test_unknown_sandbox_symbol_is_not_guessed():
     adapter = DeterministicSandboxQuoteAdapter()
     with pytest.raises(QuoteAdapterUnavailable, match="No sandbox fixture"):
-        import asyncio
-
         asyncio.run(
             adapter.fetch_quote(
                 QuoteRequest(instrument_id="internal-2", symbol="UNKNOWN", market="B3", currency="BRL")
@@ -60,8 +60,6 @@ def test_production_rejects_enabled_mode():
 
 def test_sandbox_observation_never_enters_production_portfolio():
     adapter = DeterministicSandboxQuoteAdapter()
-    import asyncio
-
     observation = asyncio.run(
         adapter.fetch_quote(
             QuoteRequest(instrument_id="internal-1", symbol="BOVA11", market="B3", currency="BRL")

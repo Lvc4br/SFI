@@ -1,13 +1,13 @@
 """Add tenant-scoped, explicitly confirmed investment instrument mappings.
 
-Revision ID: 0035_investment_instrument_mappings
+Revision ID: 0035_instrument_mapping
 Revises: 0034_investment_tracking
 """
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-revision = "0035_investment_instrument_mappings"
+revision = "0035_instrument_mapping"
 down_revision = "0034_investment_tracking"
 branch_labels = None
 depends_on = None

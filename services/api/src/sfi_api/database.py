@@ -53,6 +53,7 @@ RLS_REQUIRED_TABLES = (
     "investment_positions",
     "investment_valuations",
     "investment_events",
+    "investment_instrument_mappings",
 )
 
 

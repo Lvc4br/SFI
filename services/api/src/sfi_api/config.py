@@ -30,6 +30,15 @@ class Settings(BaseSettings):
     session_cookie_secure: bool = False
     session_cookie_samesite: str = "lax"
     session_cookie_domain: str | None = None
+    quote_adapter_mode: str = "disabled"
+
+    @field_validator("quote_adapter_mode")
+    @classmethod
+    def validate_quote_adapter_mode(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized not in {"disabled", "sandbox", "enabled"}:
+            raise ValueError("SFI_QUOTE_ADAPTER_MODE deve ser disabled, sandbox ou enabled.")
+        return normalized
 
     @field_validator("session_cookie_samesite")
     @classmethod
@@ -75,6 +84,8 @@ class Settings(BaseSettings):
             raise ValueError("SFI_DATABASE_RUNTIME_ROLE contém um identificador inválido.")
         if self.environment.strip().lower() != "production":
             return self
+        if self.quote_adapter_mode != "disabled":
+            raise ValueError("SFI_QUOTE_ADAPTER_MODE deve permanecer disabled em produção até aprovação formal do provedor.")
         if not self.database_url:
             raise ValueError("SFI_DATABASE_URL é obrigatória em produção.")
         database = urlsplit(self.database_url)

@@ -1,0 +1,36 @@
+name: Reportar falha financeira ou técnica
+description: Relate comportamento incorreto na aplicação, API, banco ou sincronização.
+title: "[BUG] "
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Módulo/plataforma
+      options: [Web, Desktop, Mobile, API, Banco de dados, Transações, Orçamento, Transferências/estornos, Recorrências, Importação fiscal, Offline sync, Segurança, Outra]
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Cenário e passos para reproduzir
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado e observado
+    validations:
+      required: true
+  - type: textarea
+    id: integrity
+    attributes:
+      label: Invariantes, impacto em saldos ou integridade dos dados
+      description: Não inclua dados financeiros reais ou informações pessoais.
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Testes e evidências sanitizadas
+    validations:
+      required: false

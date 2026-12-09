@@ -1,0 +1,29 @@
+name: Propor funcionalidade financeira
+description: Proponha capacidade alinhada à especificação do SFI.
+title: "[FEATURE] "
+body:
+  - type: input
+    id: module
+    attributes:
+      label: Módulo
+    validations:
+      required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: Necessidade e cenário do usuário
+    validations:
+      required: true
+  - type: textarea
+    id: rules
+    attributes:
+      label: Regras de domínio e critérios de aceite
+      description: Considere precisão Decimal/Numeric, idempotência, auditoria e autorização no backend.
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Impactos em dados, migrações, privacidade e offline
+    validations:
+      required: true

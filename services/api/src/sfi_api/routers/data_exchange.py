@@ -263,6 +263,78 @@ def _parse_pdf_statement(binary: bytes) -> list[dict]:
         )
     return records
 
+def _parse_ofx_transactions(content: str) -> list[dict[str, str]]:
+    """Parse OFX statement blocks with a bounded, linear scan (no backtracking regex)."""
+    upper = content.upper()
+    start_tag = "<STMTTRN>"
+    end_tag = "</STMTTRN>"
+    bank_end_tag = "</BANKTRANLIST>"
+    rows: list[dict[str, str]] = []
+    cursor = 0
+
+    while True:
+        start = upper.find(start_tag, cursor)
+        if start < 0:
+            break
+        content_start = start + len(start_tag)
+        closing = upper.find(end_tag, content_start)
+        next_start = upper.find(start_tag, content_start)
+        bank_end = upper.find(bank_end_tag, content_start)
+
+        boundaries = [
+            (position, kind)
+            for position, kind in (
+                (closing, "closing"),
+                (next_start, "next"),
+                (bank_end, "bank_end"),
+            )
+            if position >= 0
+        ]
+        if not boundaries:
+            block_end, boundary_kind = len(content), "eof"
+        else:
+            block_end, boundary_kind = min(boundaries, key=lambda item: item[0])
+
+        block = content[content_start:block_end]
+        values: dict[str, str] = {}
+        position = 0
+        while position < len(block):
+            tag_start = block.find("<", position)
+            if tag_start < 0:
+                break
+            tag_end = block.find(">", tag_start + 1)
+            if tag_end < 0:
+                break
+            tag = block[tag_start + 1 : tag_end].strip()
+            if not tag or tag.startswith("/") or not tag.isalnum():
+                position = tag_end + 1
+                continue
+            value_start = tag_end + 1
+            value_end = block.find("<", value_start)
+            if value_end < 0:
+                value_end = len(block)
+            value = block[value_start:value_end].strip()
+            if value:
+                values[tag.lower()] = value
+            position = max(value_end, tag_end + 1)
+
+        if values:
+            rows.append(values)
+            if len(rows) > MAX_IMPORT_ROWS:
+                raise HTTPException(413, "O arquivo excede 10.000 movimentações.")
+
+        if boundary_kind == "closing":
+            cursor = block_end + len(end_tag)
+        elif boundary_kind == "next":
+            cursor = block_end
+        elif boundary_kind == "bank_end":
+            break
+        else:
+            break
+
+    return rows
+
+
 def _normalize_row(row: dict, line: int, source_format: str) -> dict:
     lowered = {
         str(key).strip().lstrip("\ufeff").lower(): value
@@ -407,15 +479,7 @@ def _parse_content(payload: ImportRequest) -> list[dict]:
         if not isinstance(rows, list) or not rows:
             raise HTTPException(422, "O JSON deve conter uma lista de transações.")
     else:
-        rows = []
-        pattern = r"<STMTTRN>(.*?)(?:</STMTTRN>|(?=<STMTTRN>|</BANKTRANLIST>))"
-        for match in re.finditer(pattern, payload.content, re.I | re.S):
-            block = match.group(1)
-            values = {
-                key.lower(): value.strip()
-                for key, value in re.findall(r"<([A-Z0-9]+)>([^<\r\n]+)", block, re.I)
-            }
-            rows.append(values)
+        rows = _parse_ofx_transactions(payload.content)
         if not rows:
             raise HTTPException(422, "OFX sem registros STMTTRN.")
     if len(rows) > MAX_IMPORT_ROWS:

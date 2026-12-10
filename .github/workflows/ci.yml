@@ -105,7 +105,8 @@ jobs:
         run: .\scripts\test-backup-integrity.ps1
 
   e2e:
-    runs-on: ubuntu-latest
+    # Playwright's Firefox system dependencies are not yet available on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:

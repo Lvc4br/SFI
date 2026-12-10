@@ -18,7 +18,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from sfi_api.models.base import Base
 
-
 InstrumentMappingStatus = Literal["candidate", "confirmed", "rejected"]
 
 

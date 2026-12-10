@@ -1,18 +1,18 @@
+import uuid
 from datetime import datetime
 from typing import Literal
-import uuid
 
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
-    func,
     Index,
     String,
-    text,
     UniqueConstraint,
     Uuid,
+    func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 

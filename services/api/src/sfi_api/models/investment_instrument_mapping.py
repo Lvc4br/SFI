@@ -7,12 +7,12 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    func,
     Index,
     String,
+    text,
     UniqueConstraint,
     Uuid,
-    func,
-    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 

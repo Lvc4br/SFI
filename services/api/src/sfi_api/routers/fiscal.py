@@ -9,12 +9,12 @@ import shutil
 import subprocess
 import sys
 import uuid
+import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Literal
 from urllib.parse import unquote_plus
-import xml.etree.ElementTree as ET
 
 import pypdfium2 as pdfium
 from defusedxml.ElementTree import fromstring as safe_fromstring

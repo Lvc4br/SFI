@@ -14,9 +14,9 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Literal
 from urllib.parse import unquote_plus
+import xml.etree.ElementTree as ET
 
 import pypdfium2 as pdfium
-import xml.etree.ElementTree as ET
 from defusedxml.ElementTree import fromstring as safe_fromstring
 from fastapi import APIRouter, Depends, HTTPException, status
 from PIL import Image

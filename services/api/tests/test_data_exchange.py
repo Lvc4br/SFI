@@ -648,3 +648,11 @@ def test_pdf_import_supports_wrapped_descriptions_and_trailing_debit_sign(client
     assert preview.json()["rows"][0]["description"] == "Mercado Central Compra semanal"
     assert preview.json()["rows"][0]["amount"] == "25.90"
     assert preview.json()["rows"][1]["amount"] == "1500.00"
+
+
+
+def test_ofx_parser_handles_repeated_unclosed_statement_tags_without_regex_backtracking():
+    from sfi_api.routers.data_exchange import _parse_ofx_transactions
+
+    payload = "<OFX><BANKTRANLIST>" + ("<STMTTRN>a" * 5000) + "</BANKTRANLIST></OFX>"
+    assert _parse_ofx_transactions(payload) == []

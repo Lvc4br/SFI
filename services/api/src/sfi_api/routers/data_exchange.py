@@ -264,74 +264,50 @@ def _parse_pdf_statement(binary: bytes) -> list[dict]:
     return records
 
 def _parse_ofx_transactions(content: str) -> list[dict[str, str]]:
-    """Parse OFX statement blocks with a bounded, linear scan (no backtracking regex)."""
-    upper = content.upper()
-    start_tag = "<STMTTRN>"
-    end_tag = "</STMTTRN>"
-    bank_end_tag = "</BANKTRANLIST>"
+    """Parse OFX statement blocks with a bounded, single-pass scan."""
     rows: list[dict[str, str]] = []
+    current: dict[str, str] | None = None
     cursor = 0
 
     while True:
-        start = upper.find(start_tag, cursor)
-        if start < 0:
+        tag_start = content.find("<", cursor)
+        if tag_start < 0:
             break
-        content_start = start + len(start_tag)
-        closing = upper.find(end_tag, content_start)
-        next_start = upper.find(start_tag, content_start)
-        bank_end = upper.find(bank_end_tag, content_start)
+        tag_end = content.find(">", tag_start + 1)
+        if tag_end < 0:
+            break
+        tag = content[tag_start + 1 : tag_end].strip().upper()
+        next_tag = content.find("<", tag_end + 1)
 
-        boundaries = [
-            (position, kind)
-            for position, kind in (
-                (closing, "closing"),
-                (next_start, "next"),
-                (bank_end, "bank_end"),
-            )
-            if position >= 0
-        ]
-        if not boundaries:
-            block_end, boundary_kind = len(content), "eof"
-        else:
-            block_end, boundary_kind = min(boundaries, key=lambda item: item[0])
-
-        block = content[content_start:block_end]
-        values: dict[str, str] = {}
-        position = 0
-        while position < len(block):
-            tag_start = block.find("<", position)
-            if tag_start < 0:
-                break
-            tag_end = block.find(">", tag_start + 1)
-            if tag_end < 0:
-                break
-            tag = block[tag_start + 1 : tag_end].strip()
-            if not tag or tag.startswith("/") or not tag.isalnum():
-                position = tag_end + 1
-                continue
-            value_start = tag_end + 1
-            value_end = block.find("<", value_start)
-            if value_end < 0:
-                value_end = len(block)
-            value = block[value_start:value_end].strip()
+        if tag == "STMTTRN":
+            if current:
+                rows.append(current)
+            current = {}
+        elif tag == "/STMTTRN":
+            if current:
+                rows.append(current)
+            current = None
+        elif tag == "/BANKTRANLIST":
+            if current:
+                rows.append(current)
+            current = None
+            break
+        elif current is not None and tag.isalnum():
+            value_end = next_tag if next_tag >= 0 else len(content)
+            value = content[tag_end + 1 : value_end].strip()
             if value:
-                values[tag.lower()] = value
-            position = max(value_end, tag_end + 1)
+                current[tag.lower()] = value
 
-        if values:
-            rows.append(values)
-            if len(rows) > MAX_IMPORT_ROWS:
-                raise HTTPException(413, "O arquivo excede 10.000 movimentações.")
-
-        if boundary_kind == "closing":
-            cursor = block_end + len(end_tag)
-        elif boundary_kind == "next":
-            cursor = block_end
-        elif boundary_kind == "bank_end":
+        if len(rows) > MAX_IMPORT_ROWS:
+            raise HTTPException(413, "O arquivo excede 10.000 movimentações.")
+        if next_tag < 0:
             break
-        else:
-            break
+        cursor = next_tag
 
+    if current:
+        rows.append(current)
+    if len(rows) > MAX_IMPORT_ROWS:
+        raise HTTPException(413, "O arquivo excede 10.000 movimentações.")
     return rows
 
 

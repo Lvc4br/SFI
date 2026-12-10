@@ -6,7 +6,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from sfi_api.schemas.investment import AssetType
 
-
 InstrumentMatchMethod = Literal["symbol_market", "manual_review"]
 
 

@@ -9,7 +9,6 @@ import shutil
 import subprocess
 import sys
 import uuid
-from defusedxml import ElementTree as ET
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -17,6 +16,7 @@ from typing import Literal
 from urllib.parse import unquote_plus
 
 import pypdfium2 as pdfium
+from defusedxml import ElementTree as ET
 from fastapi import APIRouter, Depends, HTTPException, status
 from PIL import Image
 from pydantic import BaseModel, Field

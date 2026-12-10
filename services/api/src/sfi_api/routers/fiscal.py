@@ -16,7 +16,8 @@ from typing import Literal
 from urllib.parse import unquote_plus
 
 import pypdfium2 as pdfium
-from defusedxml import ElementTree as ET
+import xml.etree.ElementTree as ET
+from defusedxml.ElementTree import fromstring as safe_fromstring
 from fastapi import APIRouter, Depends, HTTPException, status
 from PIL import Image
 from pydantic import BaseModel, Field
@@ -70,7 +71,7 @@ def parse_nfe_xml(content: str) -> dict:
     if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
         raise HTTPException(422, "XML com DTD ou entidades não é permitido.")
     try:
-        root = ET.fromstring(raw)
+        root = safe_fromstring(raw)
     except ET.ParseError as exc:
         raise HTTPException(422, "XML inválido ou malformado.") from exc
 

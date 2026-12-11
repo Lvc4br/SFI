@@ -101,6 +101,26 @@ class InvestmentValuationResponse(BaseModel):
     recorded_at: datetime
 
 
+class InvestmentQuoteObservationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    position_id: UUID
+    provider: str
+    provider_instrument_id: str
+    symbol: str
+    market: str
+    asset_type: str
+    currency: str
+    unit_price: Decimal
+    market_timestamp: datetime
+    collected_at: datetime
+    price_kind: str
+    adapter_version: str
+    source_url: str | None
+    quality: str
+    recorded_at: datetime
+
+
 class InvestmentEventCreate(BaseModel):
     event_type: Literal["purchase", "sale", "dividend", "interest"]
     quantity: Decimal | None = Field(default=None, gt=0, max_digits=24, decimal_places=8)

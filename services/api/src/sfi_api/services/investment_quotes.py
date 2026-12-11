@@ -42,6 +42,8 @@ def classify_quote_quality(
     now: datetime,
 ) -> str:
     """Classify a quote without mutating existing observations or valuations."""
+    if market_timestamp > now:
+        return "review_required"
     age = now - market_timestamp
     if age > _MAX_AGE_BY_PRICE_KIND[price_kind]:
         return "stale"

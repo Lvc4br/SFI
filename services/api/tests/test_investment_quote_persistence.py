@@ -47,3 +47,55 @@ def test_naive_market_timestamp_is_rejected():
 def test_timezone_aware_timestamp_is_normalized_to_utc():
     value = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
     assert _aware_utc(value, "market_timestamp").utcoffset() == timedelta(0)
+
+
+
+def test_quote_quality_marks_old_observations_as_stale():
+    from sfi_api.services.investment_quotes import classify_quote_quality
+
+    now = datetime(2026, 12, 11, 13, 0, tzinfo=UTC)
+    assert classify_quote_quality(
+        price=Decimal("125.50"),
+        market_timestamp=now - timedelta(hours=49),
+        collected_at=now,
+        price_kind="delayed",
+        current_price=Decimal("125.00"),
+        now=now,
+    ) == "stale"
+
+
+def test_quote_quality_requires_review_for_large_price_deviation():
+    from sfi_api.services.investment_quotes import classify_quote_quality
+
+    now = datetime(2026, 12, 11, 13, 0, tzinfo=UTC)
+    assert classify_quote_quality(
+        price=Decimal("180.00"),
+        market_timestamp=now,
+        collected_at=now,
+        price_kind="real_time",
+        current_price=Decimal("125.00"),
+        now=now,
+    ) == "review_required"
+
+
+def test_quote_quality_accepts_fresh_prices_within_deviation_limit():
+    from sfi_api.services.investment_quotes import classify_quote_quality
+
+    now = datetime(2026, 12, 11, 13, 0, tzinfo=UTC)
+    assert classify_quote_quality(
+        price=Decimal("130.00"),
+        market_timestamp=now - timedelta(minutes=2),
+        collected_at=now,
+        price_kind="real_time",
+        current_price=Decimal("125.00"),
+        now=now,
+    ) == "valid"
+
+
+def test_quote_market_date_uses_normalized_utc_day():
+    from sfi_api.services.investment_quotes import _aware_utc
+
+    value = datetime(2026, 12, 11, 23, 30, tzinfo=__import__("datetime").timezone(
+        __import__("datetime").timedelta(hours=-3)
+    ))
+    assert _aware_utc(value, "market_timestamp").date().isoformat() == "2026-12-12"

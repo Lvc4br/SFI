@@ -49,6 +49,7 @@ async def persist_quote_observation(
     from this production portfolio store and must remain in isolated test fixtures.
     """
     current_time = _aware_utc(now or datetime.now(UTC), "now")
+    market_date = observation.market_timestamp.date()
     market_time = _aware_utc(observation.market_timestamp, "market_timestamp")
     collected_time = _aware_utc(observation.collected_at, "collected_at")
     if observation.is_sandbox:
@@ -65,6 +66,12 @@ async def persist_quote_observation(
         raise QuoteObservationRejected("Tipo de preço não suportado.")
     if not observation.provider_id.strip() or not observation.instrument_id.strip():
         raise QuoteObservationRejected("Provedor e instrumento externo são obrigatórios.")
+    if not observation.symbol.strip() or not observation.market.strip():
+        raise QuoteObservationRejected("Símbolo e mercado são obrigatórios.")
+    if len(observation.symbol) > 24 or len(observation.market) > 60:
+        raise QuoteObservationRejected("Símbolo ou mercado excede o tamanho suportado.")
+    if len(observation.currency) != 3 or not observation.currency.isalpha() or not observation.currency.isupper():
+        raise QuoteObservationRejected("Moeda deve usar código ISO de três letras maiúsculas.")
     if not adapter_version.strip() or len(adapter_version) > 40:
         raise QuoteObservationRejected("Versão do adaptador inválida.")
 
@@ -153,7 +160,7 @@ async def persist_quote_observation(
     await session.flush()
 
     # A manual valuation remains authoritative for the same market date.
-    if market_time.date() > position.price_date:
+    if market_date > position.price_date:
         patrimony_item = await session.scalar(
             select(PatrimonyItem)
             .where(
@@ -165,12 +172,12 @@ async def persist_quote_observation(
         if patrimony_item is None:
             raise QuoteObservationRejected("O vínculo patrimonial da posição não está disponível.")
         position.current_price_unit = observation.price
-        position.price_date = market_time.date()
+        position.price_date = market_date
         position.price_source = f"{mapping.provider}:{observation.price_kind}"
         position.price_source_url = source_url
         position.updated_at = current_time
         patrimony_item.current_value = (position.quantity * observation.price).quantize(Decimal("0.01"))
-        patrimony_item.valuation_date = market_time.date()
+        patrimony_item.valuation_date = market_date
         patrimony_item.updated_at = current_time
 
     return record, True

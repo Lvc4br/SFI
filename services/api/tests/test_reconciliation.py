@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from fastapi.testclient import TestClient
 
 
@@ -213,3 +215,137 @@ def test_statement_import_rejects_fractional_cents(test_client: TestClient) -> N
         content=b"date,description,amount\n2026-11-15,Compra,-10.123\n",
     )
     assert response.status_code == 422
+
+
+def test_ofx_statement_import_is_idempotent_and_preserves_bank_transaction_identity(
+    test_client: TestClient,
+) -> None:
+    headers = register(test_client, "reconciliation-ofx@example.com")
+    account_id = create_account(test_client, headers)
+    ofx = b"""OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+<OFX>
+<BANKMSGSRSV1>
+<STMTTRNRS>
+<STMTRS>
+<BANKTRANLIST>
+<STMTTRN>
+<TRNTYPE>DEBIT
+<DTPOSTED>20261115120000[-3:GMT]
+<TRNAMT>-45.00
+<FITID>OFX-STATEMENT-001
+<NAME>Mercado
+</STMTTRN>
+<STMTTRN>
+<TRNTYPE>CREDIT
+<DTPOSTED>20261116100000[-03:30]
+<TRNAMT>1250.75
+<FITID>OFX-STATEMENT-002
+<NAME>Salario
+</STMTTRN>
+</BANKTRANLIST>
+</STMTRS>
+</STMTTRNRS>
+</BANKMSGSRSV1>
+</OFX>
+"""
+    imported = test_client.post(
+        "/api/v1/reconciliation/imports/ofx",
+        params={"account_id": account_id, "file_name": "novembro.ofx"},
+        headers={**headers, "X-Timezone": "America/Sao_Paulo"},
+        content=ofx,
+    )
+    assert imported.status_code == 201
+    assert imported.json()["rows_processed"] == 2
+    assert imported.json()["created"] == 2
+    assert imported.json()["skipped"] == 0
+
+    entries = test_client.get(
+        "/api/v1/reconciliation/entries",
+        params={"account_id": account_id, "status": "unmatched"},
+        headers=headers,
+    )
+    assert entries.status_code == 200
+    by_description = {entry["description"]: entry for entry in entries.json()}
+    assert by_description["Mercado"]["transaction_type"] == "expense"
+    assert by_description["Mercado"]["amount"] == "45.00"
+    assert by_description["Mercado"]["external_id"] == "OFX-STATEMENT-001"
+    assert by_description["Salario"]["transaction_type"] == "income"
+    assert by_description["Salario"]["amount"] == "1250.75"
+    # SQLite drops tzinfo on DateTime(timezone=True); PostgreSQL preserves it.
+    salary_instant = datetime.fromisoformat(by_description["Salario"]["occurred_at"].replace("Z", "+00:00"))
+    if salary_instant.tzinfo is None:
+        salary_instant = salary_instant.replace(tzinfo=UTC)
+    assert salary_instant == datetime(2026, 11, 16, 13, 30, tzinfo=UTC)
+
+    duplicate = test_client.post(
+        "/api/v1/reconciliation/imports/ofx",
+        params={"account_id": account_id, "file_name": "novembro.ofx"},
+        headers={**headers, "X-Timezone": "America/Sao_Paulo"},
+        content=ofx,
+    )
+    assert duplicate.status_code == 200
+    assert duplicate.json()["created"] == 0
+    assert duplicate.json()["skipped"] == 2
+
+
+def test_ofx_import_rejects_malformed_rows_and_unsupported_account(
+    test_client: TestClient,
+) -> None:
+    headers = register(test_client, "reconciliation-ofx-invalid@example.com")
+    account_id = create_account(test_client, headers)
+    malformed = b"""OFXHEADER:100
+<OFX><BANKTRANLIST><STMTTRN><DTPOSTED>20261115120000<TRNAMT>-10.00</STMTTRN></BANKTRANLIST></OFX>"""
+    response = test_client.post(
+        "/api/v1/reconciliation/imports/ofx",
+        params={"account_id": account_id},
+        headers=headers,
+        content=malformed,
+    )
+    assert response.status_code == 422
+
+    missing_structure = test_client.post(
+        "/api/v1/reconciliation/imports/ofx",
+        params={"account_id": account_id},
+        headers=headers,
+        content=b"not an OFX file",
+    )
+    assert missing_structure.status_code == 422
+
+    credit = test_client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Cartão", "account_type": "credit"},
+    )
+    assert credit.status_code == 201
+    unsupported = test_client.post(
+        "/api/v1/reconciliation/imports/ofx",
+        params={"account_id": credit.json()["id"]},
+        headers=headers,
+        content=b"<OFX><STMTTRN></STMTTRN></OFX>",
+    )
+    assert unsupported.status_code == 422
+
+
+def test_ofx_import_rejects_other_users_account_and_oversized_payload(
+    test_client: TestClient,
+) -> None:
+    owner = register(test_client, "reconciliation-ofx-owner@example.com")
+    other = register(test_client, "reconciliation-ofx-other@example.com")
+    account_id = create_account(test_client, owner)
+    foreign = test_client.post(
+        "/api/v1/reconciliation/imports/ofx",
+        params={"account_id": account_id},
+        headers=other,
+        content=b"<OFX><STMTTRN></STMTTRN></OFX>",
+    )
+    assert foreign.status_code == 404
+
+    oversized = test_client.post(
+        "/api/v1/reconciliation/imports/ofx",
+        params={"account_id": account_id},
+        headers=owner,
+        content=b"x" * (2_097_153),
+    )
+    assert oversized.status_code == 413

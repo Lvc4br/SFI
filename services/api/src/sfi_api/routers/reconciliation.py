@@ -1,8 +1,10 @@
 import csv
 import hashlib
 import io
+import re
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
+from datetime import timezone as dt_timezone
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
@@ -477,3 +479,237 @@ async def reconciliation_summary(
             unmatched_expense=expense or Decimal("0.00"),
         ))
     return results
+
+
+def _parse_ofx_date(raw: str, local_timezone: ZoneInfo) -> datetime:
+    value = raw.strip()
+    match = re.fullmatch(
+        r"(\d{8})(\d{6})?(?:\.\d+)?(?:\[([+-]?)(\d{1,2})(?::(\d{2}))?(?::[^\]]*)?\])?",
+        value,
+    )
+    if match is None:
+        raise ValueError("Data OFX inválida.")
+    day, clock, offset_sign, offset_hours, offset_minutes = match.groups()
+    parsed = datetime.strptime(day + (clock or "120000"), "%Y%m%d%H%M%S")
+    if offset_hours is None:
+        parsed = parsed.replace(tzinfo=local_timezone)
+    else:
+        hours = int(offset_hours)
+        minutes = int(offset_minutes or "0")
+        if abs(hours) > 14 or minutes > 59 or (abs(hours) == 14 and minutes != 0):
+            raise ValueError("Fuso horário OFX fora do intervalo permitido.")
+        total_minutes = (hours * 60 + minutes) * (-1 if offset_sign == "-" else 1)
+        parsed = parsed.replace(tzinfo=dt_timezone(timedelta(minutes=total_minutes)))
+    return parsed.astimezone(UTC)
+
+
+def _parse_ofx_transactions(content: str) -> list[dict[str, str]]:
+    """Parse OFX SGML/XML transaction blocks using a bounded linear scan."""
+    rows: list[dict[str, str]] = []
+    current: dict[str, str] | None = None
+    cursor = 0
+    while True:
+        tag_start = content.find("<", cursor)
+        if tag_start < 0:
+            break
+        tag_end = content.find(">", tag_start + 1)
+        if tag_end < 0:
+            raise ValueError("Tag OFX incompleta.")
+        raw_tag = content[tag_start + 1 : tag_end].strip()
+        tag = raw_tag.upper()
+        next_tag = content.find("<", tag_end + 1)
+
+        if tag == "STMTTRN":
+            if current is not None:
+                raise ValueError("Bloco STMTTRN aninhado ou não finalizado.")
+            current = {}
+        elif tag == "/STMTTRN":
+            if current is None:
+                raise ValueError("Bloco STMTTRN sem abertura.")
+            rows.append(current)
+            current = None
+        elif tag == "/BANKTRANLIST":
+            if current is not None:
+                raise ValueError("Bloco STMTTRN não finalizado.")
+            break
+        elif current is not None and tag.isalnum():
+            value_end = next_tag if next_tag >= 0 else len(content)
+            value = content[tag_end + 1 : value_end].strip()
+            if value:
+                current[tag.lower()] = value
+
+        if len(rows) > 5000:
+            raise HTTPException(status_code=413, detail="O extrato OFX excede 5.000 movimentações.")
+        if next_tag < 0:
+            break
+        cursor = next_tag
+
+    if current is not None:
+        raise ValueError("O último bloco STMTTRN não foi finalizado.")
+    if not rows:
+        raise ValueError("O arquivo OFX não contém movimentações STMTTRN.")
+    if len(rows) > 5000:
+        raise HTTPException(status_code=413, detail="O extrato OFX excede 5.000 movimentações.")
+    return rows
+
+
+@router.post(
+    "/imports/ofx",
+    response_model=StatementImportResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def import_statement_ofx(
+    request: Request,
+    response: Response,
+    account_id: uuid.UUID,
+    file_name: str = Query(default="extrato.ofx", min_length=1, max_length=180),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> StatementImportResponse:
+    chunks: list[bytes] = []
+    total_size = 0
+    async for chunk in request.stream():
+        total_size += len(chunk)
+        if total_size > 2_097_152:
+            raise HTTPException(status_code=413, detail="O extrato OFX deve ter até 2 MiB.")
+        chunks.append(chunk)
+    raw = b"".join(chunks)
+    if not raw:
+        raise HTTPException(status_code=413, detail="O extrato OFX deve ter até 2 MiB.")
+    try:
+        content = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=422, detail="O OFX precisa estar em UTF-8.") from None
+    if "<OFX" not in content.upper() or "<STMTTRN" not in content.upper():
+        raise HTTPException(status_code=422, detail="Estrutura OFX não reconhecida.")
+
+    account = await session.scalar(
+        select(Account).where(Account.id == account_id, Account.user_id == user.id)
+    )
+    if account is None:
+        raise HTTPException(status_code=404, detail="Conta não encontrada.")
+    if account.account_type == "credit":
+        raise HTTPException(status_code=422, detail="Conciliação de cartões deve usar a área de faturas.")
+
+    digest = hashlib.sha256(raw).hexdigest()
+    existing_import = await session.scalar(
+        select(BankStatementImport).where(
+            BankStatementImport.user_id == user.id,
+            BankStatementImport.account_id == account.id,
+            BankStatementImport.file_sha256 == digest,
+        )
+    )
+    if existing_import is not None:
+        response.status_code = status.HTTP_200_OK
+        return StatementImportResponse(
+            import_id=existing_import.id,
+            rows_processed=existing_import.row_count,
+            created=0,
+            skipped=existing_import.row_count,
+        )
+
+    timezone_name = request.headers.get("X-Timezone", "UTC")
+    try:
+        local_timezone = ZoneInfo(timezone_name)
+    except Exception:
+        raise HTTPException(status_code=422, detail="Fuso horário inválido.") from None
+    try:
+        rows = _parse_ofx_transactions(content)
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    parsed_rows: list[dict] = []
+    seen: set[str] = set()
+    for line, row in enumerate(rows, start=1):
+        amount_text = row.get("trnamt", "").strip()
+        description = (row.get("name") or row.get("memo") or "").strip()
+        external_id = row.get("fitid", "").strip() or None
+        try:
+            amount = Decimal(amount_text)
+            if not amount.is_finite() or amount == 0 or amount.as_tuple().exponent < -2:
+                raise ValueError("Valor OFX inválido.")
+            amount = abs(amount)
+            if amount > Decimal("9999999999999999.99"):
+                raise ValueError("Valor OFX excede o limite financeiro.")
+            occurred_at = _parse_ofx_date(row.get("dtposted", ""), local_timezone)
+        except (InvalidOperation, ValueError):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Movimentação OFX {line}: data ou valor inválido.",
+            ) from None
+        if not description or len(description) > 180:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Movimentação OFX {line}: descrição ausente ou inválida.",
+            )
+        if external_id and len(external_id) > 120:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Movimentação OFX {line}: FITID excede 120 caracteres.",
+            )
+        transaction_type = "expense" if Decimal(amount_text) < 0 else "income"
+        fingerprint = _fingerprint(
+            account.id, external_id, occurred_at, description, transaction_type, amount
+        )
+        if fingerprint in seen:
+            continue
+        seen.add(fingerprint)
+        parsed_rows.append({
+            "occurred_at": occurred_at,
+            "description": description,
+            "transaction_type": transaction_type,
+            "amount": amount,
+            "external_id": external_id,
+            "fingerprint": fingerprint,
+        })
+
+    normalized_file_name = file_name.strip()
+    if not normalized_file_name:
+        raise HTTPException(status_code=422, detail="Informe o nome do arquivo.")
+    statement_import = BankStatementImport(
+        user_id=user.id,
+        account_id=account.id,
+        file_name=normalized_file_name[:180],
+        file_sha256=digest,
+        row_count=len(rows),
+    )
+    session.add(statement_import)
+    await session.flush()
+    created = 0
+    skipped = 0
+    for item in parsed_rows:
+        duplicate = await session.scalar(
+            select(BankStatementEntry.id).where(
+                BankStatementEntry.user_id == user.id,
+                BankStatementEntry.account_id == account.id,
+                BankStatementEntry.fingerprint == item["fingerprint"],
+            )
+        )
+        if duplicate is not None:
+            skipped += 1
+            continue
+        session.add(BankStatementEntry(
+            user_id=user.id,
+            import_id=statement_import.id,
+            account_id=account.id,
+            **item,
+        ))
+        created += 1
+    skipped += len(rows) - len(parsed_rows)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Este extrato foi importado em paralelo. Atualize a lista.",
+        ) from None
+    await session.refresh(statement_import)
+    return StatementImportResponse(
+        import_id=statement_import.id,
+        rows_processed=len(rows),
+        created=created,
+        skipped=skipped,
+    )

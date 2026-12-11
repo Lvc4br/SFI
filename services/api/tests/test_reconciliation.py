@@ -215,7 +215,6 @@ def test_statement_import_rejects_fractional_cents(test_client: TestClient) -> N
     assert response.status_code == 422
 
 
-
 def test_ofx_statement_import_is_idempotent_and_preserves_bank_transaction_identity(
     test_client: TestClient,
 ) -> None:

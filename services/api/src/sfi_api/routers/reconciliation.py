@@ -3,10 +3,14 @@ import hashlib
 import io
 import re
 import uuid
+import posixpath
+import zipfile
 from datetime import UTC, date, datetime, time, timedelta
 from datetime import timezone as dt_timezone
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
+
+from defusedxml import ElementTree as SafeET
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import case, func, select
@@ -706,6 +710,276 @@ async def import_statement_ofx(
             status_code=409,
             detail="Este extrato foi importado em paralelo. Atualize a lista.",
         ) from None
+    await session.refresh(statement_import)
+    return StatementImportResponse(
+        import_id=statement_import.id,
+        rows_processed=len(rows),
+        created=created,
+        skipped=skipped,
+    )
+
+
+_XLSX_NS = {
+    "main": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+    "rel": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+    "pkg": "http://schemas.openxmlformats.org/package/2006/relationships",
+}
+
+
+def _xlsx_member_name(name: str) -> str:
+    normalized = posixpath.normpath(name.lstrip("/"))
+    if normalized in {"", "."} or normalized == ".." or normalized.startswith("../"):
+        raise ValueError("Caminho interno XLSX inválido.")
+    return normalized
+
+
+def _read_xlsx_rows(raw: bytes) -> list[dict[str, str]]:
+    """Read the first worksheet from a bounded, non-encrypted XLSX archive."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            infos = archive.infolist()
+            if not infos or len(infos) > 128:
+                raise ValueError("O XLSX excede o limite de arquivos internos.")
+            total_uncompressed = 0
+            members: dict[str, zipfile.ZipInfo] = {}
+            for info in infos:
+                name = _xlsx_member_name(info.filename)
+                if name in members or info.flag_bits & 0x1:
+                    raise ValueError("Arquivo XLSX duplicado ou criptografado.")
+                if info.file_size > 8 * 1024 * 1024:
+                    raise ValueError("Um componente interno XLSX excede 8 MiB.")
+                total_uncompressed += info.file_size
+                if total_uncompressed > 16 * 1024 * 1024:
+                    raise ValueError("O conteúdo descompactado XLSX excede 16 MiB.")
+                if info.file_size and (
+                    info.compress_size == 0 or info.file_size / info.compress_size > 100
+                ):
+                    raise ValueError("Taxa de compactação XLSX suspeita.")
+                members[name] = info
+
+            def read_xml(name: str):
+                member = members.get(name)
+                if member is None:
+                    raise ValueError(f"Componente XLSX ausente: {name}.")
+                return SafeET.fromstring(archive.read(member))
+
+            workbook = read_xml("xl/workbook.xml")
+            relationships = read_xml("xl/_rels/workbook.xml.rels")
+            first_sheet = workbook.find("main:sheets/main:sheet", _XLSX_NS)
+            if first_sheet is None:
+                raise ValueError("A planilha XLSX não contém abas.")
+            relationship_id = first_sheet.attrib.get(f"{{{_XLSX_NS['rel']}}}id")
+            relation = next(
+                (
+                    item for item in relationships.findall("pkg:Relationship", _XLSX_NS)
+                    if item.attrib.get("Id") == relationship_id
+                ),
+                None,
+            )
+            if relation is None or relation.attrib.get("TargetMode") == "External":
+                raise ValueError("Referência da primeira aba XLSX inválida.")
+            target = relation.attrib.get("Target", "")
+            worksheet_path = _xlsx_member_name(
+                target.lstrip("/") if target.startswith("/") else posixpath.join("xl", target)
+            )
+            if not worksheet_path.startswith("xl/worksheets/"):
+                raise ValueError("A primeira aba XLSX aponta para um caminho inválido.")
+
+            shared_strings: list[str] = []
+            if "xl/sharedStrings.xml" in members:
+                shared_root = read_xml("xl/sharedStrings.xml")
+                for item in shared_root.findall("main:si", _XLSX_NS):
+                    shared_strings.append("".join(node.text or "" for node in item.iter() if node.tag.endswith("}t")))
+
+            sheet = read_xml(worksheet_path)
+            rows: list[dict[str, str]] = []
+            for row_node in sheet.findall(".//main:sheetData/main:row", _XLSX_NS):
+                cells: dict[int, str] = {}
+                for cell in row_node.findall("main:c", _XLSX_NS):
+                    reference = cell.attrib.get("r", "")
+                    letters = "".join(char for char in reference if char.isalpha()).upper()
+                    if not letters:
+                        raise ValueError("Referência de célula XLSX inválida.")
+                    column = 0
+                    for char in letters:
+                        column = column * 26 + ord(char) - 64
+                    value_node = cell.find("main:v", _XLSX_NS)
+                    cell_type = cell.attrib.get("t")
+                    if cell_type == "inlineStr":
+                        value = "".join(node.text or "" for node in cell.findall(".//main:t", _XLSX_NS))
+                    elif value_node is None or value_node.text is None:
+                        value = ""
+                    elif cell_type == "s":
+                        try:
+                            value = shared_strings[int(value_node.text)]
+                        except (ValueError, IndexError):
+                            raise ValueError("Índice de texto compartilhado XLSX inválido.") from None
+                    else:
+                        value = value_node.text
+                    cells[column] = value
+                if cells:
+                    rows.append({str(index): value for index, value in cells.items()})
+                if len(rows) > 5001:
+                    raise ValueError("O XLSX excede 5.000 linhas de dados.")
+            if len(rows) < 2:
+                raise ValueError("A planilha XLSX precisa conter cabeçalho e ao menos uma linha.")
+            headers = {value.strip().lower(): index for index, value in ((int(key), value) for key, value in rows[0].items())}
+            if not {"date", "description", "amount"}.issubset(headers):
+                raise ValueError("O XLSX precisa conter as colunas date, description e amount.")
+            normalized_rows: list[dict[str, str]] = []
+            for row_number, row in enumerate(rows[1:], start=2):
+                normalized = {name: row.get(str(index), "").strip() for name, index in headers.items()}
+                if any(value is None for value in normalized.values()):
+                    raise ValueError(f"Linha {row_number}: célula inválida.")
+                normalized_rows.append(normalized)
+            if len(normalized_rows) > 5000:
+                raise ValueError("O XLSX excede 5.000 linhas de dados.")
+            return normalized_rows
+    except zipfile.BadZipFile:
+        raise ValueError("O arquivo não é um XLSX válido.") from None
+    except (KeyError, OSError, RuntimeError, SafeET.ParseError):
+        raise ValueError("Não foi possível interpretar a estrutura XLSX.") from None
+
+
+def _parse_xlsx_date(raw: str, timezone: ZoneInfo) -> datetime:
+    value = raw.strip()
+    try:
+        serial = Decimal(value)
+        if serial.is_finite() and serial >= 0:
+            whole_days = int(serial)
+            fractional = serial - whole_days
+            microseconds = int(fractional * Decimal(86_400_000_000))
+            parsed = datetime(1899, 12, 30) + timedelta(days=whole_days, microseconds=microseconds)
+            return parsed.replace(tzinfo=timezone).astimezone(UTC)
+    except (InvalidOperation, OverflowError, ValueError):
+        pass
+    return _parse_statement_date(value, timezone)
+
+
+@router.post(
+    "/imports/xlsx",
+    response_model=StatementImportResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def import_statement_xlsx(
+    request: Request,
+    response: Response,
+    account_id: uuid.UUID,
+    file_name: str = Query(default="extrato.xlsx", min_length=1, max_length=180),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> StatementImportResponse:
+    chunks: list[bytes] = []
+    total_size = 0
+    async for chunk in request.stream():
+        total_size += len(chunk)
+        if total_size > 2_097_152:
+            raise HTTPException(status_code=413, detail="O extrato XLSX deve ter até 2 MiB.")
+        chunks.append(chunk)
+    raw = b"".join(chunks)
+    if not raw:
+        raise HTTPException(status_code=413, detail="O extrato XLSX deve ter até 2 MiB.")
+
+    account = await session.scalar(
+        select(Account).where(Account.id == account_id, Account.user_id == user.id)
+    )
+    if account is None:
+        raise HTTPException(status_code=404, detail="Conta não encontrada.")
+    if account.account_type == "credit":
+        raise HTTPException(status_code=422, detail="Conciliação de cartões deve usar a área de faturas.")
+
+    digest = hashlib.sha256(raw).hexdigest()
+    existing_import = await session.scalar(
+        select(BankStatementImport).where(
+            BankStatementImport.user_id == user.id,
+            BankStatementImport.account_id == account.id,
+            BankStatementImport.file_sha256 == digest,
+        )
+    )
+    if existing_import is not None:
+        response.status_code = status.HTTP_200_OK
+        return StatementImportResponse(
+            import_id=existing_import.id,
+            rows_processed=existing_import.row_count,
+            created=0,
+            skipped=existing_import.row_count,
+        )
+
+    timezone_name = request.headers.get("X-Timezone", "UTC")
+    try:
+        timezone = ZoneInfo(timezone_name)
+    except Exception:
+        raise HTTPException(status_code=422, detail="Fuso horário inválido.") from None
+    try:
+        rows = _read_xlsx_rows(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    parsed_rows: list[dict] = []
+    seen: set[str] = set()
+    for line, row in enumerate(rows, start=2):
+        description = row.get("description", "").strip()
+        if not description or len(description) > 180:
+            raise HTTPException(status_code=422, detail=f"Linha {line}: descrição inválida.")
+        try:
+            occurred_at = _parse_xlsx_date(row.get("date", ""), timezone)
+            transaction_type, amount = _parse_amount(row.get("amount", ""))
+        except (ValueError, InvalidOperation):
+            raise HTTPException(status_code=422, detail=f"Linha {line}: data ou valor inválido.") from None
+        external_id = row.get("external_id") or None
+        if external_id and len(external_id) > 120:
+            raise HTTPException(status_code=422, detail=f"Linha {line}: identificador externo muito longo.")
+        fingerprint = _fingerprint(account.id, external_id, occurred_at, description, transaction_type, amount)
+        if fingerprint in seen:
+            continue
+        seen.add(fingerprint)
+        parsed_rows.append({
+            "occurred_at": occurred_at,
+            "description": description,
+            "transaction_type": transaction_type,
+            "amount": amount,
+            "external_id": external_id,
+            "fingerprint": fingerprint,
+        })
+
+    normalized_file_name = file_name.strip()
+    if not normalized_file_name:
+        raise HTTPException(status_code=422, detail="Informe o nome do arquivo.")
+    statement_import = BankStatementImport(
+        user_id=user.id,
+        account_id=account.id,
+        file_name=normalized_file_name[:180],
+        file_sha256=digest,
+        row_count=len(rows),
+    )
+    session.add(statement_import)
+    await session.flush()
+    created = 0
+    skipped = 0
+    for item in parsed_rows:
+        duplicate = await session.scalar(
+            select(BankStatementEntry.id).where(
+                BankStatementEntry.user_id == user.id,
+                BankStatementEntry.account_id == account.id,
+                BankStatementEntry.fingerprint == item["fingerprint"],
+            )
+        )
+        if duplicate is not None:
+            skipped += 1
+            continue
+        session.add(BankStatementEntry(
+            user_id=user.id,
+            import_id=statement_import.id,
+            account_id=account.id,
+            **item,
+        ))
+        created += 1
+    skipped += len(rows) - len(parsed_rows)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Este extrato foi importado em paralelo. Atualize a lista.") from None
     await session.refresh(statement_import)
     return StatementImportResponse(
         import_id=statement_import.id,

@@ -36,3 +36,9 @@ test("production cookie and CORS policy requires secure explicit HTTPS origins",
   assert.match(apiConfig, /parsed\.scheme != "https"/);
   assert.match(apiConfig, /SFI_CORS_ORIGINS deve listar origens HTTPS explícitas/);
 });
+
+test("desktop builds must target an explicitly configured API origin, never a bundled local sidecar fallback", () => {
+  assert.match(apiClient, /const API_URL = import\.meta\.env\.VITE_API_URL \?\? ""/);
+  assert.match(apiClient, /const API = API_URL \+ "\\/api\\/v1"/);
+  assert.doesNotMatch(apiClient, /https?:\\/\\/(?:localhost|127\\.0\\.0\\.1)(?::\\d+)?/);
+});

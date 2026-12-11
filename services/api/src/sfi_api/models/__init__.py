@@ -28,6 +28,7 @@ from sfi_api.models.finance import (
 from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
 from sfi_api.models.fiscal_return import FiscalReturnReview
 from sfi_api.models.investment import InvestmentEvent, InvestmentPosition, InvestmentValuation
+from sfi_api.models.investment_instrument_mapping import InvestmentInstrumentMapping
 from sfi_api.models.pantry import (
     PantryLot,
     PantryMovement,
@@ -60,6 +61,7 @@ __all__ = [
     "FiscalReturnReview",
     "EconomicIndicatorObservation",
     "InvestmentEvent",
+    "InvestmentInstrumentMapping",
     "InvestmentPosition",
     "InvestmentValuation",
     "CreditCardInvoice",

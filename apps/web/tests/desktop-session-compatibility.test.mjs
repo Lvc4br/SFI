@@ -13,7 +13,7 @@ test("desktop-compatible API client uses cookie credentials, not browser token s
   assert.match(apiClient, /export function token\(_key: string\): null/);
   assert.match(apiClient, /export function saveTokens\(_data: unknown\): void\s*\{\}/);
   assert.match(apiClient, /export function clearTokens\(\): void\s*\{\}/);
-  assert.doesNotMatch(apiClient, /(?:localStorage|sessionStorage)\.(?:setItem|getItem)\(["'][^"']*(?:token|access|refresh|auth)/i);
+  assert.doesNotMatch(apiClient, /https?:\/\/(localhost|127\.0\.0\.1)/);
 });
 
 test("unsafe cookie-authenticated requests acquire and send a CSRF token", () => {

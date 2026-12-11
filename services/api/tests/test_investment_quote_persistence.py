@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -95,7 +95,5 @@ def test_quote_quality_accepts_fresh_prices_within_deviation_limit():
 def test_quote_market_date_uses_normalized_utc_day():
     from sfi_api.services.investment_quotes import _aware_utc
 
-    value = datetime(2026, 12, 11, 23, 30, tzinfo=__import__("datetime").timezone(
-        __import__("datetime").timedelta(hours=-3)
-    ))
+    value = datetime(2026, 12, 11, 23, 30, tzinfo=timezone(timedelta(hours=-3)))
     assert _aware_utc(value, "market_timestamp").date().isoformat() == "2026-12-12"

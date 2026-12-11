@@ -484,20 +484,22 @@ async def reconciliation_summary(
 def _parse_ofx_date(raw: str, local_timezone: ZoneInfo) -> datetime:
     value = raw.strip()
     match = re.fullmatch(
-        r"(\\d{8})(\\d{6})?(?:\\.\\d+)?(?:\\[([+-]\\d{1,2})(?::[^\\]]*)?\\])?",
+        r"(\d{8})(\d{6})?(?:\.\d+)?(?:\[([+-]?)(\d{1,2})(?::(\d{2}))?(?::[^\]]*)?\])?",
         value,
     )
     if match is None:
         raise ValueError("Data OFX inválida.")
-    day, clock, offset_hours = match.groups()
+    day, clock, offset_sign, offset_hours, offset_minutes = match.groups()
     parsed = datetime.strptime(day + (clock or "120000"), "%Y%m%d%H%M%S")
     if offset_hours is None:
         parsed = parsed.replace(tzinfo=local_timezone)
     else:
         hours = int(offset_hours)
-        if abs(hours) > 14:
+        minutes = int(offset_minutes or "0")
+        if abs(hours) > 14 or minutes > 59 or (abs(hours) == 14 and minutes != 0):
             raise ValueError("Fuso horário OFX fora do intervalo permitido.")
-        parsed = parsed.replace(tzinfo=dt_timezone(timedelta(hours=hours)))
+        total_minutes = (hours * 60 + minutes) * (-1 if offset_sign == "-" else 1)
+        parsed = parsed.replace(tzinfo=dt_timezone(timedelta(minutes=total_minutes)))
     return parsed.astimezone(UTC)
 
 

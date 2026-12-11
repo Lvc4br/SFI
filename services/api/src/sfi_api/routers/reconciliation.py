@@ -480,7 +480,6 @@ async def reconciliation_summary(
     return results
 
 
-
 def _parse_ofx_date(raw: str, local_timezone: ZoneInfo) -> datetime:
     value = raw.strip()
     match = re.fullmatch(

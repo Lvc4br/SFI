@@ -1,13 +1,13 @@
 """Persist immutable, tenant-scoped external investment quote observations.
 
-Revision ID: 0036_investment_quote_observations
+Revision ID: 0036_quote_observations
 Revises: 0035_instrument_mapping
 """
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-revision = "0036_investment_quote_observations"
+revision = "0036_quote_observations"
 down_revision = "0035_instrument_mapping"
 branch_labels = None
 depends_on = None

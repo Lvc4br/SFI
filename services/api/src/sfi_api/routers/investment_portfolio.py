@@ -18,6 +18,7 @@ from sfi_api.models.debt_goal_patrimony import PatrimonyItem
 from sfi_api.models.economic_indicator import EconomicIndicatorObservation
 from sfi_api.models.finance import Transaction
 from sfi_api.models.investment import InvestmentEvent, InvestmentPosition, InvestmentValuation
+from sfi_api.models.investment_quote_observation import InvestmentQuoteObservation
 from sfi_api.models.user import User
 from sfi_api.schemas.investment import (
     InvestmentCurrencyPerformanceResponse,
@@ -27,6 +28,7 @@ from sfi_api.schemas.investment import (
     InvestmentPositionCreate,
     InvestmentPositionPerformanceResponse,
     InvestmentPositionResponse,
+    InvestmentQuoteObservationResponse,
     InvestmentPriceUpdate,
     InvestmentValuationResponse,
 )
@@ -362,6 +364,67 @@ async def list_investment_valuations(
         .limit(limit)
     )
     return [InvestmentValuationResponse.model_validate(item) for item in rows.all()]
+
+
+@router.get(
+    "/{position_id}/quote-observations",
+    response_model=list[InvestmentQuoteObservationResponse],
+)
+async def list_investment_quote_observations(
+    position_id: uuid.UUID,
+    limit: int = 120,
+    provider: str | None = None,
+    price_kind: str | None = None,
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> list[InvestmentQuoteObservationResponse]:
+    if not 1 <= limit <= 365:
+        raise HTTPException(status_code=422, detail="O limite deve ficar entre 1 e 365.")
+    if start_at is not None and (start_at.tzinfo is None or start_at.utcoffset() is None):
+        raise HTTPException(status_code=422, detail="start_at precisa conter fuso horário.")
+    if end_at is not None and (end_at.tzinfo is None or end_at.utcoffset() is None):
+        raise HTTPException(status_code=422, detail="end_at precisa conter fuso horário.")
+    if start_at is not None and end_at is not None and start_at > end_at:
+        raise HTTPException(status_code=422, detail="start_at não pode ser posterior a end_at.")
+    if provider is not None and (not provider.strip() or len(provider) > 40):
+        raise HTTPException(status_code=422, detail="O provedor informado é inválido.")
+    if price_kind is not None and price_kind not in {"real_time", "delayed", "close", "indicative"}:
+        raise HTTPException(status_code=422, detail="O tipo de preço informado é inválido.")
+
+    position = await session.scalar(
+        select(InvestmentPosition.id).where(
+            InvestmentPosition.id == position_id,
+            InvestmentPosition.user_id == user.id,
+        )
+    )
+    if position is None:
+        raise HTTPException(status_code=404, detail="Posição de investimento não encontrada.")
+
+    filters = [
+        InvestmentQuoteObservation.position_id == position_id,
+        InvestmentQuoteObservation.user_id == user.id,
+    ]
+    if provider is not None:
+        filters.append(InvestmentQuoteObservation.provider == provider.strip())
+    if price_kind is not None:
+        filters.append(InvestmentQuoteObservation.price_kind == price_kind)
+    if start_at is not None:
+        filters.append(InvestmentQuoteObservation.market_timestamp >= start_at.astimezone(UTC))
+    if end_at is not None:
+        filters.append(InvestmentQuoteObservation.market_timestamp <= end_at.astimezone(UTC))
+
+    rows = await session.scalars(
+        select(InvestmentQuoteObservation)
+        .where(*filters)
+        .order_by(
+            InvestmentQuoteObservation.market_timestamp.desc(),
+            InvestmentQuoteObservation.collected_at.desc(),
+        )
+        .limit(limit)
+    )
+    return [InvestmentQuoteObservationResponse.model_validate(item) for item in rows.all()]
 
 
 @router.post(

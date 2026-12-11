@@ -271,7 +271,7 @@ VERSION:102
     assert by_description["Mercado"]["external_id"] == "OFX-STATEMENT-001"
     assert by_description["Salario"]["transaction_type"] == "income"
     assert by_description["Salario"]["amount"] == "1250.75"
-    assert by_description["Salario"]["occurred_at"] == "2026-11-16T13:30:00+00:00"
+    assert by_description["Salario"]["occurred_at"].replace("Z", "+00:00") == "2026-11-16T13:30:00+00:00"
 
     duplicate = test_client.post(
         "/api/v1/reconciliation/imports/ofx",

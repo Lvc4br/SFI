@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from fastapi.testclient import TestClient
 
 
@@ -271,7 +273,11 @@ VERSION:102
     assert by_description["Mercado"]["external_id"] == "OFX-STATEMENT-001"
     assert by_description["Salario"]["transaction_type"] == "income"
     assert by_description["Salario"]["amount"] == "1250.75"
-    assert by_description["Salario"]["occurred_at"].replace("Z", "+00:00") == "2026-11-16T13:30:00+00:00"
+    # SQLite drops tzinfo on DateTime(timezone=True); PostgreSQL preserves it.
+    salary_instant = datetime.fromisoformat(by_description["Salario"]["occurred_at"].replace("Z", "+00:00"))
+    if salary_instant.tzinfo is None:
+        salary_instant = salary_instant.replace(tzinfo=UTC)
+    assert salary_instant == datetime(2026, 11, 16, 13, 30, tzinfo=UTC)
 
     duplicate = test_client.post(
         "/api/v1/reconciliation/imports/ofx",

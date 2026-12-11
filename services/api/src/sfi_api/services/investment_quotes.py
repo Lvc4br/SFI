@@ -59,8 +59,10 @@ async def persist_quote_observation(
         raise QuoteObservationRejected("O timestamp de mercado está no futuro.")
     if collected_time > current_time + timedelta(minutes=5):
         raise QuoteObservationRejected("O timestamp de coleta está no futuro.")
-    if collected_time < market_time - timedelta(days=365):
-        raise QuoteObservationRejected("O instante de coleta é incompatível com o timestamp de mercado.")
+    if collected_time < market_time - timedelta(minutes=5):
+        raise QuoteObservationRejected("O instante de coleta antecede o timestamp de mercado além da tolerância.")
+    if str(observation.price_kind) not in {"real_time", "delayed", "close", "indicative"}:
+        raise QuoteObservationRejected("Tipo de preço não suportado.")
     if not observation.provider_id.strip() or not observation.instrument_id.strip():
         raise QuoteObservationRejected("Provedor e instrumento externo são obrigatórios.")
     if not adapter_version.strip() or len(adapter_version) > 40:

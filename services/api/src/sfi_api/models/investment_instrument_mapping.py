@@ -32,34 +32,20 @@ class InvestmentInstrumentMapping(Base):
             name="fk_investment_instrument_mappings_position_owner",
             ondelete="RESTRICT",
         ),
+        UniqueConstraint("id", "user_id", name="uq_investment_instrument_mappings_id_user"),
         UniqueConstraint(
-            "user_id",
-            "provider",
-            "provider_instrument_id",
+            "user_id", "provider", "provider_instrument_id",
             name="uq_investment_instrument_mappings_provider_identity",
         ),
-        CheckConstraint(
-            "status IN ('candidate','confirmed','rejected')",
-            name="ck_investment_instrument_mappings_status",
-        ),
-        CheckConstraint(
-            "match_method IN ('symbol_market','manual_review')",
-            name="ck_investment_instrument_mappings_match_method",
-        ),
+        CheckConstraint("status IN ('candidate','confirmed','rejected')", name="ck_investment_instrument_mappings_status"),
+        CheckConstraint("match_method IN ('symbol_market','manual_review')", name="ck_investment_instrument_mappings_match_method"),
         Index(
             "uq_investment_instrument_mappings_confirmed_position_provider",
-            "user_id",
-            "position_id",
-            "provider",
-            unique=True,
+            "user_id", "position_id", "provider", unique=True,
             postgresql_where=text("status = 'confirmed'"),
             sqlite_where=text("status = 'confirmed'"),
         ),
-        Index(
-            "ix_investment_instrument_mappings_user_position",
-            "user_id",
-            "position_id",
-        ),
+        Index("ix_investment_instrument_mappings_user_position", "user_id", "position_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)

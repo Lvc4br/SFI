@@ -194,3 +194,56 @@ def test_investment_valuation_limit_is_bounded(test_client: TestClient) -> None:
         headers=headers,
     )
     assert response.status_code == 422
+
+
+
+def test_external_quote_history_is_read_only_and_scoped_to_owner(test_client: TestClient) -> None:
+    owner = register(test_client, "quote-history-owner@example.com")
+    other = register(test_client, "quote-history-other@example.com")
+    created = test_client.post(
+        "/api/v1/wealth/investments",
+        headers=owner,
+        json=position_payload(),
+    )
+    position_id = created.json()["id"]
+
+    history = test_client.get(
+        f"/api/v1/wealth/investments/{position_id}/quote-observations?limit=10",
+        headers=owner,
+    )
+    assert history.status_code == 200
+    assert history.json() == []
+
+    hidden = test_client.get(
+        f"/api/v1/wealth/investments/{position_id}/quote-observations",
+        headers=other,
+    )
+    assert hidden.status_code == 404
+
+
+def test_external_quote_history_rejects_invalid_filters(test_client: TestClient) -> None:
+    headers = register(test_client, "quote-history-filters@example.com")
+    created = test_client.post(
+        "/api/v1/wealth/investments",
+        headers=headers,
+        json=position_payload(),
+    )
+    position_id = created.json()["id"]
+
+    invalid_limit = test_client.get(
+        f"/api/v1/wealth/investments/{position_id}/quote-observations?limit=500",
+        headers=headers,
+    )
+    assert invalid_limit.status_code == 422
+
+    invalid_kind = test_client.get(
+        f"/api/v1/wealth/investments/{position_id}/quote-observations?price_kind=unknown",
+        headers=headers,
+    )
+    assert invalid_kind.status_code == 422
+
+    naive_timestamp = test_client.get(
+        f"/api/v1/wealth/investments/{position_id}/quote-observations?start_at=2026-12-11T10:00:00",
+        headers=headers,
+    )
+    assert naive_timestamp.status_code == 422

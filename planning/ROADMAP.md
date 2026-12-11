@@ -1,5 +1,7 @@
 # Roadmap do SFI
 
+> **Snapshot de estado — 11/12/2026:** use [a auditoria de estado do projeto](../docs/PROJECT_STATUS_AUDIT_2026-12-11.md) como fonte para o status atual da `main`, PRs abertas, bloqueios de CI e critérios de release. Este roadmap contém histórico acumulado de fases e decisões; descrições antigas de “próxima etapa” ou contagens de migrations podem ter sido superadas por entregas posteriores. A PR #126 adiciona OFX, mas está aberta e com falha no teste de timezone no head auditado; OFX não está integrado. A meta de v1.0.0 em janeiro de 2027 é aspiracional e condicionada à conclusão dos critérios de aceite, segurança e operação — não uma garantia de lançamento.
+
 Roadmap orientado a entregáveis e critérios de saída, sem datas artificiais.
 
 ## Fase 0 — Descoberta e validação

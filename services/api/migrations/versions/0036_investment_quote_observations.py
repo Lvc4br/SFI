@@ -91,6 +91,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("DROP TRIGGER IF EXISTS trg_investment_quote_observations_immutable ON investment_quote_observations")
+    op.execute("DROP FUNCTION IF EXISTS reject_investment_quote_observation_mutation()")
     op.execute("DROP POLICY IF EXISTS sfi_user_isolation ON investment_quote_observations")
     op.execute("ALTER TABLE investment_quote_observations NO FORCE ROW LEVEL SECURITY")
     op.execute("ALTER TABLE investment_quote_observations DISABLE ROW LEVEL SECURITY")

@@ -79,14 +79,26 @@ def upgrade() -> None:
         WITH CHECK (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid)
     """)
     op.execute("""
+        CREATE OR REPLACE FUNCTION reject_investment_quote_observation_mutation()
+        RETURNS trigger AS $$
+        BEGIN
+          RAISE EXCEPTION 'investment quote observations are immutable';
+        END;
+        $$ LANGUAGE plpgsql
+    """)
+    op.execute("""
+        CREATE TRIGGER trg_investment_quote_observations_immutable
+        BEFORE UPDATE OR DELETE ON investment_quote_observations
+        FOR EACH ROW EXECUTE FUNCTION reject_investment_quote_observation_mutation()
+    """)
+    op.execute("""
         DO $$
         BEGIN
           IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_runtime') THEN
-            GRANT SELECT, INSERT, UPDATE, DELETE
-            ON investment_quote_observations TO sfi_runtime;
+            GRANT SELECT, INSERT ON investment_quote_observations TO sfi_runtime;
           END IF;
         END
-        $$;
+        $$
     """)
 
 

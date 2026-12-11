@@ -21,6 +21,37 @@ class QuoteObservationRejected(ValueError):
     """A normalized provider observation failed application-level validation."""
 
 
+# Conservative ingestion limits; stale or unusual quotes remain auditable but never
+# replace the user's current portfolio valuation automatically.
+_MAX_AGE_BY_PRICE_KIND = {
+    "real_time": timedelta(minutes=30),
+    "delayed": timedelta(hours=48),
+    "close": timedelta(days=7),
+    "indicative": timedelta(hours=24),
+}
+_MAX_RELATIVE_PRICE_DEVIATION = Decimal("0.30")
+
+
+def classify_quote_quality(
+    *,
+    price: Decimal,
+    market_timestamp: datetime,
+    collected_at: datetime,
+    price_kind: str,
+    current_price: Decimal,
+    now: datetime,
+) -> str:
+    """Classify a quote without mutating existing observations or valuations."""
+    age = now - market_timestamp
+    if age > _MAX_AGE_BY_PRICE_KIND[price_kind]:
+        return "stale"
+    if current_price > 0:
+        relative_deviation = abs(price - current_price) / current_price
+        if relative_deviation > _MAX_RELATIVE_PRICE_DEVIATION:
+            return "review_required"
+    return "valid"
+
+
 def _aware_utc(value: datetime, field: str) -> datetime:
     if value.tzinfo is None or value.utcoffset() is None:
         raise QuoteObservationRejected(f"{field} precisa conter fuso horário.")
@@ -49,8 +80,8 @@ async def persist_quote_observation(
     from this production portfolio store and must remain in isolated test fixtures.
     """
     current_time = _aware_utc(now or datetime.now(UTC), "now")
-    market_date = observation.market_timestamp.date()
     market_time = _aware_utc(observation.market_timestamp, "market_timestamp")
+    market_date = market_time.date()
     collected_time = _aware_utc(observation.collected_at, "collected_at")
     if observation.is_sandbox:
         raise QuoteObservationRejected("Observações sandbox não podem entrar no histórico da carteira.")
@@ -135,6 +166,14 @@ async def persist_quote_observation(
             raise QuoteObservationRejected("A mesma identidade de cotação chegou com conteúdo divergente.")
         return existing, False
 
+    quality = classify_quote_quality(
+        price=observation.price,
+        market_timestamp=market_time,
+        collected_at=collected_time,
+        price_kind=str(observation.price_kind),
+        current_price=position.current_price_unit,
+        now=current_time,
+    )
     record = InvestmentQuoteObservation(
         user_id=user_id,
         position_id=position.id,
@@ -151,7 +190,7 @@ async def persist_quote_observation(
         price_kind=str(observation.price_kind),
         adapter_version=adapter_version,
         source_url=source_url,
-        quality="valid",
+        quality=quality,
         is_sandbox=False,
         idempotency_key=idempotency_key,
         request_hash=request_hash,
@@ -160,7 +199,7 @@ async def persist_quote_observation(
     await session.flush()
 
     # A manual valuation remains authoritative for the same market date.
-    if market_date > position.price_date:
+    if quality == "valid" and market_date > position.price_date:
         patrimony_item = await session.scalar(
             select(PatrimonyItem)
             .where(

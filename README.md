@@ -86,6 +86,7 @@ O script confirma o host de destino e pede que você digite `APLICAR`; depois ex
 
 ## Documentação
 
+- [Auditoria do estado do projeto — 11/12/2026](docs/PROJECT_STATUS_AUDIT_2026-12-11.md)
 - [Especificação do produto](docs/PRODUCT_SPEC.md)
 - [Arquitetura](architecture/ARCHITECTURE.md)
 - [Modelo de dados](architecture/DATA_MODEL.md)
@@ -175,11 +176,14 @@ As migrations PostgreSQL são verificadas na CI com um banco efêmero; não exec
 
 ## Status
 
+
+**Auditoria atualizada em 11/12/2026:** consulte [o relatório de estado do projeto](docs/PROJECT_STATUS_AUDIT_2026-12-11.md) para o inventário de capacidades integradas, PRs abertas, falhas de CI e critérios de saída para a v1.0.0. A importação OFX permanece na PR #126 e não deve ser considerada disponível até a integração. O relatório é o retrato operacional datado; este README continua sendo a orientação de uso e visão geral.
+
 **Fase 2 — núcleo financeiro integrado; preparação operacional ainda pendente.** A `main` contém o núcleo Web/API, autenticação com sessões HttpOnly, proteção de IP atrás de proxies configurados, contas, categorias, movimentações, saldos, resumo, orçamentos, transferências, estornos, recorrências, previsão de fluxo de caixa, listas de compras e filtros do histórico. O dashboard inclui indicadores visuais de gastos e contas. A fundação de segurança inclui migrations até `0013_rate_limit_buckets`, RLS forçado nas 13 tabelas multiusuário, papel `sfi_runtime`, rate limiting compartilhado, recuperação de senha, exportação de dados e testes de isolamento entre tenants/sessões.
 
 No Neon de desenvolvimento isolado `sfi-development/development`, as migrations estão aplicadas até `0013_rate_limit_buckets`, com RLS nas 13 tabelas e papel `sfi_runtime` provisionado. A `main` avançou até a migration `0036_quote_observations`; as migrations `0014` a `0036` são validadas em CI/bancos descartáveis, mas ainda não foram aplicadas ao Neon. CI, testes PostgreSQL, Browser Session E2E e CodeQL passaram nos commits de integração. Isso ainda não comprova a operação de uma API hospedada com o papel runtime.
 
-A `main` já contém cartões de crédito, compras parceladas, faturas e pagamentos (migration 0014, API, RLS, interface e testes), além de conciliação bancária manual assistida por CSV. A ingestão de NF-e/NFC-e em XML, com revisão humana e confirmação idempotente, também está integrada. Permanecem pendentes mapeamento automático e parsers bancários específicos (OFX/PDF/XLS), importação XLSX genérica, OCR/PDF fiscal, NFSe/CTe, evolução temporal avançada dos relatórios, exclusão e retenção de dados, SMTP real, CIDRs do provedor, staging hospedado, teste operacional de backup/restauração e clientes Desktop/Mobile. A PR #122 estabeleceu somente contratos de compatibilidade Desktop e não representa um cliente Tauri homologado. O produto ainda não está pronto para beta público ou produção.
+A `main` já contém cartões de crédito, compras parceladas, faturas e pagamentos (migration 0014, API, RLS, interface e testes), além de conciliação bancária manual assistida por CSV. A ingestão de NF-e/NFC-e em XML, com revisão humana e confirmação idempotente, também está integrada. Permanecem pendentes mapeamento automático e parsers bancários específicos (OFX/PDF/XLS), OFX (PR #126, ainda não integrado), importação XLSX genérica, OCR/PDF fiscal, NFSe/CTe, evolução temporal avançada dos relatórios, exclusão e retenção de dados, SMTP real, CIDRs do provedor, staging hospedado, teste operacional de backup/restauração e clientes Desktop/Mobile. A PR #122 estabeleceu somente contratos de compatibilidade Desktop e não representa um cliente Tauri homologado. O produto ainda não está pronto para beta público ou produção.
 
 ### Preservação funcional e estado do desenvolvimento
 

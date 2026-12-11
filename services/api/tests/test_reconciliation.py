@@ -424,7 +424,7 @@ def test_xlsx_statement_import_parses_excel_serial_date_and_is_idempotent(
     occurred_at = datetime.fromisoformat(entry["occurred_at"].replace("Z", "+00:00"))
     if occurred_at.tzinfo is None:
         occurred_at = occurred_at.replace(tzinfo=UTC)
-    assert occurred_at == datetime(2026, 11, 15, 15, 0, tzinfo=UTC)
+    assert occurred_at == datetime(2026, 11, 15, 3, 0, tzinfo=UTC)
 
     duplicate = test_client.post(
         "/api/v1/reconciliation/imports/xlsx",

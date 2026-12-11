@@ -824,10 +824,14 @@ def _read_xlsx_rows(raw: bytes) -> list[dict[str, str]]:
                     raise ValueError("O XLSX excede 5.000 linhas de dados.")
             if len(rows) < 2:
                 raise ValueError("A planilha XLSX precisa conter cabeçalho e ao menos uma linha.")
-            header_values = [value.strip().lower() for _, value in sorted(rows[0].items(), key=lambda item: int(item[0]))]
+            header_pairs = [
+                (int(index), value.strip().lower())
+                for index, value in sorted(rows[0].items(), key=lambda item: int(item[0]))
+            ]
+            header_values = [name for _, name in header_pairs]
             if any(not value for value in header_values) or len(set(header_values)) != len(header_values):
                 raise ValueError("Cabeçalhos XLSX vazios ou duplicados.")
-            headers = {name: index for index, name in enumerate(header_values, start=1)}
+            headers = {name: index for index, name in header_pairs}
             if not {"date", "description", "amount"}.issubset(headers):
                 raise ValueError("O XLSX precisa conter as colunas date, description e amount.")
             normalized_rows: list[dict[str, str]] = []

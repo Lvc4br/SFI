@@ -1,3 +1,5 @@
+import io
+import zipfile
 from datetime import UTC, datetime
 
 from fastapi.testclient import TestClient
@@ -349,3 +351,146 @@ def test_ofx_import_rejects_other_users_account_and_oversized_payload(
         content=b"x" * (2_097_153),
     )
     assert oversized.status_code == 413
+
+
+
+def _xlsx_fixture(*, include_headers: bool = True) -> bytes:
+    output = io.BytesIO()
+    shared = (
+        "<sst xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main' count='4' uniqueCount='4'>"
+        "<si><t>date</t></si><si><t>description</t></si><si><t>amount</t></si><si><t>external_id</t></si>"
+        "</sst>"
+    )
+    header = (
+        "<row r='1'><c r='A1' t='s'><v>0</v></c><c r='B1' t='s'><v>1</v></c>"
+        "<c r='C1' t='s'><v>2</v></c><c r='D1' t='s'><v>3</v></c></row>"
+        if include_headers else
+        "<row r='1'><c r='A1' t='inlineStr'><is><t>dia</t></is></c></row>"
+    )
+    body = (
+        "<row r='2'><c r='A2'><v>46341</v></c>"
+        "<c r='B2' t='inlineStr'><is><t>Mercado</t></is></c>"
+        "<c r='C2'><v>-45.25</v></c><c r='D2' t='inlineStr'><is><t>XLSX-001</t></is></c></row>"
+    )
+    worksheet = (
+        "<?xml version='1.0' encoding='UTF-8'?>"
+        "<worksheet xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'>"
+        f"<sheetData>{header}{body}</sheetData></worksheet>"
+    )
+    workbook = (
+        "<workbook xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main' "
+        "xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'>"
+        "<sheets><sheet name='Extrato' sheetId='1' r:id='rId1'/></sheets></workbook>"
+    )
+    relationships = (
+        "<Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'>"
+        "<Relationship Id='rId1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet' "
+        "Target='worksheets/sheet1.xml'/></Relationships>"
+    )
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("xl/workbook.xml", workbook)
+        archive.writestr("xl/_rels/workbook.xml.rels", relationships)
+        archive.writestr("xl/worksheets/sheet1.xml", worksheet)
+        archive.writestr("xl/sharedStrings.xml", shared)
+    return output.getvalue()
+
+
+def test_xlsx_statement_import_parses_excel_serial_date_and_is_idempotent(
+    test_client: TestClient,
+) -> None:
+    headers = register(test_client, "reconciliation-xlsx@example.com")
+    account_id = create_account(test_client, headers)
+    xlsx = _xlsx_fixture()
+    imported = test_client.post(
+        "/api/v1/reconciliation/imports/xlsx",
+        params={"account_id": account_id, "file_name": "novembro.xlsx"},
+        headers={**headers, "X-Timezone": "America/Sao_Paulo"},
+        content=xlsx,
+    )
+    assert imported.status_code == 201
+    assert imported.json()["rows_processed"] == 1
+    assert imported.json()["created"] == 1
+    entries = test_client.get(
+        "/api/v1/reconciliation/entries",
+        params={"account_id": account_id, "status": "unmatched"},
+        headers=headers,
+    )
+    assert entries.status_code == 200
+    entry = entries.json()[0]
+    assert entry["description"] == "Mercado"
+    assert entry["transaction_type"] == "expense"
+    assert entry["amount"] == "45.25"
+    assert entry["external_id"] == "XLSX-001"
+    occurred_at = datetime.fromisoformat(entry["occurred_at"].replace("Z", "+00:00"))
+    if occurred_at.tzinfo is None:
+        occurred_at = occurred_at.replace(tzinfo=UTC)
+    assert occurred_at == datetime(2026, 11, 11, 15, 0, tzinfo=UTC)
+
+    duplicate = test_client.post(
+        "/api/v1/reconciliation/imports/xlsx",
+        params={"account_id": account_id, "file_name": "novembro.xlsx"},
+        headers={**headers, "X-Timezone": "America/Sao_Paulo"},
+        content=xlsx,
+    )
+    assert duplicate.status_code == 200
+    assert duplicate.json()["created"] == 0
+    assert duplicate.json()["skipped"] == 1
+
+
+def test_xlsx_import_rejects_invalid_workbook_headers_and_foreign_account(
+    test_client: TestClient,
+) -> None:
+    owner = register(test_client, "reconciliation-xlsx-owner@example.com")
+    other = register(test_client, "reconciliation-xlsx-other@example.com")
+    account_id = create_account(test_client, owner)
+    invalid = test_client.post(
+        "/api/v1/reconciliation/imports/xlsx",
+        params={"account_id": account_id},
+        headers=owner,
+        content=b"not a zip archive",
+    )
+    assert invalid.status_code == 422
+
+    missing_headers = test_client.post(
+        "/api/v1/reconciliation/imports/xlsx",
+        params={"account_id": account_id},
+        headers=owner,
+        content=_xlsx_fixture(include_headers=False),
+    )
+    assert missing_headers.status_code == 422
+
+    foreign = test_client.post(
+        "/api/v1/reconciliation/imports/xlsx",
+        params={"account_id": account_id},
+        headers=other,
+        content=_xlsx_fixture(),
+    )
+    assert foreign.status_code == 404
+
+
+def test_xlsx_import_rejects_oversized_payload_and_credit_account(
+    test_client: TestClient,
+) -> None:
+    headers = register(test_client, "reconciliation-xlsx-limits@example.com")
+    account_id = create_account(test_client, headers)
+    oversized = test_client.post(
+        "/api/v1/reconciliation/imports/xlsx",
+        params={"account_id": account_id},
+        headers=headers,
+        content=b"x" * (2_097_153),
+    )
+    assert oversized.status_code == 413
+
+    credit = test_client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Cartão XLSX", "account_type": "credit"},
+    )
+    assert credit.status_code == 201
+    unsupported = test_client.post(
+        "/api/v1/reconciliation/imports/xlsx",
+        params={"account_id": credit.json()["id"]},
+        headers=headers,
+        content=_xlsx_fixture(),
+    )
+    assert unsupported.status_code == 422

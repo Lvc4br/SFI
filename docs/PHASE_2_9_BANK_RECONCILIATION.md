@@ -1,9 +1,16 @@
-# Fase 2.9 — Conciliação bancária por extrato CSV
+# Fase 2.9 — Conciliação bancária por extratos
 
 ## Objetivo
 Permitir que a pessoa confira um extrato bancário contra movimentações já registradas no SFI. A conciliação vincula registros existentes; ela **não cria despesas ou receitas automaticamente**, evitando duplicidade e lançamentos não revisados.
 
-## Formato CSV inicial
+## Formatos disponíveis
+
+- CSV UTF-8, até 2 MiB e 5.000 linhas.
+- OFX SGML/XML, até 2 MiB e 5.000 lançamentos.
+- XLSX, primeira aba, até 2 MiB, 5.000 linhas e limites de arquivos internos/descompactação.
+- Todos os formatos usam hash do arquivo, fingerprints por linha, deduplicação e revisão humana.
+
+## Regras CSV
 - UTF-8, até 2 MiB e 5.000 linhas.
 - Colunas obrigatórias: `date`, `description`, `amount`.
 - Coluna opcional: `external_id`, preferida para identificar operações entre extratos sobrepostos.
@@ -30,8 +37,8 @@ Permitir que a pessoa confira um extrato bancário contra movimentações já re
 - Migration `0016_bank_reconciliation` segue `0015_debts_goals_patrimony`; não executar em Neon sem autorização.
 
 ## Limites da primeira versão
-- Não há conexão Open Finance, OFX, PDF, XLS/XLSX ou parsers específicos de bancos.
-- O usuário precisa normalizar o CSV para as três colunas obrigatórias.
+- Não há conexão Open Finance nem parser PDF habilitado. PDF está especificado na Fase 2.10 e depende de worker isolado e layouts bancários testados.
+- CSV e XLSX precisam ser normalizados para as colunas `date`, `description`, `amount` e `external_id` opcional. OFX é interpretado pelo parser próprio.
 - Sugestões não conciliam automaticamente; toda confirmação é humana.
 - Não há tolerância de centavos, conversão cambial ou conciliação de transferências nesta etapa.
 - Importações duplicadas por conteúdo retornam o lote existente; linhas repetidas entre arquivos são ignoradas.

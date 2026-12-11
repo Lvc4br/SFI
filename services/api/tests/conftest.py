@@ -111,6 +111,7 @@ def postgres_test_runner(monkeypatch):
         "investment_valuations",
         "investment_events",
         "investment_instrument_mappings",
+        "investment_quote_observations",
         "bank_statement_imports",
         "bank_statement_entries",
         "credit_cards",

@@ -566,8 +566,15 @@ async def import_statement_ofx(
     session: AsyncSession = Depends(get_session),  # noqa: B008
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> StatementImportResponse:
-    raw = await request.body()
-    if not raw or len(raw) > 2_097_152:
+    chunks: list[bytes] = []
+    total_size = 0
+    async for chunk in request.stream():
+        total_size += len(chunk)
+        if total_size > 2_097_152:
+            raise HTTPException(status_code=413, detail="O extrato OFX deve ter até 2 MiB.")
+        chunks.append(chunk)
+    raw = b"".join(chunks)
+    if not raw:
         raise HTTPException(status_code=413, detail="O extrato OFX deve ter até 2 MiB.")
     try:
         content = raw.decode("utf-8-sig")

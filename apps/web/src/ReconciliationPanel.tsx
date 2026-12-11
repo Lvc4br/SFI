@@ -50,10 +50,13 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
     if (!file || !accountId) return;
     setBusy(true); setError(""); setMessage("");
     try {
-      const content = await file.text();
+      const isOfx = file.name.toLowerCase().endsWith(".ofx");
+      const content = isOfx ? await file.arrayBuffer() : await file.text();
+      const endpoint = isOfx ? "ofx" : "csv";
+      const contentType = isOfx ? "application/x-ofx" : "text/csv; charset=utf-8";
       const result = await request<{ rows_processed: number; created: number; skipped: number }>(
-        `/reconciliation/imports/csv?account_id=${encodeURIComponent(accountId)}&file_name=${encodeURIComponent(file.name)}`,
-        { method: "POST", headers: { "Content-Type": "text/csv; charset=utf-8" }, body: content },
+        `/reconciliation/imports/${endpoint}?account_id=${encodeURIComponent(accountId)}&file_name=${encodeURIComponent(file.name)}`,
+        { method: "POST", headers: { "Content-Type": contentType }, body: content },
       );
       setMessage(`Extrato processado: ${result.created} novos lançamentos e ${result.skipped} ignorados por duplicidade.`);
       setFile(null);
@@ -99,13 +102,13 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
     <div className="section-heading"><div><span className="eyebrow">CONFERÊNCIA DE EXTRATOS</span><h2>Conciliação bancária</h2><p>Compare o extrato do banco com o que já foi registrado no SFI, sem criar despesas duplicadas.</p></div></div>
     {eligibleAccounts.length === 0 ? <section className="empty-panel"><h2>Cadastre uma conta bancária primeiro.</h2><p>A conciliação de extratos está disponível para contas correntes, poupanças e dinheiro. Cartões são conferidos na área de faturas.</p></section> : <>
       <section className="list-panel reconciliation-import">
-        <div className="section-heading"><div><span className="eyebrow">1 · IMPORTAR</span><h3>Adicionar extrato CSV</h3><p className="muted">Até 5.000 linhas e 2 MiB. Colunas obrigatórias: date, description, amount. Valor positivo representa entrada; negativo representa saída.</p></div></div>
+        <div className="section-heading"><div><span className="eyebrow">1 · IMPORTAR</span><h3>Adicionar extrato CSV ou OFX</h3><p className="muted">Até 5.000 linhas e 2 MiB. Colunas obrigatórias: date, description, amount. Valor positivo representa entrada; negativo representa saída.</p></div></div>
         <div className="quick-actions">
           <label className="filter-field">Conta<select value={accountId} onChange={e => setAccountId(e.target.value)}>{eligibleAccounts.map(account => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}</select></label>
-          <label className="filter-field">Arquivo CSV<input type="file" accept=".csv,text/csv" onChange={e => setFile(e.target.files?.[0] ?? null)}/></label>
+          <label className="filter-field">Arquivo CSV/OFX<input type="file" accept=".csv,text/csv,.ofx,application/x-ofx" onChange={e => setFile(e.target.files?.[0] ?? null)}/></label>
           <button className="primary-button" disabled={!file || busy} onClick={() => void importFile()}>{busy ? "Processando…" : "Importar extrato"}</button>
         </div>
-        <p className="muted">Datas podem ser YYYY-MM-DD ou data/hora ISO 8601. Arquivos UTF-8; separador vírgula ou ponto e vírgula. O mesmo arquivo não é importado duas vezes.</p>
+        <p className="muted">Datas podem ser YYYY-MM-DD ou data/hora ISO 8601. CSV UTF-8 com separador vírgula ou ponto e vírgula; OFX até 2 MiB. O mesmo arquivo não é importado duas vezes.</p>
       </section>
       {summary && <div className="reconciliation-summary">
         <article><span>Extrato</span><strong>{summary.total_entries}</strong></article>
@@ -116,7 +119,7 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
         <article><span>Saídas pendentes</span><strong>{money(summary.unmatched_expense, eligibleAccounts.find(a => a.id === accountId)?.currency ?? "BRL")}</strong></article>
       </div>}
       <div className="reconciliation-list-heading"><div><span className="eyebrow">2 · REVISAR</span><h3>Lançamentos do extrato</h3></div><div className="quick-actions"><button className={filter === "unmatched" ? "primary-button" : "secondary-button"} onClick={() => setFilter("unmatched")}>Pendentes</button><button className={filter === "matched" ? "primary-button" : "secondary-button"} onClick={() => setFilter("matched")}>Conciliados</button><button className={filter === "ignored" ? "primary-button" : "secondary-button"} onClick={() => setFilter("ignored")}>Ignorados</button></div></div>
-      {entries.length === 0 ? <section className="empty-panel"><h2>Nenhum lançamento nesta lista.</h2><p>Importe um extrato ou escolha outro filtro.</p></section> : <section className="list-panel">
+      {entries.length === 0 ? <section className="empty-panel"><h2>Nenhum lançamento nesta lista.</h2><p>Importe um extrato CSV/OFX ou escolha outro filtro.</p></section> : <section className="list-panel">
         {entries.map(entry => <article className="reconciliation-entry" key={entry.id}>
           <div className="reconciliation-entry-main"><strong>{entry.description}</strong><small>{dateLabel(entry.occurred_at)} · {entry.transaction_type === "income" ? "Entrada" : "Saída"}</small></div>
           <strong className={entry.transaction_type === "income" ? "amount positive" : "amount"}>{money(entry.amount, eligibleAccounts.find(a => a.id === accountId)?.currency ?? "BRL")}</strong>

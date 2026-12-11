@@ -10,8 +10,8 @@ from datetime import timezone as dt_timezone
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
-from defusedxml import ElementTree as SafeET
 from defusedxml.common import DefusedXmlException
+from defusedxml import ElementTree as SafeET
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import case, func, select

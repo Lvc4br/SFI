@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from sfi_api.quote_adapters import QuoteObservation, QuotePriceKind
-from sfi_api.services.investment_quotes import QuoteObservationRejected, _aware_utc
+from sfi_api.services.investment_quotes import QuoteObservationRejected, _aware_utc, classify_quote_quality
 
 
 def observation(**overrides):
@@ -51,8 +51,6 @@ def test_timezone_aware_timestamp_is_normalized_to_utc():
 
 
 def test_quote_quality_marks_old_observations_as_stale():
-    from sfi_api.services.investment_quotes import classify_quote_quality
-
     now = datetime(2026, 12, 11, 13, 0, tzinfo=UTC)
     assert classify_quote_quality(
         price=Decimal("125.50"),
@@ -97,3 +95,50 @@ def test_quote_market_date_uses_normalized_utc_day():
 
     value = datetime(2026, 12, 11, 23, 30, tzinfo=timezone(timedelta(hours=-3)))
     assert _aware_utc(value, "market_timestamp").date().isoformat() == "2026-12-12"
+
+def test_quote_quality_flags_future_market_timestamps_for_review():
+    now = datetime(2026, 12, 11, 13, 0, tzinfo=UTC)
+    assert classify_quote_quality(
+        price=Decimal("125.50"),
+        market_timestamp=now + timedelta(minutes=2),
+        collected_at=now,
+        price_kind="real_time",
+        current_price=Decimal("125.00"),
+        now=now,
+    ) == "review_required"
+
+
+def test_quote_quality_accepts_close_prices_within_seven_day_window():
+    now = datetime(2026, 12, 11, 13, 0, tzinfo=UTC)
+    assert classify_quote_quality(
+        price=Decimal("125.50"),
+        market_timestamp=now - timedelta(days=7),
+        collected_at=now,
+        price_kind="close",
+        current_price=Decimal("125.00"),
+        now=now,
+    ) == "valid"
+
+
+def test_quote_quality_marks_close_prices_older_than_seven_days_as_stale():
+    now = datetime(2026, 12, 11, 13, 0, tzinfo=UTC)
+    assert classify_quote_quality(
+        price=Decimal("125.50"),
+        market_timestamp=now - timedelta(days=7, seconds=1),
+        collected_at=now,
+        price_kind="close",
+        current_price=Decimal("125.00"),
+        now=now,
+    ) == "stale"
+
+
+def test_quote_quality_does_not_apply_deviation_without_positive_baseline():
+    now = datetime(2026, 12, 11, 13, 0, tzinfo=UTC)
+    assert classify_quote_quality(
+        price=Decimal("125.50"),
+        market_timestamp=now,
+        collected_at=now,
+        price_kind="real_time",
+        current_price=Decimal("0"),
+        now=now,
+    ) == "valid"

@@ -11,6 +11,7 @@ from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from defusedxml import ElementTree as SafeET
+from defusedxml.common import DefusedXmlException
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import case, func, select
@@ -823,7 +824,10 @@ def _read_xlsx_rows(raw: bytes) -> list[dict[str, str]]:
                     raise ValueError("O XLSX excede 5.000 linhas de dados.")
             if len(rows) < 2:
                 raise ValueError("A planilha XLSX precisa conter cabeçalho e ao menos uma linha.")
-            headers = {value.strip().lower(): index for index, value in ((int(key), value) for key, value in rows[0].items())}
+            header_values = [value.strip().lower() for _, value in sorted(rows[0].items(), key=lambda item: int(item[0]))]
+            if any(not value for value in header_values) or len(set(header_values)) != len(header_values):
+                raise ValueError("Cabeçalhos XLSX vazios ou duplicados.")
+            headers = {name: index for index, name in enumerate(header_values, start=1)}
             if not {"date", "description", "amount"}.issubset(headers):
                 raise ValueError("O XLSX precisa conter as colunas date, description e amount.")
             normalized_rows: list[dict[str, str]] = []
@@ -837,7 +841,7 @@ def _read_xlsx_rows(raw: bytes) -> list[dict[str, str]]:
             return normalized_rows
     except zipfile.BadZipFile:
         raise ValueError("O arquivo não é um XLSX válido.") from None
-    except (KeyError, OSError, RuntimeError, SafeET.ParseError):
+    except (DefusedXmlException, KeyError, OSError, RuntimeError, SafeET.ParseError):
         raise ValueError("Não foi possível interpretar a estrutura XLSX.") from None
 
 

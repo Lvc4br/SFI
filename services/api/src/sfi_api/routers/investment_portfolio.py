@@ -28,8 +28,8 @@ from sfi_api.schemas.investment import (
     InvestmentPositionCreate,
     InvestmentPositionPerformanceResponse,
     InvestmentPositionResponse,
-    InvestmentQuoteObservationResponse,
     InvestmentPriceUpdate,
+    InvestmentQuoteObservationResponse,
     InvestmentValuationResponse,
 )
 from sfi_api.services.investment_performance import (

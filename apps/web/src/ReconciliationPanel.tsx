@@ -120,14 +120,14 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
         </div>
         <p className="muted">Datas podem ser YYYY-MM-DD ou data/hora ISO 8601. CSV UTF-8 com separador vírgula ou ponto e vírgula; OFX/XLSX até 2 MiB. XLSX usa a primeira aba e colunas date, description, amount e external_id opcional. O mesmo arquivo não é importado duas vezes.</p>
       </section>
-      {summary && <div className="reconciliation-summary">
+      {summary && <><div className="reconciliation-summary">
         <article><span>Extrato</span><strong>{summary.total_entries}</strong></article>
         <article><span>Conciliados</span><strong>{summary.matched}</strong></article>
         <article><span>Pendentes</span><strong>{summary.unmatched}</strong></article>
         <article><span>Ignorados</span><strong>{summary.ignored}</strong></article>
         <article><span>Entradas pendentes</span><strong>{money(summary.unmatched_income, eligibleAccounts.find(a => a.id === accountId)?.currency ?? "BRL")}</strong></article>
         <article><span>Saídas pendentes</span><strong>{money(summary.unmatched_expense, eligibleAccounts.find(a => a.id === accountId)?.currency ?? "BRL")}</strong></article>
-      </div>}
+      </div><section className="reconciliation-progress" aria-label="Progresso da conciliação"><div><strong>Progresso da conferência</strong><span>{summary.total_entries ? Math.round((summary.matched / summary.total_entries) * 100) : 0}% conciliado</span></div><div className="reconciliation-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={summary.total_entries} aria-valuenow={summary.matched} aria-label="Lançamentos conciliados"><span style={{width:(summary.total_entries ? Math.min(100,summary.matched / summary.total_entries * 100) : 0)+"%"}}/></div><small>{summary.matched} de {summary.total_entries} lançamentos conciliados; ignorados permanecem fora da contagem de conciliação.</small></section></>}
       <div className="reconciliation-list-heading"><div><span className="eyebrow">2 · REVISAR</span><h3>Lançamentos do extrato</h3></div><div className="quick-actions"><button className={filter === "unmatched" ? "primary-button" : "secondary-button"} onClick={() => setFilter("unmatched")}>Pendentes</button><button className={filter === "matched" ? "primary-button" : "secondary-button"} onClick={() => setFilter("matched")}>Conciliados</button><button className={filter === "ignored" ? "primary-button" : "secondary-button"} onClick={() => setFilter("ignored")}>Ignorados</button></div></div>
       {entries.length === 0 ? <section className="empty-panel"><h2>Nenhum lançamento nesta lista.</h2><p>Importe um extrato CSV/OFX/XLSX ou escolha outro filtro.</p></section> : <section className="list-panel">
         {entries.map(entry => <article className="reconciliation-entry" key={entry.id}>

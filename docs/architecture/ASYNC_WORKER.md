@@ -3,7 +3,7 @@
 **Status:** fila PostgreSQL integrada à `main`; runtime independente implementado em PR aberta, ainda não integrado nem homologado.  
 **Data da atualização:** 12/12/2026  
 **Base main:** `3657a805fc47d178fb8c0f1f82029d9d6948f66e`  
-**Runtime:** [PR #133](https://github.com/Lvc4br/SFI/pull/133), head auditado `f668b02757cee7592c171e9029444ac7ed204a35`.
+**Runtime:** [PR #133](https://github.com/Lvc4br/SFI/pull/133), head auditado `f668b02757cee7592c171e9029444ac7ed204a35`. **API de status:** [PR #135](https://github.com/Lvc4br/SFI/pull/135), ainda não integrada.
 
 ## Estado de implementação
 
@@ -17,7 +17,8 @@
 - [ ] CI completa e revisão final da PR #133; não integrar antes de todos os checks obrigatórios verdes no SHA atual.
 - [ ] Testes PostgreSQL de concorrência real, recuperação e fencing.
 - [ ] Storage privado, referência opaca e expiração/exclusão de objetos.
-- [ ] Endpoints autenticados de submissão e consulta de tarefas.
+- [x] Endpoints autenticados de consulta/listagem de tarefas implementados na PR #135 (ainda não integrados).
+- [ ] Endpoint de submissão idempotente; depende de storage privado e validação da referência opaca do objeto.
 - [ ] Container/runner com limites efetivos de CPU, memória, tempo e rede desabilitada para parser.
 - [ ] Handler PDF textual, fixtures e testes adversariais.
 - [ ] Homologação ponta a ponta antes de anunciar importação PDF como disponível.

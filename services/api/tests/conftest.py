@@ -112,6 +112,7 @@ def postgres_test_runner(monkeypatch):
         "investment_events",
         "investment_instrument_mappings",
         "investment_quote_observations",
+        "worker_jobs",
         "bank_statement_imports",
         "bank_statement_entries",
         "credit_cards",
@@ -152,7 +153,20 @@ def postgres_test_runner(monkeypatch):
                             "NOCREATEROLE NOINHERIT NOBYPASSRLS"
                         )
                     )
+                    worker_role_exists = await connection.scalar(
+                        text("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_worker')")
+                    )
+                    if not worker_role_exists:
+                        await connection.execute(
+                            text(
+                                "CREATE ROLE sfi_worker NOLOGIN NOSUPERUSER NOCREATEDB "
+                                "NOCREATEROLE NOINHERIT NOBYPASSRLS"
+                            )
+                        )
                     await connection.execute(text("GRANT USAGE ON SCHEMA public TO sfi_runtime"))
+                    await connection.execute(text("GRANT USAGE ON SCHEMA public TO sfi_worker"))
+                    await connection.execute(text("GRANT SELECT, UPDATE ON worker_jobs TO sfi_worker"))
+                    await connection.execute(text(f'GRANT sfi_worker TO "{login_role}"'))
                     await connection.execute(
                         text(
                             "GRANT SELECT, INSERT, UPDATE, DELETE "
@@ -201,6 +215,14 @@ def postgres_test_runner(monkeypatch):
                                 """
                             )
                         )
+                        if table == "worker_jobs":
+                            await connection.execute(
+                                text("""
+                                    CREATE POLICY sfi_worker_queue_access ON worker_jobs
+                                    USING (current_user = 'sfi_worker')
+                                    WITH CHECK (current_user = 'sfi_worker')
+                                """)
+                            )
 
             await reset_database()
             runtime_engine = create_async_engine(database_url, pool_size=5, max_overflow=5)

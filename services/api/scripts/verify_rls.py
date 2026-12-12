@@ -46,6 +46,7 @@ TENANT_TABLES = (
     "investment_positions",
     "investment_valuations",
     "investment_events",
+    "worker_jobs",
 )
 
 
@@ -130,7 +131,31 @@ async def main() -> None:
             raise RuntimeError(
                 "RLS ausente, não forçado ou sem política em: " + ", ".join(failures)
             )
-        print(f"RLS verificado em {len(TENANT_TABLES)} tabelas multiusuário.")
+        async with engine.begin() as connection:
+            await connection.execute(text('SET LOCAL ROLE "sfi_worker"'))
+            worker_result = await connection.execute(
+                text("""
+                    SELECT current_user AS worker_user,
+                           (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user)
+                               AS bypasses_rls,
+                           has_table_privilege(current_user, 'public.worker_jobs', 'SELECT')
+                               AS can_read_queue,
+                           has_table_privilege(current_user, 'public.worker_jobs', 'UPDATE')
+                               AS can_update_queue,
+                           has_table_privilege(current_user, 'public.transactions', 'SELECT')
+                               AS can_read_ledger
+                """)
+            )
+            worker = worker_result.one()
+            if (
+                worker.worker_user != "sfi_worker"
+                or worker.bypasses_rls
+                or not worker.can_read_queue
+                or not worker.can_update_queue
+                or worker.can_read_ledger
+            ):
+                raise RuntimeError("O papel sfi_worker não respeita o privilégio mínimo esperado.")
+        print(f"RLS verificado em {len(TENANT_TABLES)} tabelas multiusuário; papel worker isolado.")
     finally:
         await engine.dispose()
 

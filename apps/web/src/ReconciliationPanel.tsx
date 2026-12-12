@@ -29,6 +29,7 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState<"unmatched" | "matched" | "ignored">("unmatched");
   const [busy, setBusy] = useState(false);
+  const [entriesLoading, setEntriesLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -42,7 +43,13 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
   }, [accountId, filter]);
 
   useEffect(() => {
-    if (accountId) void refresh().catch(e => setError(e instanceof Error ? e.message : "Falha ao carregar conciliação."));
+    if (!accountId) return;
+    setEntries([]);
+    setError("");
+    setEntriesLoading(true);
+    void refresh()
+      .catch(e => setError(e instanceof Error ? e.message : "Falha ao carregar conciliação."))
+      .finally(() => setEntriesLoading(false));
   }, [accountId, refresh]);
 
   useEffect(() => {
@@ -144,7 +151,7 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
         <article><span>Saídas pendentes</span><strong>{money(summary.unmatched_expense, eligibleAccounts.find(a => a.id === accountId)?.currency ?? "BRL")}</strong></article>
       </div><section className="reconciliation-progress" aria-label="Progresso da conciliação"><div><strong>Progresso da conferência</strong><span>{summary.total_entries > summary.ignored ? Math.round((summary.matched / (summary.total_entries - summary.ignored)) * 100) : 0}% conciliado</span></div><div className="reconciliation-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={Math.max(1,summary.total_entries - summary.ignored)} aria-valuenow={Math.min(summary.matched,Math.max(0,summary.total_entries - summary.ignored))} aria-label="Lançamentos conciliados, excluindo ignorados"><span style={{width:(summary.total_entries > summary.ignored ? Math.min(100,summary.matched / (summary.total_entries - summary.ignored) * 100) : 0)+"%"}}/></div><small>{summary.matched} de {Math.max(0,summary.total_entries - summary.ignored)} lançamentos conciliáveis; {summary.ignored} ignorados excluídos do progresso.</small></section></>}
       <div className="reconciliation-list-heading"><div><span className="eyebrow">2 · REVISAR</span><h3>Lançamentos do extrato</h3></div><div className="quick-actions"><button className={filter === "unmatched" ? "primary-button" : "secondary-button"} onClick={() => setFilter("unmatched")}>Pendentes</button><button className={filter === "matched" ? "primary-button" : "secondary-button"} onClick={() => setFilter("matched")}>Conciliados</button><button className={filter === "ignored" ? "primary-button" : "secondary-button"} onClick={() => setFilter("ignored")}>Ignorados</button></div></div>
-      {entries.length === 0 ? <section className="empty-panel"><h2>Nenhum lançamento nesta lista.</h2><p>Importe um extrato CSV/OFX/XLSX ou escolha outro filtro.</p></section> : <section className="list-panel">
+      {entriesLoading ? <section className="empty-panel reconciliation-loading" role="status"><h2>Carregando lançamentos…</h2><p>Atualizando os registros da conta e do filtro selecionados.</p></section> : entries.length === 0 ? <section className="empty-panel"><h2>Nenhum lançamento nesta lista.</h2><p>Importe um extrato CSV/OFX/XLSX ou escolha outro filtro.</p></section> : <section className="list-panel">
         {entries.map(entry => <article className="reconciliation-entry" key={entry.id}>
           <div className="reconciliation-entry-main"><strong>{entry.description}</strong><small>{dateLabel(entry.occurred_at)} · {entry.transaction_type === "income" ? "Entrada" : "Saída"}</small></div>
           <strong className={entry.transaction_type === "income" ? "amount positive" : "amount"}>{money(entry.amount, eligibleAccounts.find(a => a.id === accountId)?.currency ?? "BRL")}</strong>

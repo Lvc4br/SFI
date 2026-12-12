@@ -880,3 +880,38 @@ body{background:var(--bg)}
  .invoice-totals strong{font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){.credit-card-option,.invoice-card{transition:none}}
+
+
+/* Movement history — clear filter-to-results feedback */
+.movement-filters{grid-template-columns:minmax(220px,1.5fr) repeat(3,minmax(130px,1fr));gap:12px;margin:14px 0 10px;padding:18px;border-radius:16px;box-shadow:var(--shadow)}
+.movement-filters label{gap:6px;font-size:10px;font-weight:700}
+.movement-filters input,.movement-filters select{min-height:42px;border-radius:10px;background:var(--surface-muted);font:500 11px "DM Sans",sans-serif}
+.movement-filters .search-field{grid-column:span 1}
+.filter-actions{margin:0 0 12px}
+.filter-actions .primary-button,.filter-actions .secondary-button{min-height:40px}
+.movement-result-summary{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 9px;padding:10px 13px;border:1px solid var(--border);border-radius:11px;background:var(--surface-muted);color:var(--muted);font-size:10px}
+.movement-result-summary strong{margin-right:4px;color:var(--text);font-size:12px;font-variant-numeric:tabular-nums}
+.movement-result-summary>span:last-child{text-align:right}
+.list-panel .transaction-row{min-height:70px;padding:13px 17px;transition:background .14s ease}
+.list-panel .transaction-row:hover{background:var(--surface-muted)}
+.list-panel .transaction-row:focus-within{background:var(--surface-muted)}
+.list-panel .transaction-description strong{font-size:12px}
+.list-panel .transaction-description small{font-size:10px;line-height:1.45}
+.list-panel .amount{font-size:12px;font-variant-numeric:tabular-nums}
+#csv-import-title{margin-bottom:3px}
+section[aria-labelledby="csv-import-title"]{padding:20px;border-radius:16px;box-shadow:var(--shadow)}
+section[aria-labelledby="csv-import-title"]>.section-heading{margin-bottom:12px}
+section[aria-labelledby="csv-import-title"] .muted{padding:0;font-size:10px;line-height:1.6}
+section[aria-labelledby="csv-import-title"] .quick-actions{align-items:end;flex-wrap:wrap;margin-top:12px}
+section[aria-labelledby="csv-import-title"] input[type=file]{display:block;max-width:100%;margin-top:6px;font-size:11px}
+@media(max-width:900px){.movement-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.movement-filters .search-field{grid-column:1/-1}}
+@media(max-width:640px){
+ .movement-filters{grid-template-columns:1fr;padding:14px}
+ .movement-filters .search-field{grid-column:auto}
+ .movement-result-summary{align-items:flex-start;flex-direction:column;gap:4px}
+ .movement-result-summary>span:last-child{text-align:left}
+ .filter-actions{flex-wrap:wrap}
+ .filter-actions button{flex:1 1 140px}
+ .list-panel .transaction-row{gap:9px;padding:12px}
+ .list-panel .transaction-icon{width:32px;height:32px}
+}

@@ -23,6 +23,7 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [summaries, setSummaries] = useState<Summary[]>([]);
   const [candidates, setCandidates] = useState<Record<string, Candidate[]>>({});
+  const [candidateLoading, setCandidateLoading] = useState<Record<string, boolean>>({});
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState<"unmatched" | "matched" | "ignored">("unmatched");
   const [busy, setBusy] = useState(false);
@@ -69,11 +70,13 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
   async function loadCandidates(entry: Entry) {
     setError("");
     setCandidates(current => ({ ...current, [entry.id]: [] }));
+    setCandidateLoading(current => ({ ...current, [entry.id]: true }));
     setSelected(current => ({ ...current, [entry.id]: "" }));
     try {
       const rows = await request<Candidate[]>(`/reconciliation/entries/${entry.id}/candidates`);
       setCandidates(current => ({ ...current, [entry.id]: rows }));
     } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível buscar correspondências."); }
+    finally { setCandidateLoading(current => ({ ...current, [entry.id]: false })); }
   }
 
   function candidateDateDifference(entry: Entry, candidate: Candidate) {
@@ -133,7 +136,7 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
           <span className={`reconciliation-status ${entry.status}`}>{entry.status === "matched" ? "Conciliado" : entry.status === "ignored" ? "Ignorado" : "Pendente"}</span>
           {entry.status === "unmatched" ? <div className="reconciliation-entry-actions">
             <button className="secondary-button" disabled={busy} onClick={() => void loadCandidates(entry)}>Buscar correspondências</button>
-            {candidates[entry.id] !== undefined ? <div className="reconciliation-candidate-review"><p className="candidate-criteria">Sugestões com mesma conta, valor e tipo, em uma janela de até 3 dias. Confira a descrição e a data antes de confirmar.</p>{candidates[entry.id].length ? <><label className="candidate-select-label">Movimentação correspondente<select aria-label="Movimentação correspondente" value={selected[entry.id] ?? ""} onChange={e => setSelected(current => ({ ...current, [entry.id]: e.target.value }))}><option value="">Selecione uma movimentação</option>{candidates[entry.id].map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.description} · {dateLabel(candidate.occurred_at)} · {money(candidate.amount, eligibleAccounts.find(a => a.id === accountId)?.currency ?? "BRL")} · {candidateDateDifference(entry,candidate)} dia(s) de diferença</option>)}</select></label><button className="primary-button" disabled={!selected[entry.id] || busy} onClick={() => void match(entry)}>Confirmar conciliação</button></> : <p className="candidate-empty">Nenhuma sugestão automática encontrada. Confira a movimentação manualmente ou mantenha o item pendente.</p>}</div> : null}
+            {candidateLoading[entry.id] ? <p className="candidate-loading" role="status">Procurando lançamentos compatíveis…</p> : candidates[entry.id] !== undefined ? <div className="reconciliation-candidate-review"><p className="candidate-criteria">Sugestões com mesma conta, valor e tipo, em uma janela de até 3 dias. Confira a descrição e a data antes de confirmar.</p>{candidates[entry.id].length ? <><label className="candidate-select-label">Movimentação correspondente<select aria-label="Movimentação correspondente" value={selected[entry.id] ?? ""} onChange={e => setSelected(current => ({ ...current, [entry.id]: e.target.value }))}><option value="">Selecione uma movimentação</option>{candidates[entry.id].map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.description} · {dateLabel(candidate.occurred_at)} · {money(candidate.amount, eligibleAccounts.find(a => a.id === accountId)?.currency ?? "BRL")} · {candidateDateDifference(entry,candidate)} dia(s) de diferença</option>)}</select></label><button className="primary-button" disabled={!selected[entry.id] || busy} onClick={() => void match(entry)}>Confirmar conciliação</button></> : <p className="candidate-empty">Nenhuma sugestão automática encontrada. Confira a movimentação manualmente ou mantenha o item pendente.</p>}</div> : null}
             <button className="text-action" disabled={busy} onClick={() => void changeStatus(entry, "ignore")}>Ignorar</button>
           </div> : entry.status === "matched" ? <button className="text-action" disabled={busy} onClick={() => void changeStatus(entry, "unmatch")}>Desfazer conciliação</button> : null}
         </article>)}

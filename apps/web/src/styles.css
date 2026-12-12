@@ -580,3 +580,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .period-picker select{min-height:42px;padding:0 34px 0 12px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);font:600 12px "DM Sans",sans-serif;cursor:pointer}
 .period-picker select:focus-visible{outline:0;box-shadow:var(--focus-ring);border-color:var(--primary)}
 @media(max-width:700px){.period-picker{width:100%;min-width:0}.period-picker select{width:100%}.welcome{align-items:flex-start;flex-direction:column;gap:15px}}
+
+/* Period-over-period comparison */
+.period-comparison{margin:16px 0 0;padding:20px 22px;border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:var(--shadow)}
+.period-comparison-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
+.period-comparison-heading h2{margin:6px 0;font:700 17px Manrope;letter-spacing:-.35px}
+.period-comparison-heading p{margin:0;color:var(--muted);font-size:11px;line-height:1.5}
+.comparison-basis{padding:6px 9px;border-radius:8px;background:var(--primary-soft);color:var(--primary);font-size:10px;font-weight:700;white-space:nowrap}
+.comparison-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.comparison-item{min-width:0;display:grid;gap:7px;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-muted)}
+.comparison-item>span{color:var(--muted);font-size:11px;font-weight:600}
+.comparison-item>strong{font-size:clamp(15px,2vw,20px);font-variant-numeric:tabular-nums;letter-spacing:-.45px;overflow-wrap:anywhere}
+.comparison-item>small{font-size:11px;font-weight:700}
+.comparison-item>small span{color:var(--muted);font-weight:400}
+.comparison-positive{color:var(--primary)}
+.comparison-negative{color:#b74b42}
+.comparison-neutral{color:var(--muted)}
+.comparison-note{margin:12px 0 0;color:var(--muted);font-size:10px;line-height:1.55}
+@media(max-width:700px){.period-comparison{padding:16px}.period-comparison-heading{flex-direction:column;gap:8px}.comparison-grid{gap:6px}.comparison-item{padding:10px 8px;gap:6px}.comparison-item>strong{font-size:13px}.comparison-item>small{font-size:9px}}

@@ -19,7 +19,6 @@ def test_job_status_is_tenant_scoped_and_redacts_internal_payload(postgres_test_
         assert second.status_code == 201
 
         first_user_id = uuid.UUID(first.json()["user"]["id"])
-        second_user_id = uuid.UUID(second.json()["user"]["id"])
         job_id = uuid.uuid4()
 
         async with session_factory() as session:

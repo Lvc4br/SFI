@@ -36,8 +36,8 @@ class WorkerJob(Base):
             name="ck_worker_jobs_attempts",
         ),
         CheckConstraint(
-            "(status = 'processing' AND locked_by IS NOT NULL AND locked_until IS NOT NULL) OR "
-            "(status <> 'processing' AND locked_by IS NULL AND locked_until IS NULL)",
+            "(status = 'processing' AND locked_by IS NOT NULL AND locked_until IS NOT NULL AND lease_token IS NOT NULL) OR "
+            "(status <> 'processing' AND locked_by IS NULL AND locked_until IS NULL AND lease_token IS NULL)",
             name="ck_worker_jobs_lease_state",
         ),
         CheckConstraint(
@@ -84,6 +84,7 @@ class WorkerJob(Base):
     )
     locked_by: Mapped[str | None] = mapped_column(String(120))
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
     last_error_code: Mapped[str | None] = mapped_column(String(80))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

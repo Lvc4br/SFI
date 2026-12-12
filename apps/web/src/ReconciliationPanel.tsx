@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { dateLabel, money, request } from "./api";
 
 type Account = { id: string; name: string; account_type: string; currency: string };
@@ -20,10 +20,12 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
   const eligibleAccounts = accounts.filter(account => account.account_type !== "credit");
   const [accountId, setAccountId] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [summaries, setSummaries] = useState<Summary[]>([]);
   const [candidates, setCandidates] = useState<Record<string, Candidate[]>>({});
   const [candidateLoading, setCandidateLoading] = useState<Record<string, boolean>>({});
+  const [candidateErrors, setCandidateErrors] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState<"unmatched" | "matched" | "ignored">("unmatched");
   const [busy, setBusy] = useState(false);
@@ -70,6 +72,7 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
       );
       setMessage(`Extrato processado: ${result.created} novos lançamentos e ${result.skipped} ignorados por duplicidade.`);
       setFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
       await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível importar o extrato."); }
     finally { setBusy(false); }
@@ -78,12 +81,15 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
   async function loadCandidates(entry: Entry) {
     setError("");
     setCandidates(current => ({ ...current, [entry.id]: [] }));
+    setCandidateErrors(current => ({ ...current, [entry.id]: "" }));
     setCandidateLoading(current => ({ ...current, [entry.id]: true }));
     setSelected(current => ({ ...current, [entry.id]: "" }));
     try {
       const rows = await request<Candidate[]>(`/reconciliation/entries/${entry.id}/candidates`);
       setCandidates(current => ({ ...current, [entry.id]: rows }));
-    } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível buscar correspondências."); }
+    } catch (e) {
+      setCandidateErrors(current => ({ ...current, [entry.id]: e instanceof Error ? e.message : "Não foi possível buscar correspondências." }));
+    }
     finally { setCandidateLoading(current => ({ ...current, [entry.id]: false })); }
   }
 
@@ -123,7 +129,7 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
         <div className="section-heading"><div><span className="eyebrow">1 · IMPORTAR</span><h3>Adicionar extrato CSV, OFX ou XLSX</h3><p className="muted">Até 5.000 linhas e 2 MiB. Colunas obrigatórias: date, description, amount. Valor positivo representa entrada; negativo representa saída.</p></div></div>
         <div className="quick-actions">
           <label className="filter-field">Conta<select value={accountId} onChange={e => setAccountId(e.target.value)}>{eligibleAccounts.map(account => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}</select></label>
-          <label className="filter-field">Arquivo CSV/OFX/XLSX<input type="file" accept=".csv,text/csv,.ofx,application/x-ofx,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e => setFile(e.target.files?.[0] ?? null)}/></label>
+          <label className="filter-field">Arquivo CSV/OFX/XLSX<input ref={fileInputRef} type="file" accept=".csv,text/csv,.ofx,application/x-ofx,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e => setFile(e.target.files?.[0] ?? null)}/></label>
           <button className="primary-button" disabled={!file || busy} onClick={() => void importFile()}>{busy ? "Processando…" : "Importar extrato"}</button>
         </div>
         <p className="muted">Datas podem ser YYYY-MM-DD ou data/hora ISO 8601. CSV UTF-8 com separador vírgula ou ponto e vírgula; OFX/XLSX até 2 MiB. XLSX usa a primeira aba e colunas date, description, amount e external_id opcional. O mesmo arquivo não é importado duas vezes.</p>
@@ -144,7 +150,7 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
           <span className={`reconciliation-status ${entry.status}`}>{entry.status === "matched" ? "Conciliado" : entry.status === "ignored" ? "Ignorado" : "Pendente"}</span>
           {entry.status === "unmatched" ? <div className="reconciliation-entry-actions">
             <button className="secondary-button" disabled={busy} onClick={() => void loadCandidates(entry)}>Buscar correspondências</button>
-            {candidateLoading[entry.id] ? <p className="candidate-loading" role="status">Procurando lançamentos compatíveis…</p> : candidates[entry.id] !== undefined ? <div className="reconciliation-candidate-review"><p className="candidate-criteria">Sugestões com mesma conta, valor e tipo, em uma janela de até 3 dias. Confira a descrição e a data antes de confirmar.</p>{candidates[entry.id].length ? <><label className="candidate-select-label">Movimentação correspondente<select aria-label="Movimentação correspondente" value={selected[entry.id] ?? ""} onChange={e => setSelected(current => ({ ...current, [entry.id]: e.target.value }))}><option value="">Selecione uma movimentação</option>{candidates[entry.id].map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.description} · {dateLabel(candidate.occurred_at)} · {money(candidate.amount, eligibleAccounts.find(a => a.id === accountId)?.currency ?? "BRL")} · {candidateDateDifference(entry,candidate)} dia(s) de diferença</option>)}</select></label><button className="primary-button" disabled={!selected[entry.id] || busy} onClick={() => void match(entry)}>Confirmar conciliação</button></> : <p className="candidate-empty">Nenhuma sugestão automática encontrada. Confira a movimentação manualmente ou mantenha o item pendente.</p>}</div> : null}
+            {candidateLoading[entry.id] ? <p className="candidate-loading" role="status">Procurando lançamentos compatíveis…</p> : candidates[entry.id] !== undefined ? <div className="reconciliation-candidate-review"><p className="candidate-criteria">Sugestões com mesma conta, valor e tipo, em uma janela de até 3 dias. Confira a descrição e a data antes de confirmar.</p>{candidateErrors[entry.id] ? <p className="form-error" role="alert">{candidateErrors[entry.id]}</p> : candidates[entry.id].length ? <><label className="candidate-select-label">Movimentação correspondente<select aria-label="Movimentação correspondente" value={selected[entry.id] ?? ""} onChange={e => setSelected(current => ({ ...current, [entry.id]: e.target.value }))}><option value="">Selecione uma movimentação</option>{candidates[entry.id].map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.description} · {dateLabel(candidate.occurred_at)} · {money(candidate.amount, eligibleAccounts.find(a => a.id === accountId)?.currency ?? "BRL")} · {candidateDateDifference(entry,candidate)} dia(s) de diferença</option>)}</select></label><button className="primary-button" disabled={!selected[entry.id] || busy} onClick={() => void match(entry)}>Confirmar conciliação</button></> : <p className="candidate-empty">Nenhuma sugestão automática encontrada. Confira a movimentação manualmente ou mantenha o item pendente.</p>}</div> : null}
             <button className="text-action" disabled={busy} onClick={() => void changeStatus(entry, "ignore")}>Ignorar</button>
           </div> : entry.status === "matched" ? <button className="text-action" disabled={busy} onClick={() => void changeStatus(entry, "unmatch")}>Desfazer conciliação</button> : null}
         </article>)}

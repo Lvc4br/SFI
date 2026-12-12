@@ -799,3 +799,40 @@ body{background:var(--bg)}
   .comparison-visual-label small{font-size:8px}
 }
 @media(prefers-reduced-motion:reduce){.comparison-bar-track span{transition:none}}
+
+
+/* Wealth workspace — clearer hierarchy for goals, debts and portfolio */
+.wealth-page{display:grid;gap:18px}
+.wealth-page>.section-heading{margin:0 0 2px}
+.wealth-page>.metric-grid{margin:0;gap:12px}
+.wealth-page>.metric-grid article{min-height:112px;align-content:center;padding:20px 22px;border-radius:16px;background:linear-gradient(145deg,var(--surface),var(--surface-muted));box-shadow:var(--shadow)}
+.wealth-page>.metric-grid article>span{font-size:10px;font-weight:750;letter-spacing:.025em}
+.wealth-page>.metric-grid article>strong{font-size:clamp(20px,2.4vw,27px);letter-spacing:-.8px}
+.wealth-page>.metric-grid article>small{color:var(--muted);font-size:10px;line-height:1.5}
+.wealth-page>.wealth-grid{margin:0;gap:14px}
+.wealth-page>.feature-card{margin:0;padding:22px;border:1px solid var(--border);border-radius:17px;background:var(--surface);box-shadow:var(--shadow)}
+.wealth-page .feature-card>.eyebrow{display:inline-block;margin-bottom:5px}
+.wealth-page .feature-card>h3{margin:4px 0 16px;font-size:17px;letter-spacing:-.35px}
+.wealth-page .transaction-form{gap:12px}
+.wealth-page .transaction-form label{color:var(--muted);font-size:11px;font-weight:650}
+.wealth-page .transaction-form input,.wealth-page .transaction-form select{min-height:42px;border:1px solid var(--border);border-radius:10px;background:var(--surface-muted);color:var(--text);padding:9px 11px;font:500 12px "DM Sans",sans-serif}
+.wealth-page .transaction-form input:focus-visible,.wealth-page .transaction-form select:focus-visible,.wealth-page .management-list input:focus-visible,.wealth-page .management-list select:focus-visible{outline:0;border-color:var(--primary);box-shadow:var(--focus-ring)}
+.wealth-page .management-list{gap:0}
+.wealth-page .management-list>div{padding:14px 0;border-bottom:1px solid var(--border)}
+.wealth-page .management-list>div:last-child{border-bottom:0}
+.wealth-page .management-list>div>span:first-child{display:grid;gap:5px}
+.wealth-page .management-list>div>span:first-child>strong,.wealth-page .management-list>div>span:first-child strong{font-size:12px}
+.wealth-page .management-list small{color:var(--muted);font-size:10px;line-height:1.5}
+.wealth-page .management-list form input,.wealth-page .management-list form select{min-height:39px;border:1px solid var(--border);border-radius:9px;background:var(--surface-muted);color:var(--text);padding:8px 10px;font:500 11px "DM Sans",sans-serif}
+.wealth-page .budget-track{height:8px;overflow:hidden;border-radius:99px;background:var(--surface-muted);box-shadow:inset 0 0 0 1px var(--border)}
+.wealth-page .budget-track>span{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary),color-mix(in srgb,var(--primary) 65%,#9adbb4))}
+.wealth-page .field-hint{margin:9px 0 0;color:var(--muted);font-size:10px;line-height:1.6}
+.wealth-page>.success-message,.wealth-page>.form-error{margin:0}
+@media(max-width:700px){
+  .wealth-page{gap:14px}
+  .wealth-page>.metric-grid{grid-template-columns:1fr 1fr;gap:8px}
+  .wealth-page>.metric-grid article{min-height:96px;padding:14px}
+  .wealth-page>.metric-grid article>strong{font-size:19px}
+  .wealth-page>.feature-card{padding:17px}
+}
+@media(max-width:420px){.wealth-page>.metric-grid{grid-template-columns:1fr}}

@@ -183,3 +183,13 @@ O resumo não calcula nem apresenta um saldo novo; reforça o contexto dos indic
 
 ### Comparação visual de fluxo de caixa
 A comparação mensal também apresenta barras proporcionais para entradas, saídas e resultado, usando exclusivamente os totais retornados pela API para o período selecionado e o mês anterior. Cada linha mostra os dois valores numéricos e as barras têm legenda explícita; a escala é relativa dentro de cada indicador, não entre indicadores. Valores negativos de resultado são dimensionados pela magnitude, enquanto o sinal permanece visível no valor monetário. O gráfico é complementar à tabela de comparação e não altera cálculos.
+
+
+### Área patrimonial — hierarquia visual e controles
+A área patrimonial recebeu refinamento visual de apresentação no mesmo sistema semântico da Web:
+- cartões de patrimônio líquido destacam valor por moeda e mantêm ativos/passivos como contexto secundário;
+- formulários de dívidas, metas e avaliações usam rótulos, campos, foco e espaçamento consistentes;
+- listas de dívidas e metas têm separação visual mais clara, com controles de pagamento/aporte responsivos;
+- barras de progresso das metas ficam mais legíveis e mantêm semântica de progresso acessível;
+- a composição adapta os indicadores para duas colunas em telas pequenas e uma coluna em larguras muito estreitas.
+Nenhuma fórmula patrimonial, taxa, cotação, movimentação ou contrato de API foi alterado. Valores de bens continuam avaliações manuais e aportes continuam registros de progresso, não transferências bancárias. A mudança é CSS e ainda depende de build, teste de acessibilidade e validação visual em navegador, indisponíveis nesta pausa de CI.

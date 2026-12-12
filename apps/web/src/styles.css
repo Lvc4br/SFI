@@ -614,3 +614,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .candidate-empty,.candidate-loading{grid-column:1/-1;margin:0;padding:10px 12px;border-radius:9px;background:var(--surface);color:var(--muted);font-size:12px;line-height:1.5}
 .candidate-loading{font-weight:600}
 @media(max-width:760px){.reconciliation-candidate-review{grid-template-columns:1fr}.candidate-criteria,.candidate-empty,.candidate-loading{grid-column:1}.candidate-select-label{min-width:0}}
+
+.reconciliation-progress{display:grid;gap:9px;padding:15px 18px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.reconciliation-progress>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.reconciliation-progress strong{font-size:12px}
+.reconciliation-progress>div:first-child span{color:var(--primary);font-size:12px;font-weight:750;font-variant-numeric:tabular-nums}
+.reconciliation-progress-track{height:9px;overflow:hidden;border-radius:99px;background:var(--surface-muted)}
+.reconciliation-progress-track span{display:block;height:100%;border-radius:99px;background:var(--primary);transition:width .2s ease}
+.reconciliation-progress small{color:var(--muted);font-size:10px;line-height:1.5}
+@media(prefers-reduced-motion:reduce){.reconciliation-progress-track span{transition:none}}

@@ -235,3 +235,6 @@ A tela de conciliação agora protege o fluxo contra mudanças de estado durante
 - o resultado informa total de linhas lidas, lançamentos novos e linhas ignoradas por duplicidade;
 - a busca de correspondências fica desabilitada enquanto a mesma busca está em andamento, evitando requisições duplicadas por clique repetido.
 Essas mudanças não alteram os parsers, a regra de idempotência, os limites do servidor ou a confirmação humana. Validação automatizada e visual ainda pendente.
+
+
+O feedback de falha também distingue gravação de atualização da interface: se a importação, conciliação ou alteração de status foi confirmada pela API, mas a consulta subsequente falhar, a tela informa que a operação foi salva e orienta atualizar a lista. Isso evita comunicar incorretamente que a operação financeira falhou quando apenas a atualização visual não foi concluída.

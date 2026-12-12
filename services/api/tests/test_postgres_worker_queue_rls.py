@@ -2,7 +2,10 @@ import uuid
 
 import httpx
 from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import create_async_engine
 
+from sfi_api.config import get_settings
+from sfi_api.database import _async_database_url
 from sfi_api.models.worker_job import WorkerJob
 
 
@@ -60,10 +63,6 @@ def test_worker_queue_is_tenant_scoped_for_users_and_cross_tenant_only_for_worke
             second_visible = (await session.scalars(select(WorkerJob))).all()
             assert [job.id for job in second_visible] == [second_job_id]
             await session.commit()
-
-        from sfi_api.config import get_settings
-        from sfi_api.database import _async_database_url
-        from sqlalchemy.ext.asyncio import create_async_engine
 
         settings = get_settings()
         engine = create_async_engine(_async_database_url(settings.database_url))

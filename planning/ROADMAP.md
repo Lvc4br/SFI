@@ -37,3 +37,5 @@ Carga, revisão de segurança, backup/restauração, acessibilidade, documentaç
 
 ## Prioridades
 P0: autenticação, isolamento, transações, backup, cálculos e integridade. P1: orçamento, educação, dívidas, metas e relatórios. P2: documentos fiscais, listas, estoque e comparação. P3: investimentos, indicadores e IA ampla. P4: integrações bancárias e automações futuras.
+
+> **Restrição operacional (12/12/2026):** créditos/tokens de GitHub Actions, CI/CD e demais execuções esgotados; previsão de retorno em janeiro de 2027. Não iniciar workflows/reexecuções até lá. Prosseguir com implementação e verificações locais/estáticas. Não habilitar cobranças sem autorização. PRs dependentes de CI permanecem sem merge até validação nos SHAs atuais após o retorno dos créditos.

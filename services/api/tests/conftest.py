@@ -133,7 +133,7 @@ def postgres_test_runner(monkeypatch):
                     await connection.execute(
                         text(
                             """
-                            DO $$
+                            DO $$$
                             BEGIN
                                 IF NOT EXISTS (
                                     SELECT 1 FROM pg_roles WHERE rolname = 'sfi_runtime'
@@ -162,7 +162,7 @@ def postgres_test_runner(monkeypatch):
                                         NOCREATEROLE NOINHERIT NOBYPASSRLS;
                                 END IF;
                             END
-                            $;
+                            $$;
                         """)
                     )
                     await connection.execute(text("GRANT USAGE ON SCHEMA public TO sfi_runtime"))

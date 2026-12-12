@@ -28,6 +28,7 @@ def upgrade() -> None:
         sa.Column("available_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.Column("locked_by", sa.String(120), nullable=True),
         sa.Column("locked_until", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("lease_token", postgresql.UUID(as_uuid=True), nullable=True),
         sa.Column("last_error_code", sa.String(80), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
@@ -41,8 +42,8 @@ def upgrade() -> None:
         sa.CheckConstraint("attempts >= 0 AND max_attempts BETWEEN 1 AND 20 AND attempts <= max_attempts",
                            name="ck_worker_jobs_attempts"),
         sa.CheckConstraint(
-            "(status = 'processing' AND locked_by IS NOT NULL AND locked_until IS NOT NULL) OR "
-            "(status <> 'processing' AND locked_by IS NULL AND locked_until IS NULL)",
+            "(status = 'processing' AND locked_by IS NOT NULL AND locked_until IS NOT NULL AND lease_token IS NOT NULL) OR "
+            "(status <> 'processing' AND locked_by IS NULL AND locked_until IS NULL AND lease_token IS NULL)",
             name="ck_worker_jobs_lease_state",
         ),
         sa.CheckConstraint(

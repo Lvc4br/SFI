@@ -147,3 +147,7 @@ The current PR adds the first layer: upcoming recurring commitments and budget-t
 ### Reporting-period semantics
 
 The dashboard period selector filters the selected month's income, expenses, net flow, category spending and budget view. The available account balance remains the current balance returned by the account-balance service, independent of the historical report period, and is labeled as current. Upcoming recurring commitments remain a forward-looking 30-day forecast from today. These three time contexts must never be visually conflated.
+
+### Period comparison behavior — implemented in PR #136
+
+The dashboard now requests the immediately preceding calendar month using the same reporting basis as the selected period. It compares income, expenses and net flow, and shows a percentage only when the previous period has a non-zero comparison base. When no base exists, it labels the comparison rather than displaying an infinite or misleading percentage. The comparison is informational and does not change balances or financial records. The additional summary request increases dashboard read traffic and should be observed during performance validation.

@@ -35,7 +35,7 @@ def test_job_list_is_empty_for_new_user_and_pagination_is_bounded(
     assert invalid_limit.status_code == 422
 
 
-def test_job_status_hides_unknown_or_foreign_job_ids(test_client: TestClient) -> None:
+def test_job_status_returns_not_found_for_unknown_id(test_client: TestClient) -> None:
     headers = register(test_client, "jobs-owner@example.com")
     missing = test_client.get(
         f"/api/v1/jobs/{uuid.uuid4()}",

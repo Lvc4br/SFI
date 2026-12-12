@@ -1,0 +1,121 @@
+# SFI — Product Experience & Visual Design System
+
+**Status:** baseline design and usability direction; Web implementation started.  
+**Scope:** Web first; interaction and visual contracts should later be shared by Desktop and Mobile.
+
+## Product ambition
+
+The SFI should feel like a trustworthy financial command center, not a collection of disconnected CRUD screens. The target is to make common financial tasks faster and clearer than conventional banking dashboards while remaining transparent about what is calculated, imported, estimated, or manually confirmed.
+
+This is a product-quality target, not a claim that the current release is already more reliable than a bank's internal systems.
+
+## Experience principles
+
+1. **Clarity before density.** Show the user's current position, upcoming obligations, unusual changes, and next useful action before secondary detail.
+2. **Progressive disclosure.** Keep the default view approachable; expose filters, reconciliation evidence, accounting basis, and advanced controls when needed.
+3. **One obvious next action.** Each empty state and major workspace should explain what is missing and offer a relevant next step.
+4. **No silent financial mutation.** Imports, document extraction, suggestions, and AI output remain proposals until the user confirms them.
+5. **Explain every important number.** Distinguish balance, period cash flow, historical vs adjusted reporting, estimates, stale quotes, and pending reconciliation.
+6. **Fast repeated workflows.** Optimize add transaction, transfer, search/filter, reconcile, review import, and monthly budget checks.
+7. **Privacy as a first-class interaction.** Mask balances on demand, avoid sensitive data in notifications/logs, and make account/session state legible.
+8. **Accessible by default.** Keyboard support, visible focus, semantic labels, readable contrast, reduced motion, and touch targets around 44px.
+9. **Responsive without feature loss.** Mobile navigation must expose every primary destination; dense tables become readable stacked rows, not clipped desktop layouts.
+10. **Honest system state.** Loading, offline, stale data, partial failure, and successful sync must be distinct states.
+
+## Navigation model
+
+Primary destinations:
+- Início: overview, alerts, cash position, upcoming activity, quick actions.
+- Movimentações: searchable ledger, filters, detail, import and reconciliation status.
+- Cartões: cards, invoices, due dates, available/used limits and payment history.
+- Patrimônio: assets, liabilities, net worth and investment information.
+- Conciliação: imported statement lines, match suggestions, evidence and human confirmation.
+- Economia: official indicators, source/date and context.
+- Planejar: budgets, recurring entries, goals and cash-flow forecast.
+- Perfil: accounts, categories, security, privacy and preferences.
+
+Mobile must retain access to all eight destinations. If space is constrained, use a scrollable/tab-overflow pattern or a "Mais" destination; never silently omit a route.
+
+## Dashboard hierarchy
+
+Recommended order:
+1. Period selector and last-updated/sync state.
+2. Total available balance, with mask control and clear definition.
+3. Cash-flow summary: income, expenses, net result.
+4. Upcoming bills/recurrences and budget alerts (only when supported by real data).
+5. Spending distribution and account balances.
+6. Recent transactions with direct detail and "see all".
+7. Contextual quick actions.
+
+Avoid presenting a large decorative balance panel as the only focal point. A dashboard should answer: "How much do I have?", "What changed?", "What is coming?", and "What needs attention?"
+
+## Core task flows and acceptance targets
+
+| Flow | Expected experience | Acceptance evidence |
+|---|---|---|
+| Register a transaction | Open form, choose type, amount, description, date, account and optional category; clear confirmation | Keyboard-friendly flow, field validation, idempotency, no duplicate submission |
+| Find a transaction | Search and filter by period, account, category, type and amount where supported | Query state is visible, filters can be cleared, pagination remains correct |
+| Reconcile a statement | Import → inspect rows → review suggested matches → confirm or ignore | No automatic ledger mutation for uncertain matches; full provenance |
+| Review a fiscal document | Upload → parse in isolation → show confidence and source fields → user confirms | No transaction or balance change before explicit confirmation |
+| Plan a month | Set budget → compare actual and projected spending → see remaining amount | Explain period, currency and calculation basis |
+| Understand investments | See manual position, events, source, date and quote freshness | No implied live quote where no approved provider exists |
+
+## Visual language
+
+- **Brand:** calm, precise, contemporary financial technology; deep forest green as the trust anchor, warm neutral surfaces, restrained semantic colors.
+- **Typography:** Manrope for display/section headings; DM Sans for interface and data.
+- **Data:** tabular numerals, aligned amounts, consistent BRL formatting, clear positive/negative/pending semantics.
+- **Surfaces:** restrained borders, moderate radius, subtle elevation only for interactive layers.
+- **Motion:** short and purposeful; honor reduced-motion preferences.
+- **Charts:** label values and periods; do not rely on color alone; include text alternatives.
+- **Dark mode:** preserve semantic contrast and distinguish muted text from disabled content.
+
+## Design tokens
+
+The Web stylesheet now defines a refined token layer for background, surfaces, text, muted text, borders, primary action, focus ring, shadows and radii. Component-specific styles should consume these tokens rather than introducing arbitrary hex values.
+
+## Competitive benchmark dimensions
+
+Compare SFI against consumer banking and personal-finance products on:
+- Time to complete common tasks.
+- Clarity of balances and cash-flow explanations.
+- Search, filters and transaction history.
+- Budgeting, recurring payments and forecast comprehension.
+- Import/reconciliation transparency.
+- Accessibility and mobile ergonomics.
+- Privacy controls and session clarity.
+- Reliability, recoverability and auditability.
+
+Do not copy competitor branding or claim feature parity without evidence. Benchmark screenshots and task tests should be recorded with date, product/version, region and tested flow.
+
+## Implementation sequence
+
+### UX foundation — in progress
+- Refine design tokens and core visual hierarchy.
+- Improve responsive density and touch affordances.
+- Ensure every navigation destination remains reachable on mobile.
+- Add a documented design and interaction contract.
+
+### Daily-use workflows
+- Dashboard attention area: upcoming items, budget warnings and stale/failed sync indicators, only where supported by backend data.
+- Transaction workflow: keyboard shortcuts only where discoverable, sensible defaults, draft preservation and duplicate-submit protection.
+- Search and filtering: date range, amount range, saved filters and clear filter chips.
+- Reconciliation workspace: confidence/evidence explanation and explicit confirm/reject actions.
+
+### Product depth
+- Guided onboarding with progressive setup and sample/demo data clearly separated from real financial records.
+- Goals and budget progress with projections labeled as estimates.
+- Data export, privacy controls and account lifecycle.
+- Consistent design system packages for Web/Desktop/Mobile.
+
+### Validation
+- Usability tests with beginner and experienced users.
+- Measure task completion time, error rate, abandonment and comprehension.
+- Keyboard-only and screen-reader checks.
+- Mobile viewport and zoom testing.
+- Visual regression and browser E2E once GitHub Actions credits return.
+- Do not call the experience competitive or release-ready until the above evidence is collected.
+
+## Current implementation note
+
+The initial Web visual refinement is appended as a token-driven layer in apps/web/src/styles.css. This changes the visual hierarchy and responsive presentation without changing financial calculations or API contracts. The implementation must still be built and tested locally/CI; GitHub Actions are temporarily unavailable due to exhausted credits until January 2027. No production migration, deployment, or paid resource was started.

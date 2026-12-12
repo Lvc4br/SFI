@@ -222,3 +222,6 @@ A revisão de extratos recebeu duas melhorias funcionais de apresentação:
 - o arquivo selecionado é identificado antes do envio, com nome e tamanho em KiB e aviso quando ultrapassa 2 MiB;
 - escolher outro arquivo limpa mensagens antigas de sucesso/erro para não confundir o estado atual com uma tentativa anterior.
 A alteração não concilia automaticamente, não cria transações e não muda os critérios de correspondência ou os valores do extrato. Build, testes e validação visual continuam pendentes.
+
+
+A lista de lançamentos da conciliação também apresenta estado de carregamento ao trocar conta ou filtro, evitando mostrar temporariamente uma lista vazia como se fosse um resultado definitivo. O estado de carregamento é separado do estado vazio real; erros continuam apresentados como alerta.

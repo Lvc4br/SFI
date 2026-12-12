@@ -203,3 +203,13 @@ A área de cartões recebeu refinamento visual para separar cadastro, seleção 
 - campos de compra e pagamento usam o mesmo padrão de foco e densidade dos demais formulários;
 - layout de cartões, compras e faturas se adapta a telas menores.
 A mudança é de apresentação: não altera cálculo de fatura, distribuição de parcelas, pagamento, transferências ou criação de despesas. A confirmação e o envio continuam usando os fluxos de API existentes. Build, testes e validação visual permanecem pendentes durante a pausa de CI.
+
+
+### Histórico de movimentações — retorno dos filtros e leitura dos resultados
+O histórico agora comunica melhor a relação entre filtros aplicados e registros carregados:
+- resumo acessível informa quantos registros estão visíveis em relação ao total retornado pela consulta;
+- estado de atualização e carregamento de páginas adicionais fica explícito;
+- indicação de fim dos resultados evita confundir a lista carregada com uma lista ainda paginável;
+- filtros, busca e ações têm hierarquia visual mais clara em desktop e mobile;
+- linhas de movimentação reforçam leitura de descrição, conta/categoria/data e valor, com estados sutis de foco e hover.
+O resumo usa os estados e contagens já existentes na tela; não realiza cálculos financeiros nem altera paginação, filtros ou persistência. A importação CSV mantém validações e limites existentes. Build, typecheck, testes e renderização em navegador continuam pendentes enquanto Actions estiver indisponível.

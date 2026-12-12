@@ -542,3 +542,20 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(max-width:380px){.metric-grid{grid-template-columns:1fr}.metric-grid article{min-height:66px;display:grid;grid-template-columns:1fr auto;align-items:center}.mobile-nav-item small{font-size:6px}}
 @media(hover:none){.primary-button:hover{transform:none;box-shadow:0 5px 12px rgba(23,107,69,.14)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,input,select,textarea{transition:none}}
+
+/* Dashboard upcoming commitments */
+.upcoming-panel{margin-top:18px;padding:20px 22px;border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:var(--shadow)}
+.upcoming-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:12px}
+.upcoming-heading h2{margin:6px 0;font:700 17px Manrope;letter-spacing:-.35px}
+.upcoming-heading p,.upcoming-empty{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+.upcoming-list{display:grid}
+.upcoming-item{min-height:62px;display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--border)}
+.upcoming-type{width:34px;height:34px;flex:0 0 auto;display:grid;place-items:center;border-radius:11px;font-size:18px}
+.upcoming-type.income{background:var(--primary-soft);color:var(--primary)}
+.upcoming-type.expense{background:#faeae8;color:#b74b42}
+:root[data-theme=dark] .upcoming-type.expense{background:#452c2b;color:#ff9187}
+.upcoming-description{min-width:0;display:grid;gap:4px;flex:1}
+.upcoming-description strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.upcoming-description small{color:var(--muted);font-size:11px}
+.upcoming-disclaimer{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--border);color:var(--muted);font-size:10px;line-height:1.5}
+@media(max-width:700px){.upcoming-panel{padding:16px}.upcoming-heading{align-items:flex-start}.upcoming-heading h2{font-size:16px}.upcoming-item{gap:8px}.upcoming-description strong{max-width:150px;font-size:12px}.upcoming-description small{font-size:10px}}

@@ -119,3 +119,27 @@ Do not copy competitor branding or claim feature parity without evidence. Benchm
 ## Current implementation note
 
 The initial Web visual refinement is appended as a token-driven layer in apps/web/src/styles.css. This changes the visual hierarchy and responsive presentation without changing financial calculations or API contracts. The implementation must still be built and tested locally/CI; GitHub Actions are temporarily unavailable due to exhausted credits until January 2027. No production migration, deployment, or paid resource was started.
+
+
+## Competitive benchmark snapshot — Brazil (12/12/2026)
+
+This is a product-feature benchmark from public descriptions, not a visual teardown or a claim of equivalent implementation quality.
+
+### Observed patterns worth adopting
+
+- **Mobills:** public product materials emphasize a customizable dashboard, combined accounts/cards, budgets, goals, dynamic reports, cash-flow monitoring and alerts. SFI should go beyond a static summary by allowing users to prioritize dashboard cards and by turning budget/forecast data into actionable attention items. Sources: [Mobills product page](https://www.mobills.com.br/sebraeconnect/?trk=article-ssr-frontend-pulse_little-text-block), [Mobills Google Play listing](https://play.google.com/store/apps/details/?hl=pt-BR&id=br.com.gerenciadorfinanceiro.controller).
+- **Nubank:** the Payment Assistant organizes bills, due-date alerts and reminders; its subscription manager surfaces recurring charges, values and upcoming billing forecasts. SFI should make recurring commitments and upcoming cash impact visible without pretending to pay or connect to banks. Sources: [Nubank Payment Assistant](https://nubank.com.br/nu/conta/assistente-de-pagamentos), [Nubank subscription manager announcement](https://nu.com/pt/sala-de-imprensa/consumidores/nubank-lanca-gerenciador-de-assinaturas-para-auxiliar-no-controle-de-cobrancas-recorrentes).
+- **Organizze:** its public app description highlights account/card consolidation, recurring entries, category budgets and future cash-balance projections. SFI already has recurring entries and a 30-day forecast; the next step is to improve forecast explanation, period navigation and the link between upcoming commitments and budgets. Source: [Organizze Google Play listing](https://play.google.com/store/apps/details?gl=pt&hl=pt&id=com.organizze.android).
+
+### Product implications for SFI
+
+1. **Personalizable command center:** let the user reorder or hide dashboard modules, with a sensible default and no loss of critical warnings.
+2. **Upcoming commitments:** expand from a short list to a timeline with due date, account, recurrence, status and expected impact; distinguish scheduled estimates from confirmed transactions.
+3. **Budget intelligence:** show category thresholds, remaining amount, projected overrun and a route to the underlying transactions. Never label a forecast as a real balance.
+4. **Cash-flow navigation:** add selectable periods and comparisons (current vs previous period) while preserving the existing historical/adjusted treatment of reversals.
+5. **Recurring-charge review:** identify repeated descriptions and recurring commitments only as suggestions until the user confirms; do not infer subscriptions as fact.
+6. **Transparent data acquisition:** clearly show whether each item was entered manually, imported from a file, or obtained through a future consented bank connection.
+
+### What this means for the current release
+
+The current PR adds the first layer: upcoming recurring commitments and budget-threshold attention. It does **not** yet implement dashboard customization, Open Finance, bank alerts, automatic subscription detection, or push notifications. Those require separate scope, consent/security review and evidence. The SFI should compete on clarity, breadth and user control rather than claiming bank connectivity it does not have.

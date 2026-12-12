@@ -623,3 +623,121 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .reconciliation-progress-track span{display:block;height:100%;border-radius:99px;background:var(--primary);transition:width .2s ease}
 .reconciliation-progress small{color:var(--muted);font-size:10px;line-height:1.5}
 @media(prefers-reduced-motion:reduce){.reconciliation-progress-track span{transition:none}}
+
+
+/* SFI visual refresh — premium financial workspace */
+:root{
+  --bg:#f4f7f5;--surface:#ffffff;--surface-muted:#f0f5f1;--text:#17251d;--muted:#68786e;
+  --border:#e1e9e3;--primary:#16734b;--primary-hover:#105d3b;--primary-soft:#e4f3e9;
+  --shadow:0 12px 34px rgba(21,49,33,.055);--focus-ring:0 0 0 4px rgba(22,115,75,.14);
+}
+:root[data-theme=dark]{
+  --bg:#0d1511;--surface:#151f19;--surface-muted:#1d2b22;--text:#edf5ef;--muted:#a5b6aa;
+  --border:#2a3b30;--primary:#72d39b;--primary-hover:#8ce2af;--primary-soft:#203c2c;
+  --shadow:0 14px 36px rgba(0,0,0,.2);--focus-ring:0 0 0 4px rgba(114,211,155,.18);
+}
+body{background:var(--bg)}
+.sidebar{width:256px;padding:28px 17px 20px;background:#11251a;border:0;color:#eff7f0}
+.brand{color:#f4faf5;font-size:24px;letter-spacing:-1.2px}
+.brand-mark{width:38px;height:38px;border-radius:13px;background:#55bd82;color:#102419;box-shadow:0 7px 18px #0003}
+.nav-caption{margin:48px 13px 14px;color:#88a494;font-size:9px;letter-spacing:.16em}
+.nav-list{gap:7px}
+.nav-item{height:46px;border-radius:11px;color:#b5c9bb;font-size:13px;transition:background .18s ease,color .18s ease,transform .18s ease}
+.nav-item:hover{background:#ffffff12;color:#fff;transform:translateX(2px)}
+.nav-item.active{background:#24583b;color:#a9edc1;box-shadow:inset 3px 0 #73d59b}
+.sidebar-bottom{padding:12px 9px}
+.connection{color:#a9c0b0;font-size:10px}
+.connection-dot{box-shadow:0 0 0 4px #2c815044}
+.theme-button{color:#b5c9bb;border-radius:10px}
+.theme-button:hover{background:#ffffff12;color:white}
+.main-area{margin-left:256px}
+.topbar{height:72px;padding:0 clamp(24px,4vw,54px);background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(16px);border-color:var(--border)}
+.breadcrumb{font-size:12px;letter-spacing:.01em}
+.top-actions{gap:12px}
+.icon-button{border-radius:13px;transition:border-color .18s ease,background .18s ease}
+.icon-button:hover{border-color:var(--primary);background:var(--primary-soft)}
+.page-content{width:min(100%,1380px);padding:40px clamp(24px,4vw,54px) 34px}
+.welcome{align-items:center;margin-bottom:28px}
+.eyebrow{font-size:9px;letter-spacing:.16em}
+.welcome h1{margin:9px 0 6px;font-size:clamp(29px,3vw,38px);letter-spacing:-1.6px}
+.welcome p{font-size:13px}
+.period-picker{min-width:205px}
+.period-picker select{min-height:44px;border-radius:12px;box-shadow:0 3px 10px rgba(20,45,30,.035)}
+.balance-panel{min-height:224px;padding:36px 40px;border-radius:22px;background:radial-gradient(circle at 83% 18%,#4a9b6c 0,transparent 28%),linear-gradient(112deg,#102f20 0%,#174b31 58%,#216541 100%);box-shadow:0 18px 40px rgba(15,59,35,.16)}
+.balance-copy{max-width:620px}
+.panel-label{color:#b8dfc6;font-size:9px;letter-spacing:.16em}
+.balance-panel h2{margin:14px 0 9px;font-size:clamp(34px,4.2vw,48px);letter-spacing:-1.8px;font-variant-numeric:tabular-nums}
+.balance-panel p{color:#c6ddce;font-size:11px}
+.balance-toggle{width:36px;height:36px;border-radius:11px;border-color:#ffffff40}
+.balance-art{right:12%;width:170px;height:170px;color:#d0ebd8;border-color:#ffffff35;opacity:.75}
+.balance-art:before,.balance-art:after{border-color:#ffffff24}
+.balance-art i,.balance-art b{background:#d5f1dd;color:#17442d;box-shadow:0 5px 14px #061b1080}
+.metric-grid{gap:13px;margin-top:15px}
+.metric-grid article{min-height:104px;gap:10px;padding:18px 20px;border-radius:16px;box-shadow:var(--shadow);transition:transform .18s ease,border-color .18s ease}
+.metric-grid article:hover,.insight-card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--primary) 28%,var(--border))}
+.metric-grid article span{font-size:11px}
+.metric-grid article strong{font-size:clamp(17px,2vw,21px);font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.section-heading{margin:31px 0 14px}
+.section-heading h2{font-size:20px;letter-spacing:-.6px}
+.period-comparison{margin-top:14px;padding:21px;border-radius:17px;box-shadow:var(--shadow)}
+.comparison-item{padding:15px;border-radius:13px;background:var(--surface-muted)}
+.upcoming-panel,.budget-attention,.insight-card{border:1px solid var(--border);border-radius:17px;background:var(--surface);box-shadow:var(--shadow)}
+.upcoming-panel{margin-top:15px;padding:21px 22px}
+.upcoming-heading h2,.budget-attention-heading h2{margin:6px 0;font:700 18px Manrope;letter-spacing:-.5px}
+.upcoming-heading p{margin:0;color:var(--muted);font-size:11px;line-height:1.6}
+.upcoming-list{margin-top:14px}
+.upcoming-item{min-height:66px;padding:10px 3px;border-color:var(--border)}
+.upcoming-type{width:34px;height:34px;border-radius:11px}
+.upcoming-description strong{font-size:12px}
+.upcoming-description small{font-size:10px}
+.upcoming-disclaimer{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--border);font-size:10px}
+.budget-attention{margin-top:14px;padding:19px 21px}
+.budget-attention-item{padding:12px 0;border-color:var(--border)}
+.budget-attention-item strong{font-size:12px}
+.insight-grid{gap:15px;margin-top:15px}
+.insight-card{padding:21px;transition:transform .18s ease,border-color .18s ease}
+.insight-heading h3{font-size:15px;letter-spacing:-.3px}
+.insight-period{padding:6px 9px;border-radius:8px;background:var(--surface-muted);font-size:9px}
+.spending-item{padding:11px 0}
+.spending-track,.account-track{height:7px;border-radius:99px;background:var(--surface-muted)}
+.spending-track span,.account-track span{border-radius:99px}
+.account-overview-item{padding:11px 0}
+.account-overview-label strong{font-size:11px;font-variant-numeric:tabular-nums}
+.account-overview-label small{font-size:10px}
+.list-panel{border-radius:16px;box-shadow:var(--shadow)}
+.transaction-row{min-height:70px;padding:13px 17px;transition:background .15s ease}
+.transaction-row:hover{background:var(--surface-muted)}
+.transaction-icon{width:38px;height:38px;border-radius:12px}
+.transaction-description strong{font-size:12px}
+.transaction-description small{font-size:10px}
+.amount{font-size:12px;font-variant-numeric:tabular-nums}
+.primary-button,.secondary-button{min-height:43px;border-radius:11px;transition:transform .15s ease,box-shadow .15s ease,background .15s ease}
+.primary-button{box-shadow:0 5px 12px color-mix(in srgb,var(--primary) 18%,transparent)}
+.primary-button:hover{transform:translateY(-1px);box-shadow:0 8px 18px color-mix(in srgb,var(--primary) 22%,transparent)}
+.secondary-button:hover{border-color:var(--primary);background:var(--primary-soft)}
+.text-action{font-size:11px}
+.feature-card,.budget-card{border-radius:16px;box-shadow:var(--shadow)}
+.notice{border-radius:12px}
+.page-footer{font-size:9px}
+@media(max-width:1000px){.sidebar{width:224px}.main-area{margin-left:224px}.balance-art{right:5%}}
+@media(max-width:700px){
+  .sidebar{display:none}.main-area{margin-left:0}
+  .topbar{height:62px;padding:0 16px}
+  .page-content{padding:25px 16px 24px}
+  .welcome{gap:13px;margin-bottom:20px}
+  .welcome h1{font-size:27px;letter-spacing:-1.1px}
+  .period-picker{min-width:0}
+  .balance-panel{min-height:190px;padding:24px 20px;border-radius:18px}
+  .balance-copy{max-width:90%}
+  .balance-panel h2{font-size:31px}
+  .balance-art{right:-68px;width:145px;height:145px;opacity:.38}
+  .metric-grid{grid-template-columns:1fr;gap:8px}
+  .metric-grid article{min-height:68px;padding:13px 15px;border-radius:13px}
+  .upcoming-panel,.budget-attention,.insight-card{padding:16px;border-radius:14px}
+  .insight-grid{grid-template-columns:1fr}
+  .comparison-grid{grid-template-columns:1fr}
+  .comparison-item{grid-template-columns:1fr auto;align-items:center}
+  .comparison-item>small{grid-column:1/-1}
+  .mobile-nav{background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(16px);border-color:var(--border)}
+}
+@media(prefers-reduced-motion:reduce){.nav-item,.metric-grid article,.insight-card,.transaction-row,.primary-button,.secondary-button{transition:none}}

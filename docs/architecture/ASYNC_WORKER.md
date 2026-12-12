@@ -3,7 +3,7 @@
 **Status:** fila PostgreSQL integrada à `main`; runtime independente implementado em PR aberta, ainda não integrado nem homologado.  
 **Data da atualização:** 12/12/2026  
 **Base main:** `3657a805fc47d178fb8c0f1f82029d9d6948f66e`  
-**Runtime:** [PR #133](https://github.com/Lvc4br/SFI/pull/133), head auditado `f668b02757cee7592c171e9029444ac7ed204a35`. **API de status:** [PR #135](https://github.com/Lvc4br/SFI/pull/135), ainda não integrada.
+**Runtime:** [PR #133](https://github.com/Lvc4br/SFI/pull/133), head atualizado `c1c072a466063d1a935462a0b1b98d6dbbec6656`. **API de status:** [PR #135](https://github.com/Lvc4br/SFI/pull/135), ainda não integrada.
 
 ## Estado de implementação
 

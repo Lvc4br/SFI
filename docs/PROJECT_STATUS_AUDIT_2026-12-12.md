@@ -8,6 +8,21 @@
 
 > Este documento distingue código integrado, trabalho em PR e pendências. Código na main ou CI verde não equivale a homologação operacional ou prontidão para produção.
 
+## Restrição operacional temporária — GitHub Actions e tokens
+
+**Informação confirmada pelo responsável pelo projeto em 12/12/2026:** os tokens/limites necessários para CI/CD e demais automações do GitHub estão esgotados ou indisponíveis e só devem voltar no próximo mês (**janeiro de 2027**).
+
+Consequências para o desenvolvimento:
+- Não tratar checks pendentes/enfileirados como falhas de código nem como validação concluída.
+- Não depender de novas execuções de GitHub Actions, deploys automatizados ou automações que consumam esses tokens enquanto a restrição durar.
+- Continuar desenvolvimento por branches e PRs, com revisão de diff, testes locais quando o ambiente permitir, Ruff/type checks/builds/testes unitários e testes PostgreSQL locais quando disponíveis.
+- Registrar explicitamente quais verificações não puderam ser executadas por indisponibilidade de tokens; não marcar esses itens como aprovados.
+- Evitar disparar workflows repetidamente ou gastar recursos limitados em tentativas sem chance de conclusão.
+- Ao retorno dos recursos em janeiro de 2027, reexecutar os checks obrigatórios nos heads atuais, revisar resultados e só então integrar PRs/deploys.
+- Não realizar deploy manual em produção como substituto da CI/CD.
+
+Essa limitação afeta a validação automatizada e a implantação, não impede continuar implementando código, documentação, testes locais e revisão técnica.
+
 ## 1. Resumo executivo
 
 O SFI possui um núcleo Web/API substancial, com autenticação por sessão, controles de autorização, PostgreSQL/RLS e módulos financeiros, bancários, fiscais, de compras/estoque e investimentos informativos.

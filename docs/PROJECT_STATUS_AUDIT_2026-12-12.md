@@ -1,0 +1,175 @@
+# Auditoria de estado do projeto SFI
+
+**Data:** 12/12/2026  
+**Repositório:** [Lvc4br/SFI](https://github.com/Lvc4br/SFI)  
+**Branch de referência:** `main`  
+**Commit de referência:** `3657a805fc47d178fb8c0f1f82029d9d6948f66e`  
+**PRs acompanhadas:** [#132 — fila PostgreSQL](https://github.com/Lvc4br/SFI/pull/132) · [#133 — runtime worker](https://github.com/Lvc4br/SFI/pull/133)
+
+> Este documento distingue código integrado, trabalho em PR e pendências. Código na main ou CI verde não equivale a homologação operacional ou prontidão para produção.
+
+## 1. Resumo executivo
+
+O SFI possui um núcleo Web/API substancial, com autenticação por sessão, controles de autorização, PostgreSQL/RLS e módulos financeiros, bancários, fiscais, de compras/estoque e investimentos informativos.
+
+**Avanço mais recente:** a PR #132 foi integrada à `main` no commit `3657a805`. Ela adicionou a fila persistente PostgreSQL, migration `0037_worker_jobs`, RLS e provisionamento do papel dedicado `sfi_worker`. A PR #133 implementa o runtime independente do worker, mas continua aberta e não integrada.
+
+**Estado geral:** desenvolvimento ativo; ainda não pronto para beta público/produção e ainda não atingiu v1.0.0. A fila está integrada, mas o serviço worker, API de submissão/consulta, storage privado e processamento PDF ponta a ponta ainda não estão disponíveis na main.
+
+## 2. Estado da main
+
+- Commit de referência: `3657a805fc47d178fb8c0f1f82029d9d6948f66e`.
+- Migration mais recente integrada: `0037_worker_jobs`.
+- PR #132: integrada por squash.
+- PR #133: aberta, não integrada; head auditado `f668b02757cee7592c171e9029444ac7ed204a35`.
+
+### Capacidades presentes
+- Web React/TypeScript e API Python/FastAPI.
+- Autenticação por sessão HttpOnly, proteção CSRF, renovação/revogação e controles de origem.
+- Contas, categorias, movimentações, saldos, dashboard, histórico e filtros.
+- Orçamentos, transferências, estornos, recorrências e projeção de fluxo de caixa.
+- Cartões, compras parceladas, faturas e pagamentos.
+- Importações bancárias CSV, OFX e XLSX e conciliação assistida, com idempotência e revisão humana.
+- Ingestão de documentos fiscais XML e fluxos de compras, catálogo, preços e estoque conforme fases integradas.
+- Indicadores SGS/BCB (Selic, IPCA e IGP-M).
+- Carteira manual, eventos e análises de desempenho de investimentos com proveniência; sem execução de ordens.
+- PostgreSQL como banco central, migrations versionadas, RLS e papel runtime dedicado da API.
+- Estrutura de fila assíncrona PostgreSQL integrada pela PR #132.
+
+### O que a fila #132 não significa
+A tabela e as políticas de fila estão na main, mas não há worker integrado/operacional. A fila, por si só, não implementa endpoint de submissão, consulta de estado, storage de arquivos, parser PDF ou experiência de usuário.
+
+## 3. PR #132 — fila PostgreSQL
+
+**Estado:** integrada à main.  
+**Commit de integração:** `3657a805fc47d178fb8c0f1f82029d9d6948f66e`.
+
+Entregas: migration `0037_worker_jobs`; tabela de tarefas e estados; tentativas, disponibilidade e leases; `lease_token` para fencing; RLS e teste de isolamento; papel dedicado `sfi_worker` e script de provisionamento; verificações PostgreSQL/RLS na CI.
+
+Nenhuma migration foi aplicada ao Neon ou à produção durante esta auditoria.
+
+## 4. PR #133 — runtime worker independente
+
+**Branch:** `feat/worker-runtime` · **Head auditado:** `f668b02757cee7592c171e9029444ac7ed204a35`.  
+**Estado:** aberta, não integrada; `mergeable=true` na última consulta.
+
+Implementações na branch:
+- Pacote instalável `services/worker`, separado da API FastAPI.
+- Configuração por ambiente e pool `asyncpg`.
+- Claim atômico via `FOR UPDATE SKIP LOCKED` e recuperação de leases expirados.
+- Heartbeat, conclusão e retry com backoff exponencial e jitter.
+- Fencing token UUID exigido para heartbeat, conclusão e retry.
+- Registro explícito de handlers versionados.
+- Encerramento SIGINT/SIGTERM e logs sem payload/documentos.
+- Testes para configuração, registry, retry, claim, heartbeat, fencing e conclusão.
+
+### CI observada no head auditado
+- CodeQL: **sucesso**.
+- Browser Session E2E: **em andamento**.
+- CI: **enfileirada** (jobs API, worker e Web).
+- Reviews registrados: nenhum.
+- Threads inline: nenhuma.
+
+Esse é um snapshot da consulta; revalidar o SHA e todos os checks antes do merge. Não integrar enquanto qualquer check obrigatório estiver pendente ou falhando.
+
+### Limites ainda existentes
+- Nenhum handler PDF registrado.
+- Nenhum endpoint de API de submissão/consulta integrado.
+- Nenhum storage privado conectado ao fluxo.
+- Nenhum parser PDF implementado/homologado.
+- Limites reais de CPU, memória, tempo e rede dependem de container/runner isolado.
+- Não implantar antes de configurar e validar credenciais e privilégios do papel `sfi_worker`.
+
+## 5. Importação PDF bancária
+
+A especificação está em `docs/PHASE_2_10_PDF_STATEMENT_IMPORT.md`. A primeira versão deve aceitar apenas PDF não criptografado com texto incorporado. PDF escaneado/sem texto útil e PDF protegido por senha devem ser rejeitados; OCR está fora da primeira entrega.
+
+Fluxo necessário:
+1. API autentica e valida upload.
+2. Arquivo é gravado em storage privado com referência opaca.
+3. API cria tarefa idempotente e expõe estado consultável.
+4. Worker isolado executa parser sem rede e com limites reais.
+5. Resultado vira candidato pendente de revisão.
+6. Usuário revisa e confirma; só então itens são persistidos na conciliação.
+
+PDF não pode criar `Transaction` nem alterar saldo automaticamente. Importação PDF permanece **não disponível** até implementação e homologação ponta a ponta.
+
+## 6. Lacunas funcionais e operacionais
+
+### Plataforma
+- Desktop real, instalador, atualização segura e autenticação WebView ainda precisam ser concluídos.
+- Mobile real, armazenamento seguro, sincronização e conflitos/offline ainda precisam ser concluídos.
+- Contratos arquiteturais e testes de compatibilidade não equivalem a clientes prontos.
+
+### Domínios
+- Relatórios históricos avançados e validação abrangente das jornadas entre módulos.
+- PDF bancário pendente; OCR, NFSe e CTe não devem ser declarados concluídos sem implementação e testes próprios.
+- Provedor externo de cotações não está aprovado/ativo para produção; sem execução de ordens.
+- IA permanece condicionada a consentimento, validação determinística, proteção de dados e avaliação de segurança/qualidade.
+
+### Operação
+- Staging hospedado reproduzível.
+- API comprovadamente operando com `sfi_runtime`; worker com papel próprio de privilégio mínimo.
+- Proxy confiável, CSP, SMTP e notificações reais.
+- Backup/restauração ponta a ponta comprovados.
+- Retenção, exclusão e ciclo de vida de dados.
+- Observabilidade, alertas, logs redigidos e resposta a incidentes.
+- Testes de carga, acessibilidade, segurança e regressão.
+- Release, assinatura, atualização, rollback e suporte.
+
+## 7. Plano atualizado
+
+### P0 — infraestrutura assíncrona
+1. Concluir CI/revisão da PR #133 no SHA atual.
+2. Integrar runtime somente após todos os checks obrigatórios passarem.
+3. Testar concorrência real, recuperação de lease, fencing e retry em PostgreSQL.
+4. Implementar endpoints autenticados de submissão/consulta com autorização por usuário e idempotência.
+
+### P1 — fluxo de documentos
+1. Integrar storage privado, chaves opacas, limites de upload, expiração e exclusão.
+2. Criar container/runner com limites efetivos e rede desabilitada para parser.
+3. Implementar parser PDF textual, fixtures e testes adversariais.
+4. Persistir apenas resultados pendentes; comprovar ausência de efeitos no ledger antes da confirmação.
+
+### P2 — produto e clientes
+1. Completar jornadas essenciais e relatórios.
+2. Homologar Desktop/Mobile, autenticação, sincronização e conflitos.
+3. Completar módulos fiscais e de investimentos dentro dos limites documentados.
+4. Concluir acessibilidade, desempenho, segurança e testes ponta a ponta.
+
+### P3 — operação e release
+1. Staging, SMTP, proxy, CSP e observabilidade.
+2. Backup/restauração e políticas de retenção/exclusão.
+3. Testes de carga e auditorias.
+4. Matriz de funcionalidades, limitações, privacidade e procedimentos de operação/rollback.
+5. Marcar v1.0.0 somente após demonstrar os critérios abaixo.
+
+## 8. Critérios de saída para v1.0.0
+
+- [ ] Jornadas essenciais possuem critérios de aceite e testes automatizados.
+- [ ] Nenhum bug crítico/alto conhecido em autenticação, isolamento, dinheiro, importação, sincronização ou recuperação.
+- [ ] Migrations aplicadas no ambiente correto, com backup, rollback e RLS verificada com papel runtime.
+- [ ] Staging reproduzível e smoke tests automatizados.
+- [ ] Backup e restauração demonstrados ponta a ponta.
+- [ ] Exclusão, retenção e exportação testadas.
+- [ ] SMTP, proxy, CSP, logs e alertas validados.
+- [ ] Web, Desktop e Mobile prometidos na release têm builds e testes reais; exclusões são explícitas.
+- [ ] Acessibilidade, desempenho, segurança e documentação operacional revisados.
+- [ ] Release, assinatura, atualização e rollback testados.
+
+## 9. Regras de integridade
+
+- Não executar migrations, seeds ou alterações em produção durante desenvolvimento.
+- Não substituir PostgreSQL/RLS por SQLite.
+- Não usar owner ou `sfi_runtime` no worker.
+- Não processar PDF não confiável no processo HTTP.
+- Não persistir lançamentos importados sem confirmação humana.
+- Não confundir CI verde com homologação de produção.
+- Não integrar PR empilhada/divergente sem revisar base, diff, checks e comentários.
+- Sincronizar relatório e roadmap após mudanças estruturais.
+
+## 10. Conclusão
+
+O SFI avançou da especificação para uma fila PostgreSQL integrada à main. O runtime worker está implementado em PR separada, mas aguarda CI/revisão. A próxima entrega funcional é conectar API, fila, storage privado e worker; em seguida implementar e homologar extração PDF.
+
+**Estado geral:** núcleo Web/API substancial; fila integrada; runtime worker pendente de integração; PDF indisponível; sem prontidão para beta público/produção; v1.0.0 não atingida.

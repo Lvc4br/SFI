@@ -573,3 +573,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .budget-warning{color:#98621a}
 :root[data-theme=dark] .budget-warning{color:#f0c477}
 @media(max-width:700px){.budget-attention{padding:15px}.budget-attention-item{align-items:flex-start;flex-direction:column;gap:5px}}
+
+/* Historical reporting period selector */
+.period-picker{display:grid;gap:6px;min-width:190px;align-self:flex-start}
+.period-picker>span{color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.period-picker select{min-height:42px;padding:0 34px 0 12px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);font:600 12px "DM Sans",sans-serif;cursor:pointer}
+.period-picker select:focus-visible{outline:0;box-shadow:var(--focus-ring);border-color:var(--primary)}
+@media(max-width:700px){.period-picker{width:100%;min-width:0}.period-picker select{width:100%}.welcome{align-items:flex-start;flex-direction:column;gap:15px}}

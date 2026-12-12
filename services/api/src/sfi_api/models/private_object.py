@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, Uuid, func
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, String, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from sfi_api.models.base import Base
@@ -12,6 +12,9 @@ class PrivateObject(Base):
 
     __tablename__ = "private_objects"
     __table_args__ = (
+        CheckConstraint("size_bytes > 0", name="ck_private_objects_size_positive"),
+        CheckConstraint("length(sha256) = 64", name="ck_private_objects_sha256"),
+        CheckConstraint("content_type = 'application/pdf'", name="ck_private_objects_pdf_only"),
         Index("ix_private_objects_user_created", "user_id", "created_at"),
         Index("ix_private_objects_expiration", "expires_at"),
     )

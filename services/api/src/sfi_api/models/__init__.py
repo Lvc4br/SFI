@@ -45,6 +45,7 @@ from sfi_api.models.revoked_access_token import RevokedAccessToken
 from sfi_api.models.shopping import ShoppingList, ShoppingListItem
 from sfi_api.models.transfer_reversal import TransferReversal
 from sfi_api.models.user import User
+from sfi_api.models.worker_job import WorkerJob
 
 __all__ = [
     "Account", "Base", "BankStatementEntry", "BankStatementImport", "Budget", "Category",
@@ -56,5 +57,5 @@ __all__ = [
     "PatrimonyItem", "PantryLot", "PantryMovement", "PantryNotificationPreference",
     "PantryOperation", "PantryProduct", "SavingsGoal", "RateLimitBucket", "Recurrence",
     "PasswordResetToken", "RefreshToken", "ShoppingList", "ShoppingListItem",
-    "RevokedAccessToken", "Transaction", "Transfer", "TransferReversal", "User",
+    "RevokedAccessToken", "Transaction", "Transfer", "TransferReversal", "User", "WorkerJob",
 ]

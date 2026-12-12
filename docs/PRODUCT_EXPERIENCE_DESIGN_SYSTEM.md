@@ -225,3 +225,13 @@ A alteração não concilia automaticamente, não cria transações e não muda 
 
 
 A lista de lançamentos da conciliação também apresenta estado de carregamento ao trocar conta ou filtro, evitando mostrar temporariamente uma lista vazia como se fosse um resultado definitivo. O estado de carregamento é separado do estado vazio real; erros continuam apresentados como alerta.
+
+
+### Importação de extratos — concorrência e feedback
+A tela de conciliação agora protege o fluxo contra mudanças de estado durante operações assíncronas:
+- cada atualização da lista recebe uma sequência; respostas antigas são descartadas quando uma consulta mais recente já começou, evitando que uma troca rápida de conta/filtro faça dados antigos sobrescreverem os atuais;
+- o indicador de carregamento só é encerrado pela consulta mais recente;
+- conta e seletor de arquivo ficam bloqueados durante o envio, e o envio usa uma captura estável da conta/arquivo escolhidos;
+- o resultado informa total de linhas lidas, lançamentos novos e linhas ignoradas por duplicidade;
+- a busca de correspondências fica desabilitada enquanto a mesma busca está em andamento, evitando requisições duplicadas por clique repetido.
+Essas mudanças não alteram os parsers, a regra de idempotência, os limites do servidor ou a confirmação humana. Validação automatizada e visual ainda pendente.

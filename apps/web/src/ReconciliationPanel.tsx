@@ -49,9 +49,17 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
 
   async function importFile() {
     if (!file || !accountId) return;
+    const extension = file.name.toLowerCase().split(".").pop();
+    if (!["csv", "ofx", "xlsx"].includes(extension ?? "")) {
+      setError("Formato inválido. Selecione um arquivo CSV, OFX ou XLSX.");
+      return;
+    }
+    if (file.size === 0 || file.size > 2 * 1024 * 1024) {
+      setError("O arquivo precisa ter conteúdo e respeitar o limite de 2 MiB.");
+      return;
+    }
     setBusy(true); setError(""); setMessage("");
     try {
-      const extension = file.name.toLowerCase().split(".").pop();
       const isBinary = extension === "ofx" || extension === "xlsx";
       const endpoint = extension === "ofx" || extension === "xlsx" ? extension : "csv";
       const content = isBinary ? await file.arrayBuffer() : await file.text();

@@ -598,3 +598,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .comparison-neutral{color:var(--muted)}
 .comparison-note{margin:12px 0 0;color:var(--muted);font-size:10px;line-height:1.55}
 @media(max-width:700px){.period-comparison{padding:16px}.period-comparison-heading{flex-direction:column;gap:8px}.comparison-grid{gap:6px}.comparison-item{padding:10px 8px;gap:6px}.comparison-item>strong{font-size:13px}.comparison-item>small{font-size:9px}}
+
+/* Expanded server-side transaction filters */
+.movement-filters{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end}
+.movement-filters .search-field{grid-column:span 2}
+.movement-filters input:focus-visible,.movement-filters select:focus-visible{outline:0;border-color:var(--primary);box-shadow:var(--focus-ring)}
+@media(max-width:900px){.movement-filters .search-field{grid-column:1/-1}}
+@media(max-width:640px){.movement-filters{grid-template-columns:1fr}.movement-filters .search-field{grid-column:auto}}

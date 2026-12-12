@@ -153,18 +153,16 @@ def postgres_test_runner(monkeypatch):
                             "NOCREATEROLE NOINHERIT NOBYPASSRLS"
                         )
                     )
-                    await connection.execute(
-                        text("""
-                            DO $
-                            BEGIN
-                                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_worker') THEN
-                                    CREATE ROLE sfi_worker NOLOGIN NOSUPERUSER NOCREATEDB
-                                        NOCREATEROLE NOINHERIT NOBYPASSRLS;
-                                END IF;
-                            END
-                            $$;
-                        """)
+                    worker_role_exists = await connection.scalar(
+                        text("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_worker')")
                     )
+                    if not worker_role_exists:
+                        await connection.execute(
+                            text(
+                                "CREATE ROLE sfi_worker NOLOGIN NOSUPERUSER NOCREATEDB "
+                                "NOCREATEROLE NOINHERIT NOBYPASSRLS"
+                            )
+                        )
                     await connection.execute(text("GRANT USAGE ON SCHEMA public TO sfi_runtime"))
                     await connection.execute(text("GRANT USAGE ON SCHEMA public TO sfi_worker"))
                     await connection.execute(text("GRANT SELECT, UPDATE ON worker_jobs TO sfi_worker"))

@@ -151,3 +151,7 @@ The dashboard period selector filters the selected month's income, expenses, net
 ### Period comparison behavior — implemented in PR #136
 
 The dashboard now requests the immediately preceding calendar month using the same reporting basis as the selected period. It compares income, expenses and net flow, and shows a percentage only when the previous period has a non-zero comparison base. When no base exists, it labels the comparison rather than displaying an infinite or misleading percentage. The comparison is informational and does not change balances or financial records. The additional summary request increases dashboard read traffic and should be observed during performance validation.
+
+### Transaction search — advanced filters implemented in PR #136
+
+The transaction history now exposes date range and minimum/maximum amount filters in addition to text, type, account and category. The Web client sends these values to the existing server-side pagination endpoint (`start_at`, `end_at`, `min_amount`, `max_amount`), so filtering applies across the full result set rather than only the first page. Validation prevents reversed date ranges and invalid amount ranges; pagination retains the active query, and clearing filters resets all fields. Date boundaries are converted to timezone-aware ISO timestamps in the browser's local timezone. This behavior still requires timezone-specific automated tests and browser validation.

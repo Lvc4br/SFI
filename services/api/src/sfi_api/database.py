@@ -55,6 +55,7 @@ RLS_REQUIRED_TABLES = (
     "investment_events",
     "investment_instrument_mappings",
     "worker_jobs",
+    "private_objects",
 )
 
 

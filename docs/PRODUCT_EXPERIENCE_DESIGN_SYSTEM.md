@@ -161,3 +161,13 @@ The transaction history now exposes date range and minimum/maximum amount filter
 The reconciliation workspace now communicates the automatic-candidate rules before confirmation: same account, exact amount, same transaction type and a maximum three-day date window. Each candidate displays the date difference to make the evidence easier to inspect. Candidate lookup has a loading state and an explicit no-candidate state; matching remains a deliberate human confirmation and does not happen automatically. The workspace also displays a completion percentage and matched/total count, with ignored items explicitly excluded from the matched numerator. These are presentation improvements over existing API behavior; no matching rules or financial records were changed. Browser and accessibility validation remain pending.
 
 The reconciliation import form also performs a client-side preflight for the supported CSV/OFX/XLSX extensions and the existing 2 MiB limit before reading or uploading the file. The server remains authoritative for content parsing and the 5,000-row limit.
+
+
+## Visual redesign — 12/12/2026
+A premium fintech visual pass was added to `apps/web/src/styles.css` on the PR branch:
+- Refined forest-green navigation sidebar with clearer active/hover states.
+- Rebalanced light/dark semantic tokens and focus treatment.
+- Reworked balance hero, metric cards, comparison, upcoming commitments, budget attention, insights and transaction surfaces.
+- Improved numeric typography, density, borders, elevation and interaction feedback.
+- Responsive refinements preserve the existing mobile navigation and stack analytical cards on narrow screens.
+This is a CSS-only presentation pass: it does not change API contracts, financial calculations, permissions or persisted data. It has not yet been browser-rendered or visually regression-tested; GitHub Actions remain paused until January 2027 due to exhausted credits.

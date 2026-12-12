@@ -213,3 +213,12 @@ O histórico agora comunica melhor a relação entre filtros aplicados e registr
 - filtros, busca e ações têm hierarquia visual mais clara em desktop e mobile;
 - linhas de movimentação reforçam leitura de descrição, conta/categoria/data e valor, com estados sutis de foco e hover.
 O resumo usa os estados e contagens já existentes na tela; não realiza cálculos financeiros nem altera paginação, filtros ou persistência. A importação CSV mantém validações e limites existentes. Build, typecheck, testes e renderização em navegador continuam pendentes enquanto Actions estiver indisponível.
+
+
+### Conciliação bancária — progresso correto e seleção de extrato
+A revisão de extratos recebeu duas melhorias funcionais de apresentação:
+- o percentual de conciliação agora usa como denominador apenas lançamentos conciliáveis, calculados por total_entries menos ignored, excluindo ignorados do universo de progresso;
+- a barra expõe o mesmo universo por meio dos atributos acessíveis de progresso, inclusive quando todos os registros foram ignorados;
+- o arquivo selecionado é identificado antes do envio, com nome e tamanho em KiB e aviso quando ultrapassa 2 MiB;
+- escolher outro arquivo limpa mensagens antigas de sucesso/erro para não confundir o estado atual com uma tentativa anterior.
+A alteração não concilia automaticamente, não cria transações e não muda os critérios de correspondência ou os valores do extrato. Build, testes e validação visual continuam pendentes.

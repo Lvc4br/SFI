@@ -204,3 +204,15 @@ PDF não pode criar `Transaction` nem alterar saldo automaticamente. Importaçã
 O SFI avançou da especificação para uma fila PostgreSQL integrada à main. O runtime worker está implementado em PR separada, mas aguarda CI/revisão. A próxima entrega funcional é conectar API, fila, storage privado e worker; em seguida implementar e homologar extração PDF.
 
 **Estado geral:** núcleo Web/API substancial; fila integrada; runtime worker pendente de integração; PDF indisponível; sem prontidão para beta público/produção; v1.0.0 não atingida.
+
+## 12. Restrição temporária de CI/CD — 12/12/2026
+
+O responsável pelo projeto informou que a franquia/tokens disponíveis para GitHub Actions, CI/CD e demais execuções do GitHub está esgotada e deverá retornar em janeiro de 2027. Até a reposição:
+
+- Não iniciar novas execuções, reexecuções ou workflows manualmente.
+- Continuar implementação, revisão de diff, análise estática e testes locais quando o ambiente permitir.
+- Não habilitar cobranças, ampliar orçamento ou contratar recursos sem autorização explícita.
+- Manter PRs abertas quando a validação obrigatória depender de CI; não integrar com base em checks ausentes ou antigos.
+- Ao retorno dos créditos, executar a matriz completa de CI nos SHAs atuais antes de qualquer merge/release.
+
+Esta restrição é operacional e temporária; não significa perda do repositório, dos commits ou do código existente.

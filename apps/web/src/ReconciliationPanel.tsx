@@ -87,7 +87,11 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
       setMessage(`Extrato processado: ${result.rows_processed} linhas lidas, ${result.created} novos lançamentos e ${result.skipped} ignorados por duplicidade.`);
       setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      await refresh();
+      try {
+        await refresh();
+      } catch {
+        setError("O extrato foi importado, mas a lista não pôde ser atualizada. Atualize a conciliação para conferir os lançamentos.");
+      }
     } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível importar o extrato."); }
     finally { setBusy(false); }
   }
@@ -120,7 +124,11 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
         method: "POST", body: JSON.stringify({ transaction_id: transactionId }),
       });
       setMessage("Lançamento conciliado.");
-      await refresh();
+      try {
+        await refresh();
+      } catch {
+        setError("A conciliação foi concluída, mas a lista não pôde ser atualizada. Atualize a tela para conferir o estado.");
+      }
     } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível conciliar."); }
     finally { setBusy(false); }
   }
@@ -129,7 +137,12 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
     setBusy(true); setError("");
     try {
       await request<Entry>(`/reconciliation/entries/${entry.id}/${action}`, { method: "POST" });
-      await refresh();
+      setMessage(action === "ignore" ? "Lançamento marcado como ignorado." : "Conciliação desfeita.");
+      try {
+        await refresh();
+      } catch {
+        setError("A alteração foi salva, mas a lista não pôde ser atualizada. Atualize a tela para conferir o estado.");
+      }
     } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível atualizar o lançamento."); }
     finally { setBusy(false); }
   }

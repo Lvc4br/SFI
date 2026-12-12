@@ -605,3 +605,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .movement-filters input:focus-visible,.movement-filters select:focus-visible{outline:0;border-color:var(--primary);box-shadow:var(--focus-ring)}
 @media(max-width:900px){.movement-filters .search-field{grid-column:1/-1}}
 @media(max-width:640px){.movement-filters{grid-template-columns:1fr}.movement-filters .search-field{grid-column:auto}}
+
+/* Reconciliation evidence review */
+.reconciliation-candidate-review{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,auto) auto;align-items:end;gap:10px;width:100%;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-muted)}
+.candidate-criteria{grid-column:1/-1;margin:0;color:var(--muted);font-size:11px;line-height:1.55}
+.candidate-select-label{display:grid;gap:6px;color:var(--muted);font-size:11px;font-weight:650}
+.candidate-select-label select{width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text)}
+.candidate-empty,.candidate-loading{grid-column:1/-1;margin:0;padding:10px 12px;border-radius:9px;background:var(--surface);color:var(--muted);font-size:12px;line-height:1.5}
+.candidate-loading{font-weight:600}
+@media(max-width:760px){.reconciliation-candidate-review{grid-template-columns:1fr}.candidate-criteria,.candidate-empty,.candidate-loading{grid-column:1}.candidate-select-label{min-width:0}}

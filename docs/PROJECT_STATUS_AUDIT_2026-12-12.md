@@ -95,7 +95,23 @@ Esse é um snapshot da consulta; revalidar o SHA e todos os checks antes do merg
 - Limites reais de CPU, memória, tempo e rede dependem de container/runner isolado.
 - Não implantar antes de configurar e validar credenciais e privilégios do papel `sfi_worker`.
 
-## 5. Importação PDF bancária
+## 5. PR #135 — consulta de estado das tarefas pela API
+
+**PR:** [#135 — feat(api): expose authenticated worker job status](https://github.com/Lvc4br/SFI/pull/135)  
+**Branch:** `feat/worker-job-status-api`  
+**Head:** `7d65342ed19b7f59c3131e2a76929826924ebac2`  
+**Estado:** aberta, não integrada; CI não deve ser considerada disponível durante a pausa de tokens.
+
+Implementação proposta:
+- `GET /api/v1/jobs`: lista paginada de tarefas do usuário autenticado.
+- `GET /api/v1/jobs/{job_id}`: consulta de uma tarefa.
+- Filtro explícito por usuário e respeito ao RLS.
+- Resposta sem payload, request hash, referência privada ou lease token.
+- Testes para autenticação, lista vazia, limites de paginação e ID inexistente.
+
+A PR não implementa submissão de jobs. Isso foi intencional: sem storage privado e validação de titularidade do objeto, aceitar payload arbitrário seria inseguro. A submissão deve entrar junto com storage privado. Revisão estática do diff realizada; testes locais e checks obrigatórios ainda precisam ser executados.
+
+## 6. Importação PDF bancária
 
 A especificação está em `docs/PHASE_2_10_PDF_STATEMENT_IMPORT.md`. A primeira versão deve aceitar apenas PDF não criptografado com texto incorporado. PDF escaneado/sem texto útil e PDF protegido por senha devem ser rejeitados; OCR está fora da primeira entrega.
 
@@ -109,7 +125,7 @@ Fluxo necessário:
 
 PDF não pode criar `Transaction` nem alterar saldo automaticamente. Importação PDF permanece **não disponível** até implementação e homologação ponta a ponta.
 
-## 6. Lacunas funcionais e operacionais
+## 7. Lacunas funcionais e operacionais
 
 ### Plataforma
 - Desktop real, instalador, atualização segura e autenticação WebView ainda precisam ser concluídos.
@@ -132,7 +148,7 @@ PDF não pode criar `Transaction` nem alterar saldo automaticamente. Importaçã
 - Testes de carga, acessibilidade, segurança e regressão.
 - Release, assinatura, atualização, rollback e suporte.
 
-## 7. Plano atualizado
+## 8. Plano atualizado
 
 ### P0 — infraestrutura assíncrona
 1. Concluir CI/revisão da PR #133 no SHA atual.
@@ -159,7 +175,7 @@ PDF não pode criar `Transaction` nem alterar saldo automaticamente. Importaçã
 4. Matriz de funcionalidades, limitações, privacidade e procedimentos de operação/rollback.
 5. Marcar v1.0.0 somente após demonstrar os critérios abaixo.
 
-## 8. Critérios de saída para v1.0.0
+## 9. Critérios de saída para v1.0.0
 
 - [ ] Jornadas essenciais possuem critérios de aceite e testes automatizados.
 - [ ] Nenhum bug crítico/alto conhecido em autenticação, isolamento, dinheiro, importação, sincronização ou recuperação.
@@ -172,7 +188,7 @@ PDF não pode criar `Transaction` nem alterar saldo automaticamente. Importaçã
 - [ ] Acessibilidade, desempenho, segurança e documentação operacional revisados.
 - [ ] Release, assinatura, atualização e rollback testados.
 
-## 9. Regras de integridade
+## 10. Regras de integridade
 
 - Não executar migrations, seeds ou alterações em produção durante desenvolvimento.
 - Não substituir PostgreSQL/RLS por SQLite.
@@ -183,7 +199,7 @@ PDF não pode criar `Transaction` nem alterar saldo automaticamente. Importaçã
 - Não integrar PR empilhada/divergente sem revisar base, diff, checks e comentários.
 - Sincronizar relatório e roadmap após mudanças estruturais.
 
-## 10. Conclusão
+## 11. Conclusão
 
 O SFI avançou da especificação para uma fila PostgreSQL integrada à main. O runtime worker está implementado em PR separada, mas aguarda CI/revisão. A próxima entrega funcional é conectar API, fila, storage privado e worker; em seguida implementar e homologar extração PDF.
 

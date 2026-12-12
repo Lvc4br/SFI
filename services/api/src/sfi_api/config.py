@@ -31,6 +31,19 @@ class Settings(BaseSettings):
     session_cookie_samesite: str = "lax"
     session_cookie_domain: str | None = None
     quote_adapter_mode: str = "disabled"
+    storage_endpoint_url: str | None = None
+    storage_bucket: str | None = None
+    storage_region: str = "us-east-1"
+    storage_access_key_id: str | None = None
+    storage_secret_access_key: str | None = None
+    storage_max_file_bytes: int = 20 * 1024 * 1024
+
+    @field_validator("storage_max_file_bytes")
+    @classmethod
+    def validate_storage_max_file_bytes(cls, value: int) -> int:
+        if not 1 <= value <= 100 * 1024 * 1024:
+            raise ValueError("SFI_STORAGE_MAX_FILE_BYTES deve estar entre 1 byte e 100 MiB.")
+        return value
 
     @field_validator("quote_adapter_mode")
     @classmethod
@@ -76,6 +89,15 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_settings(self):
         # The field validator parses trusted proxy networks in every environment.
+        storage_values = (self.storage_endpoint_url, self.storage_bucket, self.storage_access_key_id, self.storage_secret_access_key)
+        if any(storage_values) and not all(storage_values):
+            raise ValueError("Configuração de storage exige endpoint, bucket e ambas as credenciais.")
+        if self.storage_endpoint_url:
+            storage_endpoint = urlsplit(self.storage_endpoint_url)
+            if storage_endpoint.scheme != "https" and self.environment.strip().lower() == "production":
+                raise ValueError("SFI_STORAGE_ENDPOINT_URL deve usar HTTPS em produção.")
+            if not storage_endpoint.netloc or storage_endpoint.query or storage_endpoint.fragment:
+                raise ValueError("SFI_STORAGE_ENDPOINT_URL inválida.")
         if self.session_cookie_samesite == "none" and not self.session_cookie_secure:
             raise ValueError("SameSite=None exige cookies Secure.")
         if self.database_runtime_role and not re.fullmatch(

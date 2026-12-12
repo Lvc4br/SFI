@@ -171,3 +171,11 @@ A premium fintech visual pass was added to `apps/web/src/styles.css` on the PR b
 - Improved numeric typography, density, borders, elevation and interaction feedback.
 - Responsive refinements preserve the existing mobile navigation and stack analytical cards on narrow screens.
 This is a CSS-only presentation pass: it does not change API contracts, financial calculations, permissions or persisted data. It has not yet been browser-rendered or visually regression-tested; GitHub Actions remain paused until January 2027 due to exhausted credits.
+
+
+### Dashboard — contexto operacional visível
+O painel principal substitui a ilustração abstrata lateral do cartão de saldo por um resumo com dados reais já carregados:
+- quantidade de contas cadastradas na sessão;
+- período efetivamente selecionado para os relatórios;
+- critério de estorno ativo (histórico ou ajustado).
+O resumo não calcula nem apresenta um saldo novo; reforça o contexto dos indicadores existentes. Em telas estreitas, os dados passam para uma composição horizontal/empilhada sem esconder o saldo principal.

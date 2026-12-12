@@ -92,6 +92,7 @@ O script confirma o host de destino e pede que você digite `APLICAR`; depois ex
 - [Modelo de dados](architecture/DATA_MODEL.md)
 - [Contratos de API](architecture/API_CONTRACTS.md)
 - [Sincronização offline](architecture/OFFLINE_SYNC.md)
+- [Arquitetura do worker assíncrono](docs/architecture/ASYNC_WORKER.md)
 - [Arquitetura de IA](architecture/AI_DESIGN.md)
 - [Pipeline fiscal](architecture/FISCAL_PIPELINE.md)
 - [Segurança e privacidade](architecture/SECURITY_PRIVACY.md)
@@ -177,7 +178,7 @@ As migrations PostgreSQL são verificadas na CI com um banco efêmero; não exec
 ## Status
 
 
-**Auditoria atualizada em 11/12/2026:** consulte [o relatório de estado do projeto](docs/PROJECT_STATUS_AUDIT_2026-12-11.md) para o inventário de capacidades integradas, PRs abertas, falhas de CI e critérios de saída para a v1.0.0. A importação OFX permanece na PR #126 e não deve ser considerada disponível até a integração. O relatório é o retrato operacional datado; este README continua sendo a orientação de uso e visão geral.
+**Auditoria atualizada em 11/12/2026:** consulte [o relatório de estado do projeto](docs/PROJECT_STATUS_AUDIT_2026-12-11.md) para o inventário de capacidades integradas, PRs abertas, falhas de CI e critérios de saída para a v1.0.0. A importação OFX (PR #126) e XLSX (PR #128) está integrada na `main`; consulte o relatório para limites e estado de cada fluxo. O relatório é o retrato operacional datado; este README continua sendo a orientação de uso e visão geral.
 
 **Fase 2 — núcleo financeiro integrado; preparação operacional ainda pendente.** A `main` contém o núcleo Web/API, autenticação com sessões HttpOnly, proteção de IP atrás de proxies configurados, contas, categorias, movimentações, saldos, resumo, orçamentos, transferências, estornos, recorrências, previsão de fluxo de caixa, listas de compras e filtros do histórico. O dashboard inclui indicadores visuais de gastos e contas. A fundação de segurança inclui migrations até `0013_rate_limit_buckets`, RLS forçado nas 13 tabelas multiusuário, papel `sfi_runtime`, rate limiting compartilhado, recuperação de senha, exportação de dados e testes de isolamento entre tenants/sessões.
 

@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime
+
 import pytest
 
 from sfi_worker.queue import ClaimedJob, WorkerQueue

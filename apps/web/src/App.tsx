@@ -347,7 +347,7 @@ function App(){
   }
 
   async function applyMovementFilters(){
-    setLoadingMore(true);setDataError("");
+    setDataError("");
     const params=new URLSearchParams();
     if(movementSearch.trim())params.set("search",movementSearch.trim());
     if(movementType!=="all")params.set("transaction_type",movementType);
@@ -361,6 +361,7 @@ function App(){
     if(movementMinAmount.trim()&&movementMaxAmount.trim()&&parseMoney(movementMaxAmount)<parseMoney(movementMinAmount)){setDataError("O valor máximo não pode ser menor que o mínimo.");return}
     const filters=params.toString();setActiveTransactionFilters(filters);
     params.set("limit","200");params.set("offset","0");
+    setLoadingMore(true);
     try{
       const page=await request<TransactionPage>("/finance/transactions/page?"+params.toString());
       setTransactions(page.items);setTransactionTotal(page.total);setHasMore(page.offset+page.items.length<page.total);

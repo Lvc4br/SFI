@@ -932,3 +932,8 @@ section[aria-labelledby="csv-import-title"] input[type=file]{display:block;max-w
  .reconciliation-summary article{min-width:0}
  .reconciliation-summary article strong{font-size:18px;overflow-wrap:anywhere}
 }
+
+
+.reconciliation-loading{display:grid;gap:6px;justify-items:start;padding:22px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--muted)}
+.reconciliation-loading h2{margin:0;color:var(--text);font-size:14px}
+.reconciliation-loading p{margin:0;font-size:11px;line-height:1.55}

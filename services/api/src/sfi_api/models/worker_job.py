@@ -49,7 +49,7 @@ class WorkerJob(Base):
             "length(task_type) > 0 AND length(idempotency_key) > 0",
             name="ck_worker_jobs_required_keys",
         ),
-        CheckConstraint("request_hash ~ '^[0-9a-f]{64}$'", name="ck_worker_jobs_request_hash"),
+        CheckConstraint("length(request_hash) = 64", name="ck_worker_jobs_request_hash"),
         Index(
             "ix_worker_jobs_claimable",
             "available_at",

@@ -46,6 +46,7 @@ TENANT_TABLES = (
     "investment_positions",
     "investment_valuations",
     "investment_events",
+    "worker_jobs",
 )
 
 

@@ -129,9 +129,10 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
         <div className="section-heading"><div><span className="eyebrow">1 · IMPORTAR</span><h3>Adicionar extrato CSV, OFX ou XLSX</h3><p className="muted">Até 5.000 linhas e 2 MiB. Colunas obrigatórias: date, description, amount. Valor positivo representa entrada; negativo representa saída.</p></div></div>
         <div className="quick-actions">
           <label className="filter-field">Conta<select value={accountId} onChange={e => setAccountId(e.target.value)}>{eligibleAccounts.map(account => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}</select></label>
-          <label className="filter-field">Arquivo CSV/OFX/XLSX<input ref={fileInputRef} type="file" accept=".csv,text/csv,.ofx,application/x-ofx,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e => setFile(e.target.files?.[0] ?? null)}/></label>
+          <label className="filter-field">Arquivo CSV/OFX/XLSX<input ref={fileInputRef} aria-label="Selecionar extrato CSV, OFX ou XLSX" type="file" accept=".csv,text/csv,.ofx,application/x-ofx,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e => { setFile(e.target.files?.[0] ?? null); setError(""); setMessage(""); }}/></label>
           <button className="primary-button" disabled={!file || busy} onClick={() => void importFile()}>{busy ? "Processando…" : "Importar extrato"}</button>
         </div>
+        {file && <p className="reconciliation-file-selection" role="status"><strong>Arquivo selecionado:</strong> {file.name} <span>{(file.size / 1024).toLocaleString("pt-BR",{maximumFractionDigits:1})} KiB</span>{file.size > 2 * 1024 * 1024 && <em>Acima do limite de 2 MiB.</em>}</p>}
         <p className="muted">Datas podem ser YYYY-MM-DD ou data/hora ISO 8601. CSV UTF-8 com separador vírgula ou ponto e vírgula; OFX/XLSX até 2 MiB. XLSX usa a primeira aba e colunas date, description, amount e external_id opcional. O mesmo arquivo não é importado duas vezes.</p>
       </section>
       {summary && <><div className="reconciliation-summary">

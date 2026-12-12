@@ -44,6 +44,8 @@ jobs:
         run: |
           DATABASE_URL="${SFI_DATABASE_URL/postgresql+asyncpg:/postgresql:}"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/provision-runtime-role.sql
+      - name: Provision least-privilege worker role
+        run: psql "${SFI_DATABASE_URL/postgresql+asyncpg:/postgresql:}" -v ON_ERROR_STOP=1 -f scripts/provision-worker-role.sql
       - name: Verify row-level security policies
         run: python scripts/verify_rls.py
       - name: Verify migration revision

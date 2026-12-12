@@ -193,3 +193,13 @@ A área patrimonial recebeu refinamento visual de apresentação no mesmo sistem
 - barras de progresso das metas ficam mais legíveis e mantêm semântica de progresso acessível;
 - a composição adapta os indicadores para duas colunas em telas pequenas e uma coluna em larguras muito estreitas.
 Nenhuma fórmula patrimonial, taxa, cotação, movimentação ou contrato de API foi alterado. Valores de bens continuam avaliações manuais e aportes continuam registros de progresso, não transferências bancárias. A mudança é CSS e ainda depende de build, teste de acessibilidade e validação visual em navegador, indisponíveis nesta pausa de CI.
+
+
+### Cartões e faturas — leitura de ciclo e estados
+A área de cartões recebeu refinamento visual para separar cadastro, seleção de cartão, compra parcelada e revisão de faturas:
+- cartão selecionado tem estado visual inequívoco e foco/hover consistentes;
+- totais da fatura destacam total, pago e pendente sem esconder os valores;
+- estados de fatura aberta, parcialmente paga, quitada e vencida ganham contraste sem depender apenas de texto;
+- campos de compra e pagamento usam o mesmo padrão de foco e densidade dos demais formulários;
+- layout de cartões, compras e faturas se adapta a telas menores.
+A mudança é de apresentação: não altera cálculo de fatura, distribuição de parcelas, pagamento, transferências ou criação de despesas. A confirmação e o envio continuam usando os fluxos de API existentes. Build, testes e validação visual permanecem pendentes durante a pausa de CI.

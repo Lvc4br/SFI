@@ -507,3 +507,38 @@ button,a{touch-action:manipulation}
 .investment-performance-position .investment-detail-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
 .investment-performance-position .field-hint{margin:0}
 @media(max-width:650px){.investment-performance-position .investment-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.investment-performance-date{align-items:stretch;flex-direction:column}.investment-performance-date label,.investment-performance-date button{width:100%}}
+
+/* SFI Product Experience System — refined workspace layer */
+:root{--bg:#f4f7f5;--surface:#fff;--surface-muted:#edf3ef;--text:#14231b;--muted:#64756b;--border:#dce6df;--primary:#176b45;--primary-hover:#105638;--primary-soft:#e6f3eb;--shadow:0 10px 30px rgba(20,48,32,.055);--shadow-raised:0 18px 48px rgba(20,48,32,.10);--focus-ring:0 0 0 4px rgba(23,107,69,.16)}
+:root[data-theme=dark]{--bg:#0e1712;--surface:#17231b;--surface-muted:#202f25;--text:#eff7f1;--muted:#a8b9ae;--border:#304438;--primary:#70c998;--primary-hover:#8bd9ad;--primary-soft:#203e2d;--shadow:0 10px 30px rgba(0,0,0,.18);--shadow-raised:0 18px 48px rgba(0,0,0,.28);--focus-ring:0 0 0 4px rgba(112,201,152,.2)}
+html{scroll-behavior:smooth}body{font-feature-settings:"ss01" on,"cv11" on}
+button,input,select,textarea{transition:border-color .16s ease,background-color .16s ease,box-shadow .16s ease,transform .16s ease}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.sidebar{width:260px;padding:28px 16px 20px;background:var(--surface);box-shadow:8px 0 28px rgba(20,48,32,.025)}
+.brand{font-size:22px;letter-spacing:-.8px}.brand-mark{border-radius:11px;box-shadow:0 5px 12px rgba(23,107,69,.2)}
+.nav-caption{margin:42px 12px 12px;font-size:10px;letter-spacing:.16em}.nav-list{gap:4px}
+.nav-item{height:46px;border-radius:11px;font-size:13px;letter-spacing:-.1px}.nav-item.active{box-shadow:inset 3px 0 0 var(--primary);font-weight:700}.nav-icon{font-size:18px}
+.main-area{margin-left:260px}.topbar{height:72px;padding:0 clamp(22px,3.5vw,52px);background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(14px)}
+.page-content{width:min(100%,1320px);padding:38px clamp(22px,3.5vw,52px) 32px}.welcome{margin-bottom:27px}.welcome h1{letter-spacing:-1.5px}.welcome p{max-width:620px}
+.balance-panel{min-height:218px;padding:34px 38px;border-radius:22px;background:linear-gradient(115deg,#123b2a 0%,#1b5a3d 62%,#24734c 100%);box-shadow:0 16px 34px rgba(18,59,42,.15)}
+.balance-panel:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 82% 20%,rgba(255,255,255,.11),transparent 30%);pointer-events:none}
+.balance-panel h2{font-size:clamp(32px,4vw,44px);font-variant-numeric:tabular-nums;letter-spacing:-1.7px}.balance-art{right:10%;width:170px;height:170px;opacity:.8}
+.metric-grid{gap:13px;margin-top:14px}.metric-grid article{min-height:102px;align-content:center;padding:19px 21px;border-radius:15px;box-shadow:var(--shadow)}
+.metric-grid article span{font-size:11px;font-weight:600;letter-spacing:.01em}.metric-grid article strong{font-size:20px;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.section-heading{margin:31px 0 14px}.section-heading h2{font-size:18px}
+.insight-card,.feature-card,.budget-card,.invoice-card,.shopping-card,.list-panel{border-radius:16px;box-shadow:var(--shadow)}
+.insight-card{padding:21px}.insight-heading h3{font-size:16px;letter-spacing:-.3px}
+.transaction-row{min-height:70px;padding:13px 19px}.transaction-row:hover{background:var(--surface-muted)}.transaction-icon{border-radius:12px}
+.amount,.metric-grid strong,.budget-remaining,.reconciliation-summary strong{font-variant-numeric:tabular-nums}
+.primary-button,.secondary-button{min-height:45px;border-radius:11px;font-size:12px;letter-spacing:.01em}
+.primary-button{box-shadow:0 5px 12px rgba(23,107,69,.14)}.primary-button:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(23,107,69,.2)}
+.secondary-button:hover{border-color:var(--primary);background:var(--primary-soft)}.icon-button{border-radius:11px}
+.transaction-modal{border-radius:20px;box-shadow:var(--shadow-raised)}.auth-card{border-radius:22px;box-shadow:var(--shadow-raised)}.auth-card h1{letter-spacing:-1.1px}
+.movement-filters,.budget-card,.feature-card,.invoice-card,.shopping-card{border-radius:16px}
+.movement-filters input:focus,.movement-filters select:focus,.auth-form input:focus,.transaction-form input:focus,.transaction-form select:focus{border-color:var(--primary);box-shadow:var(--focus-ring)}
+.page-footer{font-size:11px}
+@media(max-width:1000px){.sidebar{width:224px}.main-area{margin-left:224px}.page-content{padding:32px 26px 28px}}
+@media(max-width:700px){.sidebar{display:none}.main-area{margin-left:0;padding-bottom:82px}.topbar{height:60px;padding:0 16px}.page-content{padding:25px 16px 22px}.welcome{margin-bottom:20px}.welcome h1{font-size:25px;letter-spacing:-1px}.balance-panel{min-height:178px;padding:22px 18px;border-radius:18px}.balance-panel h2{font-size:29px}.balance-art{right:-62px;width:136px;height:136px}.metric-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.metric-grid article{min-height:90px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:7px;padding:12px 10px;border-radius:12px}.metric-grid article span{font-size:10px;line-height:1.35}.metric-grid article strong{font-size:13px;overflow-wrap:anywhere}.section-heading{margin-top:25px}.insight-card{padding:16px}.mobile-nav{grid-template-columns:repeat(8,minmax(0,1fr));padding:6px 4px max(6px,env(safe-area-inset-bottom))}.mobile-nav-item{min-height:54px;gap:4px;border-radius:8px}.mobile-nav-item span{font-size:18px}.mobile-nav-item small{font-size:7px;letter-spacing:-.35px}.transaction-row{gap:8px;padding:11px 10px}.transaction-description strong{max-width:130px;font-size:12px}.transaction-description small{font-size:10px}.amount{font-size:10px}}
+@media(max-width:380px){.metric-grid{grid-template-columns:1fr}.metric-grid article{min-height:66px;display:grid;grid-template-columns:1fr auto;align-items:center}.mobile-nav-item small{font-size:6px}}
+@media(hover:none){.primary-button:hover{transform:none;box-shadow:0 5px 12px rgba(23,107,69,.14)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,input,select,textarea{transition:none}}

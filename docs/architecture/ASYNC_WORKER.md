@@ -1,8 +1,26 @@
 # Arquitetura do worker assíncrono
 
-**Status:** decisão técnica aprovada para implementação; nenhum worker é considerado operacional ainda.  
-**Data:** 12/12/2026  
-**Base:** `main` em `5cb1f38bb0e4e846a95420fe1e11ecf74af58e26`
+**Status:** fila PostgreSQL integrada à `main`; runtime independente implementado em PR aberta, ainda não integrado nem homologado.  
+**Data da atualização:** 12/12/2026  
+**Base main:** `3657a805fc47d178fb8c0f1f82029d9d6948f66e`  
+**Runtime:** [PR #133](https://github.com/Lvc4br/SFI/pull/133), head auditado `f668b02757cee7592c171e9029444ac7ed204a35`.
+
+## Estado de implementação
+
+- [x] Migration de fila `0037_worker_jobs` e políticas RLS integradas pela PR #132.
+- [x] Papel dedicado `sfi_worker` e script de provisionamento integrados.
+- [x] Teste de isolamento PostgreSQL/RLS da fila integrado.
+- [x] Pacote `services/worker` com configuração, pool asyncpg e processo independente implementado na PR #133.
+- [x] Claim com `FOR UPDATE SKIP LOCKED`, recuperação de lease, heartbeat, retry e encerramento gracioso implementados na PR #133.
+- [x] Fencing token UUID exigido para heartbeat, conclusão e retry implementado na PR #133.
+- [x] Registro explícito de handlers versionados implementado na PR #133.
+- [ ] CI completa e revisão final da PR #133; não integrar antes de todos os checks obrigatórios verdes no SHA atual.
+- [ ] Testes PostgreSQL de concorrência real, recuperação e fencing.
+- [ ] Storage privado, referência opaca e expiração/exclusão de objetos.
+- [ ] Endpoints autenticados de submissão e consulta de tarefas.
+- [ ] Container/runner com limites efetivos de CPU, memória, tempo e rede desabilitada para parser.
+- [ ] Handler PDF textual, fixtures e testes adversariais.
+- [ ] Homologação ponta a ponta antes de anunciar importação PDF como disponível.
 
 ## Objetivo
 
@@ -12,18 +30,16 @@ Executar tarefas demoradas e potencialmente hostis fora do processo HTTP da API.
 
 1. **Fila persistente em PostgreSQL.** Não introduzir Redis/Celery como dependência operacional inicial. A fila usa leases e `FOR UPDATE SKIP LOCKED` para permitir múltiplos workers sem reivindicação duplicada.
 2. **Separação de processo.** `services/worker` é executado como serviço independente, sem importar ou iniciar FastAPI.
-3. **Identidade de serviço própria.** O worker não usa credenciais de proprietário do banco nem o papel `sfi_runtime` da API. Será provisionado um papel dedicado de privilégio mínimo, com acesso apenas às tarefas e ao armazenamento temporário estritamente necessários.
-4. **Isolamento por usuário.** Cada tarefa carrega `user_id`; políticas RLS impedem leitura/escrita cruzada. A política de serviço do worker será explícita, limitada às tabelas de fila e auditada por testes PostgreSQL.
+3. **Identidade de serviço própria.** O worker não usa credenciais de proprietário do banco nem o papel `sfi_runtime` da API. Usa papel dedicado de privilégio mínimo.
+4. **Isolamento por usuário.** Cada tarefa carrega `user_id`; políticas RLS impedem leitura/escrita cruzada. A política de serviço do worker é explícita e limitada às tarefas estritamente necessárias.
 5. **Entrega pelo menos uma vez.** O processamento pode ser repetido após falha. Todo handler deve ser idempotente; efeitos de domínio só ocorrem após validação e confirmação humana.
-6. **Lease e recuperação.** Tarefas reivindicadas têm `locked_until`; leases expirados podem ser recuperados. Um worker morto não deixa tarefas eternamente presas.
-7. **Retentativas limitadas.** Backoff exponencial com jitter, `max_attempts`, classificação de erros transitórios/permanentes e estado terminal. Não repetir indefinidamente.
+6. **Lease e recuperação.** Tarefas reivindicadas têm `locked_until`; leases expirados podem ser recuperados. O fencing token impede que execução antiga altere estado após perder o lease.
+7. **Retentativas limitadas.** Backoff exponencial com jitter, `max_attempts`, classificação de erros transitórios/permanentes e estado terminal.
 8. **Limites verificáveis.** Limites explícitos de bytes, tempo, memória, CPU, quantidade de páginas e arquivos extraídos. O parser não terá acesso de rede.
-9. **Observabilidade sem vazamento.** Logs incluem job ID, tipo, duração, tentativa e código de erro; nunca incluem conteúdo de extratos, tokens, connection strings ou dados bancários.
-10. **Retenção e exclusão.** Arquivos temporários privados têm prazo de expiração e rotina de remoção; metadados de auditoria não armazenam o documento bruto.
+9. **Observabilidade sem vazamento.** Logs incluem job ID, tipo, duração, tentativa e código de erro; nunca conteúdo de extratos, tokens, connection strings ou dados bancários.
+10. **Retenção e exclusão.** Arquivos temporários privados têm prazo de expiração e rotina de remoção; metadados não armazenam documento bruto.
 
 ## Contrato de tarefa
-
-Campos mínimos planejados:
 
 - `id`: UUID.
 - `user_id`: proprietário do recurso.
@@ -32,42 +48,30 @@ Campos mínimos planejados:
 - `idempotency_key` e `request_hash`.
 - `status`: `queued | processing | succeeded | failed | cancelled`.
 - `attempts`, `max_attempts`, `available_at`.
-- `locked_by`, `locked_until`, `last_error_code`.
+- `locked_by`, `locked_until`, `lease_token`, `last_error_code`.
 - `created_at`, `started_at`, `finished_at`.
 
 ## Fluxo PDF bancário
 
-1. API autentica o usuário, valida extensão/MIME/magic bytes e limite inicial de upload.
+1. API autentica o usuário, valida extensão/MIME/magic bytes e limite inicial.
 2. Arquivo é gravado em storage privado com chave aleatória e vínculo ao usuário.
 3. API cria tarefa idempotente e retorna `202 Accepted` com identificador e estado consultável.
-4. Worker reivindica a tarefa por lease, baixa o objeto por identidade de serviço e executa parser isolado sem rede.
+4. Worker reivindica a tarefa por lease, acessa o objeto por identidade de serviço e executa parser isolado sem rede.
 5. Primeira versão aceita somente PDF com texto incorporado; PDF escaneado é rejeitado claramente, sem OCR implícito.
-6. Parser normaliza candidatos de transação e retorna dados pendentes de revisão. Não cria movimentações nem altera saldos.
-7. Usuário revisa e confirma; a API valida novamente titularidade e idempotência antes de persistir.
-
-## Sequência de implementação
-
-- [ ] Migration de fila e políticas RLS; teste de isolamento e concorrência em PostgreSQL.
-- [ ] Papel `sfi_worker` e grants mínimos no provisionamento de ambiente/CI.
-- [ ] Pacote `services/worker`: configuração, pool, claim/heartbeat/ack/retry e encerramento gracioso.
-- [ ] Registro versionado de handlers e testes de idempotência.
-- [ ] Storage privado, expiração e exclusão de objetos.
-- [ ] API de submissão e consulta de tarefas, com autorização por usuário.
-- [ ] Container/runner com limites de recursos e sem rede para parsers.
-- [ ] Parser PDF textual, fixtures sintéticas e testes de arquivos malformados.
-- [ ] Homologação ponta a ponta antes de anunciar PDF como disponível.
+6. Parser normaliza candidatos e retorna dados pendentes de revisão. Não cria movimentações nem altera saldos.
+7. Usuário revisa e confirma; a API valida titularidade e idempotência antes de persistir.
 
 ## Critérios de aceite
 
 - Dois workers concorrentes não processam simultaneamente a mesma lease.
-- Worker interrompido permite recuperação após expiração.
+- Worker interrompido permite recuperação após expiração, sem conclusão por lease antigo.
 - Tarefa repetida não duplica resultado.
 - Um usuário não consulta tarefa de outro usuário.
 - Erros permanentes não entram em loop de retry.
-- Limites de recursos são aplicados pelo ambiente de execução, não apenas documentados.
+- Limites de recursos são aplicados pelo ambiente, não apenas documentados.
 - Nenhum arquivo/documento é acessível por URL pública.
 - Nenhuma importação gera lançamentos ou altera saldo sem confirmação humana.
 
 ## Fora desta etapa
 
-Este documento não implementa fila, worker, storage, endpoint nem parser PDF. Até que os critérios acima estejam testados e integrados, a importação PDF permanece **não disponível**.
+A fila integrada e o runtime em PR ainda não constituem um fluxo PDF disponível. Até storage, API, handler, isolamento operacional e testes ponta a ponta estarem integrados e homologados, a importação PDF permanece **não disponível**.

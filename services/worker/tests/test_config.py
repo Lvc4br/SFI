@@ -10,7 +10,7 @@ def test_worker_settings_normalize_asyncpg_url(monkeypatch):
     settings = WorkerSettings.from_env()
 
     assert settings.database_url == "postgresql://worker:secret@db/sfi?ssl=require"
-    assert settings.worker_id.startswith("worker-test-1-")
+    assert settings.worker_id == "worker-test-1"
     assert len(settings.worker_id) <= 120
     assert settings.lease_seconds == 60
 

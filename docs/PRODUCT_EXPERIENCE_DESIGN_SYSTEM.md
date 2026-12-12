@@ -143,3 +143,7 @@ This is a product-feature benchmark from public descriptions, not a visual teard
 ### What this means for the current release
 
 The current PR adds the first layer: upcoming recurring commitments and budget-threshold attention. It does **not** yet implement dashboard customization, Open Finance, bank alerts, automatic subscription detection, or push notifications. Those require separate scope, consent/security review and evidence. The SFI should compete on clarity, breadth and user control rather than claiming bank connectivity it does not have.
+
+### Reporting-period semantics
+
+The dashboard period selector filters the selected month's income, expenses, net flow, category spending and budget view. The available account balance remains the current balance returned by the account-balance service, independent of the historical report period, and is labeled as current. Upcoming recurring commitments remain a forward-looking 30-day forecast from today. These three time contexts must never be visually conflated.

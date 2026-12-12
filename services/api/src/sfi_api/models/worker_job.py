@@ -6,6 +6,8 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    JSON,
+    text,
     Index,
     Integer,
     String,
@@ -13,7 +15,6 @@ from sqlalchemy import (
     Uuid,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from sfi_api.models.base import Base
@@ -47,9 +48,9 @@ class WorkerJob(Base):
                         name="ck_worker_jobs_required_keys"),
         CheckConstraint("request_hash ~ '^[0-9a-f]{64}$'", name="ck_worker_jobs_request_hash"),
         Index("ix_worker_jobs_claimable", "available_at", "created_at",
-              postgresql_where=__import__("sqlalchemy").text("status = 'queued'")),
+              postgresql_where=text("status = 'queued'")),
         Index("ix_worker_jobs_expired_leases", "locked_until",
-              postgresql_where=__import__("sqlalchemy").text("status = 'processing'")),
+              postgresql_where=text("status = 'processing'")),
         Index("ix_worker_jobs_user_created", "user_id", "created_at"),
     )
 
@@ -58,7 +59,7 @@ class WorkerJob(Base):
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
     task_type: Mapped[str] = mapped_column(String(100), nullable=False)
-    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON().with_variant(__import__("sqlalchemy.dialects.postgresql", fromlist=["JSONB"]).JSONB, "postgresql"), nullable=False)
     idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
     request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued", server_default="queued")

@@ -179,3 +179,7 @@ O painel principal substitui a ilustração abstrata lateral do cartão de saldo
 - período efetivamente selecionado para os relatórios;
 - critério de estorno ativo (histórico ou ajustado).
 O resumo não calcula nem apresenta um saldo novo; reforça o contexto dos indicadores existentes. Em telas estreitas, os dados passam para uma composição horizontal/empilhada sem esconder o saldo principal.
+
+
+### Comparação visual de fluxo de caixa
+A comparação mensal também apresenta barras proporcionais para entradas, saídas e resultado, usando exclusivamente os totais retornados pela API para o período selecionado e o mês anterior. Cada linha mostra os dois valores numéricos e as barras têm legenda explícita; a escala é relativa dentro de cada indicador, não entre indicadores. Valores negativos de resultado são dimensionados pela magnitude, enquanto o sinal permanece visível no valor monetário. O gráfico é complementar à tabela de comparação e não altera cálculos.

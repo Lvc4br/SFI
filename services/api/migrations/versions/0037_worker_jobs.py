@@ -52,7 +52,7 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint("length(task_type) > 0 AND length(idempotency_key) > 0",
                            name="ck_worker_jobs_required_keys"),
-        sa.CheckConstraint("request_hash ~ '^[0-9a-f]{64}$'", name="ck_worker_jobs_request_hash"),
+        sa.CheckConstraint("length(request_hash) = 64", name="ck_worker_jobs_request_hash"),
     )
     op.create_index(
         "ix_worker_jobs_claimable",

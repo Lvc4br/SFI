@@ -39,3 +39,8 @@ Carga, revisão de segurança, backup/restauração, acessibilidade, documentaç
 
 ## Prioridades
 P0: autenticação, isolamento, transações, backup, cálculos e integridade. P1: orçamento, educação, dívidas, metas e relatórios. P2: documentos fiscais, listas, estoque e comparação. P3: investimentos, indicadores e IA ampla. P4: integrações bancárias e automações futuras.
+
+
+## Atualização de continuidade — 13/12/2026
+
+**PDF bancário — persistência de resultados em implementação (PR #139, draft):** migration `0039_pdf_extraction_results` dependente de `0038_private_objects`; tabela vinculada a tenant/tarefa/objeto, saída JSON limitada, retenção com janela máxima de 365 dias, estado inicial `pending` e constraint que aceita apenas `review_required`. `sfi_runtime` recebe somente SELECT; `sfi_worker` recebe somente INSERT condicionado por RLS a job ativo, lease válida e objeto referenciado. O health check, verificador de RLS, modelo e testes PostgreSQL foram atualizados. **Não integrado, não aplicado em Neon/produção e testes não executados.** Permanecem pendentes: persistência chamada pelo worker, API de leitura/revisão, confirmação humana transacional, limpeza por retenção e testes de integração executados. A submissão de PDFs continua desabilitada.

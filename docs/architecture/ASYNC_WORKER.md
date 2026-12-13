@@ -68,7 +68,7 @@ Os itens marcados como implementados estão em PRs abertas e empilhadas; não si
 - #135 → #141 → #144.
 - #136 → #145.
 - O handler #143 depende também da tabela/RLS de #141 e do serviço #142.
-- O upload #144 define expiração lógica de 30 dias; o lifecycle real do bucket e a limpeza de objetos órfãos ainda precisam ser configurados.
+- O upload #144 define expiração lógica de 30 dias; a limpeza horária com RLS/DELETE restrito está em #141/#143. O lifecycle real do bucket continua como backstop obrigatório, inclusive para órfãos sem linha no banco.
 - O script `provision-worker-role.sql` concede membership a `CURRENT_USER`. O ambiente deve também executar, como owner, `GRANT sfi_worker TO <login_dedicado_do_worker>` para o login real usado em `SFI_DATABASE_URL`; não presumir que o login da API ou o owner seja o worker.
 - CI/CD está temporariamente suspenso por falta de créditos. Não disparar Actions até a franquia voltar. Nenhuma migration foi executada em Neon/produção; nenhum bucket real foi acessado; nenhum deploy foi feito.
 

@@ -169,6 +169,7 @@ def postgres_test_runner(monkeypatch):
                     await connection.execute(text("GRANT USAGE ON SCHEMA public TO sfi_worker"))
                     await connection.execute(text("GRANT SELECT, UPDATE ON worker_jobs TO sfi_worker"))
                     await connection.execute(text("GRANT SELECT ON private_objects TO sfi_worker"))
+                    await connection.execute(text("GRANT INSERT ON pdf_extraction_results TO sfi_worker"))
                     await connection.execute(text(f'GRANT sfi_worker TO "{login_role}"'))
                     await connection.execute(
                         text(
@@ -224,6 +225,29 @@ def postgres_test_runner(monkeypatch):
                                     CREATE POLICY sfi_worker_queue_access ON worker_jobs
                                     USING (current_user = 'sfi_worker')
                                     WITH CHECK (current_user = 'sfi_worker')
+                                """)
+                            )
+                        if table == "pdf_extraction_results":
+                            await connection.execute(
+                                text("""
+                                    CREATE POLICY sfi_worker_result_insert
+                                    ON pdf_extraction_results
+                                    FOR INSERT
+                                    WITH CHECK (
+                                        current_user = 'sfi_worker'
+                                        AND status = 'pending_review'
+                                        AND reviewed_at IS NULL
+                                        AND EXISTS (
+                                            SELECT 1
+                                            FROM worker_jobs AS job
+                                            WHERE job.id = pdf_extraction_results.job_id
+                                              AND job.user_id = pdf_extraction_results.user_id
+                                              AND job.status = 'processing'
+                                              AND job.locked_until > now()
+                                              AND job.lease_token = pdf_extraction_results.lease_token
+                                              AND job.payload ->> 'private_object_id' = pdf_extraction_results.private_object_id::text
+                                        )
+                                    )
                                 """)
                             )
                         if table == "private_objects":

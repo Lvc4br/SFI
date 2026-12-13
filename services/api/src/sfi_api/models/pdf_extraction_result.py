@@ -4,11 +4,11 @@ from typing import Any
 
 from sqlalchemy import (
     CheckConstraint,
-    JSON,
     DateTime,
     ForeignKey,
     Index,
     Integer,
+    JSON,
     String,
     UniqueConstraint,
     Uuid,

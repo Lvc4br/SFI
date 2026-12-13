@@ -38,6 +38,7 @@ from sfi_api.models.pantry import (
     PantryProduct,
 )
 from sfi_api.models.password_reset_token import PasswordResetToken
+from sfi_api.models.pdf_extraction_result import PdfExtractionResult
 from sfi_api.models.private_object import PrivateObject
 from sfi_api.models.rate_limit_bucket import RateLimitBucket
 from sfi_api.models.recurrence import Recurrence
@@ -57,6 +58,6 @@ __all__ = [
     "CreditCardInstallment", "CreditCardPurchase", "Debt", "DebtPayment", "GoalContribution",
     "PatrimonyItem", "PantryLot", "PantryMovement", "PantryNotificationPreference",
     "PantryOperation", "PantryProduct", "SavingsGoal", "RateLimitBucket", "Recurrence",
-    "PasswordResetToken", "PrivateObject", "RefreshToken", "ShoppingList", "ShoppingListItem",
+    "PasswordResetToken", "PdfExtractionResult", "PrivateObject", "RefreshToken", "ShoppingList", "ShoppingListItem",
     "RevokedAccessToken", "Transaction", "Transfer", "TransferReversal", "User", "WorkerJob",
 ]

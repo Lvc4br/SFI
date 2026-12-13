@@ -77,7 +77,7 @@ def main() -> int:
     except ParserInputError as exc:
         print(json.dumps({"schema_version": 1, "status": "rejected", "error_code": str(exc)}))
         return 2
-    except Exception:
+    except Exception:  # noqa: BLE001
         # Never emit parser exception strings, paths, or document fragments.
         print(json.dumps({"schema_version": 1, "status": "rejected", "error_code": "pdf_parse_failed"}))
         return 2

@@ -40,13 +40,31 @@ def upgrade() -> None:
         WITH CHECK (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid)
     """)
     op.execute("""
-        DO $$
+        DO $
         BEGIN
           IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_runtime') THEN
             GRANT SELECT, INSERT, UPDATE, DELETE ON private_objects TO sfi_runtime;
           END IF;
+          IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_worker') THEN
+            GRANT SELECT ON private_objects TO sfi_worker;
+          END IF;
         END
-        $$;
+        $;
+    """)
+    op.execute("""
+        CREATE POLICY sfi_worker_active_job_object_read ON private_objects
+        FOR SELECT
+        USING (
+            current_user = 'sfi_worker'
+            AND EXISTS (
+                SELECT 1
+                FROM worker_jobs AS job
+                WHERE job.user_id = private_objects.user_id
+                  AND job.status = 'processing'
+                  AND job.locked_until > now()
+                  AND job.payload ->> 'private_object_id' = private_objects.id::text
+            )
+        )
     """)
 
 

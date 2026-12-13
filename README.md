@@ -88,6 +88,7 @@ O script confirma o host de destino e pede que você digite `APLICAR`; depois ex
 
 - [Auditoria do estado do projeto — 11/12/2026](docs/PROJECT_STATUS_AUDIT_2026-12-11.md)
 - [Especificação do produto](docs/PRODUCT_SPEC.md)
+- [Experiência do produto e sistema visual](docs/PRODUCT_EXPERIENCE_DESIGN_SYSTEM.md)
 - [Arquitetura](architecture/ARCHITECTURE.md)
 - [Modelo de dados](architecture/DATA_MODEL.md)
 - [Contratos de API](architecture/API_CONTRACTS.md)

@@ -108,9 +108,11 @@ def extract_pdf_statement_candidates(
         except (ValueError, OverflowError):
             continue
 
-        candidate_id = hashlib.sha256(
-            f"{job_id}:{line_number}:{raw_line}".encode("utf-8")
-        ).hexdigest()
+        try:
+            candidate_source = f"{job_id}:{line_number}:{raw_line}".encode("utf-8")
+        except UnicodeEncodeError:
+            continue
+        candidate_id = hashlib.sha256(candidate_source).hexdigest()
         candidates.append({
             "candidate_id": candidate_id,
             "line_number": line_number,

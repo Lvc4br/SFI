@@ -60,7 +60,9 @@ def test_extract_pdf_removes_invalid_unicode_surrogates(tmp_path, monkeypatch):
 
     class FakeReader:
         is_encrypted = False
-        pages = [FakePage()]
+
+        def __init__(self):
+            self.pages = [FakePage()]
 
     monkeypatch.setattr("parser.PdfReader", lambda *_args, **_kwargs: FakeReader())
 

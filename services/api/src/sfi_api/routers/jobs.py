@@ -42,9 +42,6 @@ async def submit_pdf_job(
         raise HTTPException(status_code=415, detail="Envie o arquivo com Content-Type application/pdf.")
 
     storage = get_private_storage()
-    if not request.headers.get("content-length"):
-        # Streaming is bounded below even when the client omits Content-Length.
-        pass
     content_length = request.headers.get("content-length")
     if content_length:
         try:

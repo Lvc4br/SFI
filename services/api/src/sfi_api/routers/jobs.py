@@ -26,13 +26,13 @@ from sfi_api.models.worker_job import WorkerJob
 from sfi_api.pdf_statement_candidates import extract_pdf_statement_candidates
 from sfi_api.schemas.bank_reconciliation import StatementImportResponse
 from sfi_api.schemas.pdf_extraction_job import PdfExtractionJobSubmissionResponse
-from sfi_api.schemas.pdf_statement_candidate import (
-    PdfExtractionImportRequest,
-    PdfStatementCandidate,
-)
 from sfi_api.schemas.pdf_extraction_result import (
     PdfExtractionReviewRequest,
     PdfExtractionResultResponse,
+)
+from sfi_api.schemas.pdf_statement_candidate import (
+    PdfExtractionImportRequest,
+    PdfStatementCandidate,
 )
 from sfi_api.schemas.worker_job import WorkerJobStatus
 router = APIRouter(prefix="/jobs", tags=["jobs"])

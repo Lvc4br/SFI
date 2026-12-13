@@ -86,3 +86,12 @@ Os itens marcados como implementados estão em PRs abertas e empilhadas; não si
 ## Fora desta etapa
 
 Este documento não implementa fila, worker, storage, endpoint nem parser PDF. Até que os critérios acima estejam testados e integrados, a importação PDF permanece **não disponível**.
+
+
+### Permissões de storage para o fluxo PDF
+
+- Credencial da API: `s3:PutObject` e `s3:DeleteObject` somente no prefixo `users/*` (o DELETE é usado apenas na compensação de conflito de banco).
+- Credencial do worker: `s3:GetObject` e `s3:DeleteObject` somente em `users/*`; o DELETE é usado pelo cleanup de objetos expirados.
+- Nenhum dos serviços precisa de `s3:ListBucket`, ACL pública, acesso a outros buckets ou permissão de administração do bucket.
+- O bucket deve bloquear acesso público, exigir TLS e SSE-S3 AES256; lifecycle de 30 dias no prefixo `users/` é backstop para objetos órfãos.
+- O worker nunca recebe as credenciais da API, e o parser container não recebe nenhuma credencial de storage.

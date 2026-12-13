@@ -77,13 +77,17 @@ def validate_parser_result(raw: bytes) -> PdfParseResult:
     text = value["text"]
     text_char_count = value["text_char_count"]
     truncated = value["truncated"]
+    try:
+        text_byte_count = len(text.encode("utf-8")) if isinstance(text, str) else -1
+    except UnicodeEncodeError:
+        raise SandboxProtocolError("sandbox_text_encoding_invalid") from None
     if (
         isinstance(page_count, bool) or not isinstance(page_count, int)
         or not 1 <= page_count <= MAX_PAGES
         or isinstance(extracted_page_count, bool) or not isinstance(extracted_page_count, int)
         or not 0 <= extracted_page_count <= page_count
         or not isinstance(text, str) or len(text) > MAX_EXTRACTED_TEXT_CHARS
-        or len(text.encode("utf-8")) > 1_600_000
+        or text_byte_count > 1_600_000
         or isinstance(text_char_count, bool) or not isinstance(text_char_count, int)
         or text_char_count != len(text)
         or not isinstance(truncated, bool)

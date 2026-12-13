@@ -134,13 +134,16 @@ def test_worker_insert_requires_active_linked_job(postgres_test_runner):
         )
 
         # A worker cannot persist a parser "success" state or arbitrary import outcome.
+        invalid_job_id, invalid_object_id = await _create_active_job(
+            session_factory, user_id, "pdf-result-invalid-output"
+        )
         invalid_id = uuid.uuid4()
         with pytest.raises(Exception):
             await _worker_insert_result(
                 session_factory,
                 user_id,
-                job_id,
-                object_id,
+                invalid_job_id,
+                invalid_object_id,
                 invalid_id,
                 output='{"schema_version":1,"status":"success"}',
             )

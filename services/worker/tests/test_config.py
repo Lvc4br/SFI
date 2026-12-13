@@ -84,7 +84,6 @@ def test_worker_accepts_https_storage_endpoint_in_production(monkeypatch):
     assert settings.storage_bucket == "private-documents"
 
 
-
 def test_pdf_sandbox_settings_are_optional_and_bounded(monkeypatch):
     monkeypatch.setenv("SFI_WORKER_DATABASE_URL", "postgresql://worker:secret@db/sfi")
     settings = WorkerSettings.from_env()

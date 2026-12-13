@@ -366,6 +366,36 @@ Execuções pós-merge do commit de referência:
 - CI: https://github.com/Lvc4br/SFI/actions/runs/49173284659.
 - CodeQL: https://github.com/Lvc4br/SFI/actions/runs/49173284677.
 
-A única PR aberta identificada continua sendo #25, Draft, na cadeia experimental SQLite e fora da base `main`. Issues abertas: #22, #24, #27, #47 e #156.
+No snapshot do merge da PR #182, a única PR aberta era #25, Draft, na cadeia experimental SQLite e fora da base `main`. Após esse snapshot, as PRs #184 (teste PostgreSQL de limpeza) e #185 (runbook Vercel) também foram integradas. Issues abertas: #22, #24, #27, #47 e #156.
 
 A V1.0.0 permanece bloqueada por staging e hospedagem não homologados, CIDRs/proxy oficiais, SMTP real, proteção administrativa da branch principal e homologação Desktop/backup/restore em Windows real. Nenhum ambiente de produção ou dado financeiro real foi alterado.
+
+
+## 21. Verificação pós-PRs #184 e #185 — 13/12/2026
+
+**Commit de referência:** `d6b1b7a3527f77ef7cc1e2b0945340e4995a6d73`  
+**Branch:** `main`
+
+### Rate limit PostgreSQL — PR #184
+
+- Adicionado teste de regressão PostgreSQL para limpeza de buckets expirados.
+- O teste executa `enforce_rate_limit` com o papel runtime da CI, incluindo o caminho de advisory transaction lock.
+- Confirma que o bucket expirado é removido e o bucket da janela atual permanece.
+- CI, Browser Session E2E e CodeQL passaram na PR antes do merge.
+- PR #182 já havia adicionado a cobertura SQLite equivalente.
+- A limpeza está coberta em ambos os dialetos; staging ainda precisa confirmar volume, custo e comportamento do proxy/edge.
+
+### Runbook Vercel — PR #185
+
+- Documentado o bloqueio de integração GitHub do Vercel para o repositório SFI.
+- Runbook agora exige autorização da integração, vínculo Git do repositório, Preview ligado ao SHA da PR e isolamento de API, Neon, storage, SMTP e secrets.
+- CI, Browser Session E2E e CodeQL passaram antes do merge.
+- Nenhum projeto Vercel ou deployment foi criado nesta execução.
+
+### Estado após as integrações
+
+- PRs #180, #181, #182, #183, #184 e #185 integradas.
+- Única PR aberta: #25, Draft, branch experimental SQLite baseada fora da main.
+- Issues abertas: #22 (homologação Desktop), #24 (backup SQLite), #27 (snapshots Desktop), #47 (proxy/staging) e #156 (proteção de main).
+- A V1.0.0 continua bloqueada por homologação operacional externa e decisão/validação Desktop.
+- Nenhum deploy, migration em produção, alteração de secrets, alteração de dados financeiros reais ou publicação de release foi executado.

@@ -6,6 +6,7 @@ import uuid
 from datetime import UTC, datetime
 
 import boto3
+from botocore.config import Config as BotoConfig
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -62,7 +63,6 @@ async def get_job(
     if job is None:
         raise HTTPException(status_code=404, detail="Tarefa não encontrada.")
     return WorkerJobStatus.model_validate(job)
-
 
 
 @router.get(
@@ -122,7 +122,6 @@ async def review_pdf_extraction_result(
     await session.commit()
     await session.refresh(result)
     return PdfExtractionResultResponse.model_validate(result)
-
 
 
 @router.post(
@@ -204,6 +203,11 @@ async def submit_pdf_extraction(
 
     storage = boto3.client(
         "s3",
+        config=BotoConfig(
+            connect_timeout=5,
+            read_timeout=20,
+            retries={"max_attempts": 2, "mode": "standard"},
+        ),
         endpoint_url=settings.storage_endpoint_url,
         region_name=settings.storage_region,
         aws_access_key_id=settings.storage_access_key_id,

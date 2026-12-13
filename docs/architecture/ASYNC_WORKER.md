@@ -58,6 +58,7 @@ Campos mínimos planejados:
 - [x] Upload privado idempotente e submissão de tarefa — PR #144.
 - [x] Handler worker que conecta storage, sandbox e persistência — PR #143.
 - [x] Interface de upload e revisão, protegida por feature flag desabilitada — PR #145.
+- [x] Extração conservadora de candidatos e importação selecionada para `bank_statement_entries` — PR #146; não cria transações nem altera saldos.
 - [ ] Homologação ponta a ponta, build/testes, configuração do bucket/lifecycle, deploy e ativação controlada.
 
 Os itens marcados como implementados estão em PRs abertas e empilhadas; não significam que o código já esteja na `main` ou validado em produção.
@@ -65,9 +66,9 @@ Os itens marcados como implementados estão em PRs abertas e empilhadas; não si
 ## Dependências e provisionamento
 
 - #133 → #137/#138 → #142/#143.
-- #135 → #141 → #144.
+- #135 → #141 → #144 → #146.
 - #136 → #145.
-- O handler #143 depende também da tabela/RLS de #141 e do serviço #142.
+- O handler #143 depende também da tabela/RLS de #141 e do serviço #142. A etapa de candidatos #146 depende do upload/revisão #144.
 - O upload #144 define expiração lógica de 30 dias; a limpeza horária com RLS/DELETE restrito está em #141/#143. O lifecycle real do bucket continua como backstop obrigatório, inclusive para órfãos sem linha no banco.
 - O script `provision-worker-role.sql` concede membership a `CURRENT_USER`. O ambiente deve também executar, como owner, `GRANT sfi_worker TO <login_dedicado_do_worker>` para o login real usado em `SFI_DATABASE_URL`; não presumir que o login da API ou o owner seja o worker.
 - CI/CD está temporariamente suspenso por falta de créditos. Não disparar Actions até a franquia voltar. Nenhuma migration foi executada em Neon/produção; nenhum bucket real foi acessado; nenhum deploy foi feito.

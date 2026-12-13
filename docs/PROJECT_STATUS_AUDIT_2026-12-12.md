@@ -272,3 +272,51 @@ As PRs continuam abertas e empilhadas; nenhuma foi integrada à `main` nesta atu
 ### Privacidade — complemento
 
 A exportação agora inclui tarefas PDF, metadados dos objetos privados, resultados extraídos, importações e linhas de extrato. Payloads internos, object keys, idempotency keys, lease tokens e dados de lock são omitidos. O JSON não inclui os bytes do PDF original. A exclusão integral de conta/dados e a remoção coordenada dos objetos continuam pendentes.
+
+
+---
+
+## Correção de estado — 13/12/2026 (após integração do parser e da revisão Web)
+
+Esta seção substitui as afirmações anteriores deste relatório sobre quais PRs já chegaram à `main`.
+
+### Integrações confirmadas na `main`
+
+- **#133** — runtime assíncrono independente do worker PostgreSQL.
+- **#135** — API de consulta de jobs e fundação de storage privado.
+- **#136** — melhorias do painel e sistema de experiência visual.
+- **#140** — serialização de estornos concorrentes.
+- **#148** — integração do parser PDF limitado, serviço sandbox isolado, cliente autenticado e handler do worker.
+- **#151** — interface de revisão PDF integrada à conciliação, com feature flag do frontend desligada por padrão.
+
+A integração #148 trouxe para a `main` o trabalho que antes estava distribuído nas branches #137, #138, #142 e #143. Essas PRs de origem foram fechadas após integração nas branches intermediárias; a confirmação da entrega principal é a PR #148, não o estado isolado dessas PRs antigas.
+
+A PR #151 passou CI, Browser Session E2E e CodeQL no SHA integrado antes do squash merge. Isso valida build e testes automatizados daquela alteração, não o fluxo PDF completo em infraestrutura real.
+
+### Trabalho ainda não integrado
+
+- **#149** — persistência dos resultados de extração, políticas RLS e revisão humana. A homologação PostgreSQL ainda está sendo corrigida.
+- **#144** — endpoint de upload privado e criação idempotente de jobs; depende da persistência.
+- **#146** — extração conservadora de candidatos e importação selecionada para `bank_statement_entries`; depende do upload e da persistência.
+- **#141** — branch-base da implementação de persistência; está empilhada e não deve ser confundida com a integração #149.
+- **#134** — este relatório/roadmap permanece em revisão documental.
+
+### Segurança e feature flags
+
+- A interface Web integrada mantém `VITE_PDF_IMPORT_ENABLED=false` por padrão.
+- A branch de upload acrescenta a proteção de backend `SFI_PDF_IMPORT_ENABLED=false` por padrão; o endpoint deve responder indisponível enquanto a flag não for explicitamente habilitada.
+- O upload continua limitado a 2 MiB nesta primeira entrega.
+- PDF digitalizado, criptografado ou sem texto extraível não recebe OCR automático.
+- A confirmação humana continua obrigatória; a importação não deve criar transações nem alterar saldos diretamente.
+
+### Bloqueio de homologação identificado
+
+Os testes PostgreSQL do cleanup de objetos privados expirados ainda precisam demonstrar que o worker pode atualizar somente `deleted_at` quando o objeto expirou e não está associado a job pendente, sem tornar objetos excluídos visíveis novamente. A suíte está sendo ajustada para distinguir elegibilidade, autorização RLS e visibilidade após a atualização. Não aprovar a migration nem integrar a persistência enquanto esse teste e a suíte PostgreSQL completa não passarem.
+
+### Estado real da release
+
+- O núcleo financeiro e a fundação do worker/parser estão na `main`.
+- A interface de revisão PDF está na `main`, mas desligada.
+- Persistência, upload e importação de candidatos ainda dependem de integração e validação.
+- Nenhuma migration foi aplicada em Neon/produção; nenhum bucket real foi acessado; nenhum deploy ou ativação de feature flag foi feito.
+- A versão 1.0.0 ainda não está homologada. Além do fluxo PDF, continuam necessários staging reproduzível, configuração de IAM/lifecycle, login dedicado do worker, backup/restore demonstrado, exclusão integral de dados, monitoramento, rollback e validação dos clientes/plataformas efetivamente incluídos no escopo de release.

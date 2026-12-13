@@ -263,3 +263,45 @@ Isso confirma a validação automatizada do commit atual. Não comprova staging,
 3. Preparar ambiente isolado de staging, credenciais de teste e dados sintéticos; só executar testes dependentes do provedor após provisionamento autorizado.
 4. Executar a homologação Windows de destino e anexar evidências redigidas antes de fechar #22/#24/#27.
 5. Publicar V1.0.0 somente após todos os gates acima serem demonstrados.
+
+
+## 18. Verificação pós-PR #178 — 13/12/2026
+
+**Commit de referência:** `7fb0821057821890d44fb696f6035dbcfb82b560`  
+**Branch:** `main`
+
+### CI e segurança automatizada
+
+A execução pós-merge terminou com sucesso:
+- CI: https://github.com/Lvc4br/SFI/actions/runs/49170831919 — success.
+- CodeQL: https://github.com/Lvc4br/SFI/actions/runs/49170831957 — success.
+
+A CI executou os jobs API (Ruff, pytest, migrations PostgreSQL, provisionamento de papéis de menor privilégio e verificação RLS), Web, Worker, PDF Parser e PDF Sandbox. A PR #178 também passou Browser Session E2E e CodeQL antes da integração.
+
+### PR #178 — cotações externas manual-first
+
+- Integrada por squash no commit de referência acima.
+- `persist_quote_observation` armazena observações externas sem modificar `InvestmentPosition`, `PatrimonyItem` ou avaliações manuais.
+- Teste de regressão verifica que observação classificada como válida não altera preço, data, fonte ou timestamp da avaliação manual.
+- Documentação da fase 7.6 e do contrato de adaptadores foi atualizada: promoção futura depende de confirmação explícita e auditável, ainda não implementada.
+- Nenhum provedor externo foi aprovado ou habilitado; `SFI_QUOTE_ADAPTER_MODE` deve permanecer `disabled` em produção.
+
+### Estado das PRs e issues abertas
+
+- A única PR aberta identificada é #25, Draft, baseada em `fix/backup-automation-dpapi-integrity`, não em `main`. Não integrar a cadeia SQLite antiga em bloco: a arquitetura online-first/PostgreSQL continua sendo a referência. A proposta de snapshot é código experimental e não prova instalação, upgrade e restauração em Windows real.
+- Issues abertas confirmadas: #22 (homologação Desktop), #24 (backup SQLite), #27 (política de snapshots Desktop), #47 (staging/proxy/rate limit) e #156 (proteção de `main`).
+- A proteção de `main` continua sem configuração administrativa demonstrada. O conector atual não possui permissão administrativa para criar ruleset.
+- A issue #47 permanece bloqueada por staging real, CIDRs oficiais do edge/proxy e validação operacional. A tentativa anterior de provisionar staging Vercel falhou porque a integração GitHub não está instalada no time.
+- A homologação Desktop depende de máquina Windows de destino e dados sintéticos. O build automatizado não equivale a instalação/upgrade/restore real.
+
+### Critérios de release ainda não satisfeitos
+
+- Staging reproduzível com banco, storage, SMTP e secrets segregados.
+- API hospedada executando com `sfi_runtime` e isolamento multi-tenant validado no ambiente.
+- Proxy confiável, CIDRs oficiais e rate limit testados no edge real.
+- Backup e restauração demonstrados em ambiente isolado.
+- SMTP, observabilidade, alertas, retenção e recuperação operacional homologados.
+- Decisão explícita sobre escopo e homologação Desktop/Mobile.
+- Ruleset da branch `main` ativo e testado.
+
+Nenhum deploy, migration em produção, alteração de secrets, alteração de dados financeiros reais ou publicação de release foi executado. A V1.0.0 continua bloqueada pelos gates operacionais acima.

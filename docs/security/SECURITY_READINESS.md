@@ -1,6 +1,6 @@
 # SFI — prontidão de segurança
 
-**Última verificação:** 30/11/2026 — auditoria do Neon `sfi-development/development` e integração das PRs #41 e #59 na `main`. CI, Browser Session E2E e CodeQL passaram no head integrado da PR #59.  
+**Última verificação de código/CI:** 13/12/2026 — main `7fb0821057821890d44fb696f6035dbcfb82b560`; CI pós-merge e CodeQL passaram. PR #178 tornou observações externas de cotação manual-first, sem mutação automática de avaliações. **A verificação operacional de hospedagem/Neon continua sendo a registrada abaixo e não foi repetida nesta execução.**  
 **Escopo:** desenvolvimento exclusivamente; produção não foi alterada.
 
 Este documento separa controles encontrados no código de controles apenas planejados. A existência de uma diretriz arquitetural não significa que ela esteja implantada.

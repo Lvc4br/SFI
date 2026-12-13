@@ -1,0 +1,134 @@
+# Auditoria de estado e prontidão de release — SFI
+
+**Data:** 13/12/2026  
+**Branch de referência:** main  
+**Commit de referência:** b02d71870f0ddf8e529a8966630c573232d76a59  
+**Escopo:** estado integrado, PRs antigas, arquitetura, segurança, operação e critérios da V1.0.0.
+
+> Esta auditoria distingue código presente na main, código apenas em PR e validação automatizada. CI verde não comprova, sozinha, operação real, segurança operacional ou homologação de usuário.
+
+## 1. Resumo executivo
+
+O SFI possui uma base Web/API substancial e módulos de finanças pessoais, compras, estoque, documentos fiscais, conciliação, economia e investimentos informativos. A main tem testes automatizados recentes aprovados, incluindo API, Web, Worker, parser PDF e sandbox PDF.
+
+**Estado: desenvolvimento avançado; não está liberado como V1.0.0, beta público ou produção.**
+
+Principais bloqueios:
+- homologação operacional em staging;
+- backup e restauração demonstrados de ponta a ponta;
+- validação real do isolamento multiusuário com papel runtime;
+- configuração de proxy confiável/rate limit no ambiente hospedado;
+- SMTP, observabilidade, alertas e política de retenção/exclusão;
+- conclusão do cliente Desktop online-first e Mobile, caso estejam no escopo da primeira release;
+- auditoria de concorrência e consistência financeira;
+- proteção da branch principal e processo de release/rollback.
+
+## 2. Main e CI
+
+Commit atual auditado: b02d71870f0ddf8e529a8966630c573232d76a59.
+
+Os seis check-runs desse commit terminaram com sucesso:
+- API;
+- Worker;
+- PDF Parser;
+- PDF Sandbox;
+- Web;
+- análise Python/TypeScript.
+
+Isso valida os workflows executados nesse commit, não substitui staging, teste manual, homologação Windows ou teste de recuperação.
+
+A branch main foi consultada como protected=false. Antes de uma release, configurar proteção para exigir checks apropriados, impedir force-push e evitar integração sem revisão. Definir os nomes exatos dos checks obrigatórios e testar o fluxo de manutenção antes de ativar a regra.
+
+## 3. Capacidades presentes na main
+
+Com base na auditoria anterior e na inspeção do código/documentação atual:
+- autenticação, sessão, proteção CSRF e gestão de refresh/revogação;
+- contas, categorias, receitas, despesas, saldos, dashboard e histórico;
+- orçamento, transferências, estornos e recorrências;
+- cartões, compras parceladas, faturas e pagamentos;
+- importação CSV e conciliação assistida;
+- importação OFX integrada pela PR #126, com idempotência e revisão humana;
+- ingestão de NF-e/NFC-e XML com revisão humana;
+- listas de compras, catálogo, variantes, histórico de preços e estoque doméstico;
+- indicadores econômicos e carteira informativa manual;
+- endpoints e infraestrutura de jobs, resultados e revisão de extração PDF;
+- upload de extrato PDF protegido por feature flag.
+
+### Limites importantes
+- O SFI não movimenta dinheiro nem executa ordens em corretoras.
+- Sugestões e importações bancárias devem permanecer pendentes até revisão/confirmação humana.
+- Não há provedor de cotação externa aprovado para produção.
+- OCR/PDF escaneado, layouts bancários específicos e outros formatos fiscais não devem ser considerados completos sem implementação e homologação.
+- A presença de endpoints de PDF não significa que o fluxo completo esteja habilitado ou aprovado.
+
+## 4. Importação PDF — estado de segurança
+
+A PR #154 foi integrada à main. O endpoint de upload exige SFI_PDF_IMPORT_ENABLED=true; o padrão é false. Sem habilitação, o upload responde 404. A flag não deve ser ativada antes de storage privado, lifecycle/expiração, limpeza de órfãos, worker/sandbox e revisão de segurança estarem aprovados.
+
+A PR #151 transplantou componentes de interface de revisão para a main. As PRs #144 e #146 permanecem abertas, antigas/empilhadas e não foram integradas. O fluxo de extração, revisão e importação de candidatos precisa de uma validação integrada atualizada antes de qualquer ativação.
+
+## 5. PRs antigas e arquitetura
+
+### PR #16 — MVP Web inicial
+Fechada como supersedida. Comparação atual: 85 commits exclusivos, 414 commits atrás de main, diff de 29 arquivos. A main evoluiu além desse recorte. A branch continua preservada; não houve exclusão de commits.
+
+### PR #17 — pivot Desktop local-first
+Fechada por incompatibilidade com a arquitetura vigente. A branch antiga implementa pivot local-first com SQLite como fonte de verdade/sidecar. A arquitetura documentada na main define Neon PostgreSQL como fonte central, API FastAPI como autoridade e Desktop online-first com armazenamento offline isolado e sincronização explícita. A PR tinha CI verde no seu próprio head, mas isso não demonstra compatibilidade com a main atual.
+
+Comparação atual: 855 commits exclusivos no ramo antigo, 414 commits atrás de main, diff de 169 arquivos. A branch permanece preservada. Componentes compatíveis (UI, instalador, hardening) podem ser portados individualmente em PRs novas, após adaptação aos contratos atuais de API, sessão, CSRF e sincronização.
+
+### PR #18
+Marcada como merged na cadeia antiga. Sua integração histórica não altera a decisão arquitetural acima.
+
+### PR #126 — OFX
+Integrada à main. A falha de timezone descrita em auditoria anterior foi resolvida antes do merge. A importação mantém os lançamentos pendentes para conciliação humana e não altera automaticamente o ledger/saldo.
+
+## 6. Pendências financeiras e de segurança
+
+Priorizar:
+1. Testes de isolamento real entre dois tenants usando PostgreSQL e papel sfi_runtime sem BYPASSRLS (issue #46).
+2. Testes operacionais de rate limit, cadeia de proxies, headers malformados e concorrência (issue #47).
+3. Concorrência/idempotência em pagamentos de faturas, transferências, recorrências e estornos.
+4. Consistência temporal dos estornos em resumos e relatórios históricos.
+5. Equivalência do cálculo de saldo entre consulta, arquivamento e lançamentos.
+6. Validação de timezone, moeda, precisão Decimal e limites de período.
+7. Testes de restauração e backup íntegro antes de migrations.
+
+Não tratar testes sequenciais SQLite como prova de concorrência PostgreSQL. Não aplicar migrations em Neon de produção durante esta fase de auditoria.
+
+## 7. Operação e plataformas
+
+### Web/API
+- Criar staging reproduzível com segredos fora do repositório.
+- Executar API hospedada com papel de privilégio mínimo.
+- Validar TLS, CORS, CSP, proxy confiável e rate limit.
+- Configurar SMTP real e testar recuperação de senha.
+- Adicionar observabilidade, logs redigidos, alertas e runbook de incidentes.
+
+### Desktop
+A arquitetura alvo é Desktop online-first compatível com a API central. Falta cliente empacotado e homologado contra autenticação real (cookies, CSRF, refresh, logout, revogação), atualização segura, assinatura, armazenamento offline e sincronização sem sobrescrita silenciosa.
+
+### Mobile
+Se incluído na promessa da V1.0.0, faltam cliente, armazenamento seguro, autenticação, sincronização e testes reais. Caso não seja possível homologar, excluir explicitamente Mobile do escopo da V1.0.0.
+
+## 8. Critérios mínimos de V1.0.0
+
+- [ ] Escopo da release por plataforma definido e documentado.
+- [ ] Todas as jornadas essenciais incluídas têm critérios de aceite e testes.
+- [ ] Nenhum bug crítico/alto conhecido em autenticação, isolamento, dinheiro, importação ou recuperação.
+- [ ] Testes PostgreSQL/RLS com papel runtime e dois usuários aprovados.
+- [ ] Rate limit e proxy confiável validados no ambiente real.
+- [ ] Staging reproduzível e smoke tests aprovados.
+- [ ] Backup e restauração demonstrados, com integridade verificada.
+- [ ] SMTP, observabilidade, alertas, logs redigidos e runbook validados.
+- [ ] Políticas de retenção, exportação e exclusão testadas.
+- [ ] Desktop/Mobile homologados se estiverem no escopo anunciado.
+- [ ] Acessibilidade, desempenho, segurança e documentação revisados.
+- [ ] Release assinada, atualização/rollback e suporte documentados.
+- [ ] Branch principal protegida e workflow de release testado.
+
+## 9. Decisão de execução
+
+O caminho de menor risco não é mesclar branches antigas em bloco. É manter a arquitetura vigente da main, fechar os bloqueios P0, portar seletivamente correções exclusivas com testes atuais e homologar o produto integrado.
+
+Nenhum deploy, seed, migration em produção ou operação com dados financeiros reais foi executado nesta auditoria.

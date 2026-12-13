@@ -32,7 +32,7 @@ def _parse_date(raw: str, timezone: ZoneInfo) -> datetime:
         parsed = date.fromisoformat(value)
     else:
         normalized = value.replace("-", "/")
-        day, month, year = normalized.split("/")
+        year = normalized.rsplit("/", 1)[-1]
         if len(year) == 2:
             parsed = datetime.strptime(normalized, "%d/%m/%y").date()
         else:

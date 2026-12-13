@@ -6,8 +6,8 @@ These are templates only. They are not applied to any bucket or cloud account by
 
 - Enable S3 Block Public Access at account and bucket level.
 - Enable bucket-owner-enforced object ownership; do not use ACLs.
-- Require TLS for all requests.
-- Require SSE-S3 AES256 for uploads to `users/*`.
+- Apply `bucket-policy.json` to deny non-TLS requests and uploads to `users/*` without SSE-S3 AES256.
+- Enable Block Public Access at account and bucket level; the bucket policy does not replace this control.
 - Apply `lifecycle.json` to the private bucket. Current API metadata sets a logical expiry at 30 days; the worker cleanup marks expired rows after successful `DeleteObject`. Lifecycle is the backstop for storage objects with no corresponding database row.
 - If bucket versioning is enabled, the lifecycle rule also expires noncurrent versions after 30 days.
 - Restrict network access to the private storage endpoint where the provider supports it.

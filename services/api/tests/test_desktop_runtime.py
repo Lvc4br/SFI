@@ -231,3 +231,99 @@ def test_prune_migration_snapshots_keeps_newest_five(tmp_path: Path):
     _prune_migration_snapshots(directory, keep=5)
     remaining = sorted(path.name for path in directory.glob("pre-upgrade-*.sqlite3"))
     assert remaining == [f"pre-upgrade-{index}.sqlite3" for index in range(2, 7)]
+
+
+def test_migration_snapshot_is_skipped_when_database_is_at_head(tmp_path: Path, monkeypatch):
+    import sqlite3
+
+    from alembic.script import ScriptDirectory
+    from sfi_api.desktop_runtime import _migration_upgrade_pending
+
+    database = tmp_path / "current.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
+        connection.execute("INSERT INTO alembic_version VALUES ('head-revision')")
+
+    class Script:
+        def get_heads(self):
+            return ["head-revision"]
+
+        def get_revision(self, revision):
+            return object() if revision == "head-revision" else None
+
+    monkeypatch.setattr(ScriptDirectory, "from_config", lambda config: Script())
+    assert _migration_upgrade_pending(database, object()) is False
+
+
+def test_migration_snapshot_is_required_for_pending_or_unversioned_database(
+    tmp_path: Path, monkeypatch
+):
+    import sqlite3
+
+    from alembic.script import ScriptDirectory
+    from sfi_api.desktop_runtime import _migration_upgrade_pending
+
+    class Script:
+        def get_heads(self):
+            return ["head-revision"]
+
+        def get_revision(self, revision):
+            return object() if revision == "old-revision" else None
+
+    monkeypatch.setattr(ScriptDirectory, "from_config", lambda config: Script())
+
+    pending = tmp_path / "pending.sqlite3"
+    with sqlite3.connect(pending) as connection:
+        connection.execute("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
+        connection.execute("INSERT INTO alembic_version VALUES ('old-revision')")
+    assert _migration_upgrade_pending(pending, object()) is True
+
+    unversioned = tmp_path / "unversioned.sqlite3"
+    with sqlite3.connect(unversioned) as connection:
+        connection.execute("CREATE TABLE legacy_data (value TEXT)")
+    assert _migration_upgrade_pending(unversioned, object()) is True
+
+    assert _migration_upgrade_pending(tmp_path / "not-created.sqlite3", object()) is False
+
+
+def test_migration_snapshot_fails_closed_for_unknown_or_multiple_revisions(
+    tmp_path: Path, monkeypatch
+):
+    import sqlite3
+
+    from alembic.script import ScriptDirectory
+    from sfi_api.desktop_runtime import _migration_upgrade_pending
+
+    class Script:
+        def __init__(self, heads):
+            self.heads = heads
+
+        def get_heads(self):
+            return self.heads
+
+        def get_revision(self, revision):
+            return object() if revision == "known-revision" else None
+
+    monkeypatch.setattr(
+        ScriptDirectory, "from_config", lambda config: Script(["head-revision"])
+    )
+    unknown = tmp_path / "unknown.sqlite3"
+    with sqlite3.connect(unknown) as connection:
+        connection.execute("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
+        connection.execute("INSERT INTO alembic_version VALUES ('missing-revision')")
+    with pytest.raises(RuntimeError, match="não existe"):
+        _migration_upgrade_pending(unknown, object())
+
+    multiple = tmp_path / "multiple.sqlite3"
+    with sqlite3.connect(multiple) as connection:
+        connection.execute("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
+        connection.execute("INSERT INTO alembic_version VALUES ('known-revision')")
+        connection.execute("INSERT INTO alembic_version VALUES ('known-revision')")
+    with pytest.raises(RuntimeError, match="múltiplas revisões"):
+        _migration_upgrade_pending(multiple, object())
+
+    monkeypatch.setattr(
+        ScriptDirectory, "from_config", lambda config: Script(["head-a", "head-b"])
+    )
+    with pytest.raises(RuntimeError, match="única head"):
+        _migration_upgrade_pending(multiple, object())

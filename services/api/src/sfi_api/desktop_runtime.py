@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ctypes
+from contextlib import closing
 import hashlib
 import struct
 from ctypes import wintypes
@@ -229,11 +230,11 @@ def _create_pre_migration_snapshot(database_path: Path, backup_dir: Path) -> Pat
     temporary = destination.with_suffix(".sqlite3.tmp")
 
     try:
-        with sqlite3.connect(database_path) as source:
+        with closing(sqlite3.connect(database_path)) as source:
             source_check = source.execute("PRAGMA integrity_check").fetchone()
             if not source_check or source_check[0] != "ok":
                 raise RuntimeError("O banco SQLite atual falhou no integrity_check.")
-            with sqlite3.connect(temporary) as target:
+            with closing(sqlite3.connect(temporary)) as target:
                 source.backup(target)
                 target_check = target.execute("PRAGMA integrity_check").fetchone()
                 if not target_check or target_check[0] != "ok":

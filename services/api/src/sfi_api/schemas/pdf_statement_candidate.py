@@ -5,7 +5,6 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-
 CandidateId = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 

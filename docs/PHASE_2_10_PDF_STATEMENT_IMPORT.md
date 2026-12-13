@@ -94,7 +94,7 @@ Foi implementado em uma branch empilhada sobre a PR #141 o endpoint `POST /api/v
 - repetição com mesma chave e mesmo conteúdo retorna o job existente; chave reutilizada com conteúdo diferente retorna conflito;
 - em falha de integridade concorrente, tenta remover o objeto órfão; em resultado ambíguo de commit, preserva o objeto para não quebrar uma tarefa que talvez tenha sido confirmada.
 
-O endpoint ainda não está na branch principal, não foi testado nem conectado ao frontend. A política de lifecycle do bucket deve remover o prefixo `users/` após 30 dias e ainda precisa ser configurada/validada; a expiração no banco bloqueia novas leituras depois desse prazo. A rotina de limpeza de objetos órfãos e o fluxo completo de revisão continuam pendentes. Não há deploy ou acesso a bucket real.
+O endpoint e a interface de upload/revisão estão nas PRs #144/#145; candidatos e importação assistida estão na #146. Nada disso está na `main` ou implantado. `SFI_PDF_IMPORT_ENABLED=false` e `VITE_PDF_IMPORT_ENABLED=false` por padrão; ambas as flags devem permanecer desligadas até homologação. A limpeza horária de objetos expirados está em #141/#143; objetos órfãos sem linha no banco dependem do lifecycle de 30 dias, ainda não aplicado. Não houve testes de integração, deploy ou acesso a bucket real.
 
 
 ## Continuidade — candidatos de conciliação a partir do texto aceito

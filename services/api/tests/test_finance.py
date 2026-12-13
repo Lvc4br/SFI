@@ -1086,9 +1086,9 @@ def test_monthly_budget_isolates_currency_and_keeps_exact_over_limit_values(clie
 
 
 @settings(max_examples=8, deadline=None)
-@given(cents=st.integers(min_value=1, max_value=50_000))
-def test_property_transaction_reversal_preserves_account_balance(client, cents):
-    token = register(client, f"finance-property-{cents}@example.com")
+@given(cents=st.integers(min_value=1, max_value=50_000), nonce=st.uuids())
+def test_property_transaction_reversal_preserves_account_balance(client, cents, nonce):
+    token = register(client, f"finance-property-{nonce.hex}@example.com")
     headers = {"Authorization": f"Bearer {token}"}
     account = client.post(
         "/api/v1/finance/accounts",
@@ -1110,14 +1110,14 @@ def test_property_transaction_reversal_preserves_account_balance(client, cents):
             "amount": amount,
             "description": "Despesa gerada por propriedade",
             "occurred_at": datetime.now(UTC).isoformat(),
-            "idempotency_key": f"property-expense-{cents:05d}-001",
+            "idempotency_key": f"property-expense-{nonce.hex}",
         },
     )
     assert transaction.status_code == 201
     reversal = client.post(
         f"/api/v1/finance/transactions/{transaction.json()['id']}/reverse",
         headers=headers,
-        params={"idempotency_key": f"property-reversal-{cents:05d}-001"},
+        params={"idempotency_key": f"property-reversal-{nonce.hex}"},
     )
     assert reversal.status_code == 201
     balance = client.get(

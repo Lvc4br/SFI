@@ -115,3 +115,8 @@ Esta etapa é conservadora e não substitui perfis específicos de cada banco. A
 ## Portabilidade de dados
 
 A exportação de privacidade inclui tarefas PDF, metadados de objetos privados, resultados extraídos, importações de extrato e linhas de conciliação. Segredos de storage, object keys, payloads internos, idempotency keys e lease tokens são omitidos. O conteúdo extraído continua disponível no export do titular.
+
+
+## Ponto pendente de privacidade
+
+A exportação de dados está coberta; o fluxo de solicitação e execução de exclusão integral da conta/dados e a remoção coordenada dos objetos privados ainda não estão implementados. Não anunciar conformidade completa de exclusão/retention até existir fluxo autenticado, confirmação explícita, auditoria e validação de exclusão no storage.

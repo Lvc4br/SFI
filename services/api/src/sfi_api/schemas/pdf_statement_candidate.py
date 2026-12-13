@@ -1,9 +1,12 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
+
+
+CandidateId = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
 class PdfStatementCandidate(BaseModel):
@@ -18,4 +21,4 @@ class PdfStatementCandidate(BaseModel):
 
 class PdfExtractionImportRequest(BaseModel):
     account_id: uuid.UUID
-    candidate_ids: list[str] = Field(min_length=1, max_length=5000)
+    candidate_ids: list[CandidateId] = Field(min_length=1, max_length=5000)

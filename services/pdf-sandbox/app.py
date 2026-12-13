@@ -82,7 +82,12 @@ def _validate_parser_output(raw: bytes) -> dict:
         value = json.loads(raw)
     except (UnicodeDecodeError, json.JSONDecodeError):
         raise HTTPException(status_code=502, detail="parser_output_invalid_json") from None
-    if not isinstance(value, dict) or value.get("schema_version") != 1:
+    if (
+        not isinstance(value, dict)
+        or isinstance(value.get("schema_version"), bool)
+        or not isinstance(value.get("schema_version"), int)
+        or value["schema_version"] != 1
+    ):
         raise HTTPException(status_code=502, detail="parser_schema_version_invalid")
 
     if value.get("status") == "rejected":

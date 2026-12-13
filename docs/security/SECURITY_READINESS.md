@@ -1,6 +1,6 @@
 # SFI — prontidão de segurança
 
-**Última verificação de código/CI:** 13/12/2026 — main `7fb0821057821890d44fb696f6035dbcfb82b560`; CI pós-merge e CodeQL passaram. PR #178 tornou observações externas de cotação manual-first, sem mutação automática de avaliações. **A verificação operacional de hospedagem/Neon continua sendo a registrada abaixo e não foi repetida nesta execução.**  
+**Última verificação de código/CI:** 13/12/2026 — main `4cfdad42acc67fcf22b641a1f825ef16074f374c`. PR #178 tornou observações externas de cotação manual-first; PR #180 ampliou a exportação autenticada para os módulos financeiros e operacionais pertencentes ao usuário. CI, Browser Session E2E e CodeQL da PR #180 passaram antes do merge. As execuções pós-merge estão registradas na auditoria de projeto. **A verificação operacional de hospedagem/Neon continua sendo a registrada abaixo e não foi repetida nesta execução.**  
 **Escopo:** desenvolvimento exclusivamente; produção não foi alterada.
 
 Este documento separa controles encontrados no código de controles apenas planejados. A existência de uma diretriz arquitetural não significa que ela esteja implantada.
@@ -21,7 +21,7 @@ Este documento separa controles encontrados no código de controles apenas plane
 | Rate limiting da API | Implementado e testado em CI; configuração de hospedagem pendente | `rate_limit_buckets` existe no Neon de desenvolvimento; testes PostgreSQL concorrentes aprovados (12 tentativas: 10 respostas 401 e 2 respostas 429 com `Retry-After`). Falta validar IP real e edge no provedor final. |
 | IP atrás de proxy | Implementado na `main` | PR #59 integrou IP/CIDR confiável e ignora `X-Forwarded-For` quando o peer não é confiável. Falta configurar e testar os CIDRs reais da hospedagem. |
 | Recuperação de senha | Parcial | Token aleatório armazenado como hash, uso único, validade de 30 minutos e revogação de sessões. Falta configurar e testar entrega SMTP real. |
-| Exportação e exclusão de dados | Parcial | `GET /api/v1/privacy/export` entrega JSON autenticado e limitado ao usuário; exclusão de conta e retenção ainda pendentes. |
+| Exportação e exclusão de dados | Parcial | `GET /api/v1/privacy/export` entrega JSON versionado 1.1 com coleções dos módulos financeiros, investimentos, catálogo, despensa, documentos fiscais e conciliação, filtradas por usuário; exclusão de conta e retenção ainda pendentes. |
 | Armazenamento de tokens no navegador | Implementado na `main` | PR #59 integrou access/refresh em cookies `HttpOnly`; frontend usa `credentials: include`, CSRF HMAC e validação de Origin. CI, Browser Session E2E e CodeQL passaram; o E2E confirma cookies HttpOnly, ausência de tokens em storage, refresh concorrente em duas abas, fallback sem Web Locks e logout. A topologia real de hospedagem ainda precisa ser validada. |
 | Dashboard visual | Implementado na `main` | PR #59 integrou indicadores de despesas por categoria e saldos por conta, usando o resumo da API, sem conversão de moedas ou alteração financeira. |
 | Cabeçalhos de segurança | Parcial | API envia nosniff, frame protection, referrer e permissions policy; em produção também CSP restritiva e HSTS. CSP do frontend e headers do host ainda precisam ser verificados. |
@@ -59,7 +59,7 @@ Este documento separa controles encontrados no código de controles apenas plane
 
 - Fluxo de recuperação com token de uso único, hash, validade curta, resposta genérica e revogação de sessões já implementado.
 - Configurar o provedor SMTP transacional e validar entrega, reputação, SPF/DKIM/DMARC e monitoramento fora da CI.
-- Exportação JSON autenticada já implementada, sem hashes de senha, tokens ou chaves internas.
+- Exportação JSON autenticada versão 1.1 integrada pela PR #180, com cobertura ampliada dos módulos e exclusão de campos operacionais internos; hashes de senha e tokens não são exportados.
 - Implementar exclusão com regras de retenção, auditoria e tratamento de registros financeiros que precisem ser preservados.
 
 ### 5. Hospedagem e operação

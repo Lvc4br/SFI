@@ -610,3 +610,39 @@ def test_password_reset_rate_limit_blocks_repeated_invalid_tokens(client):
     blocked = client.post("/api/v1/auth/password/reset", json=payload)
     assert blocked.status_code == 429
     assert int(blocked.headers["retry-after"]) > 0
+
+
+
+def test_login_ip_rate_limit_aggregates_distinct_emails(client):
+    for index in range(30):
+        response = client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": f"ip-limit-{index}@example.com",
+                "password": "SenhaIncorreta123",
+            },
+        )
+        assert response.status_code == 401
+
+    blocked = client.post(
+        "/api/v1/auth/login",
+        json={"email": "ip-limit-final@example.com", "password": "SenhaIncorreta123"},
+    )
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0
+
+
+def test_password_forgot_ip_rate_limit_aggregates_distinct_emails(client):
+    for index in range(10):
+        response = client.post(
+            "/api/v1/auth/password/forgot",
+            json={"email": f"forgot-ip-limit-{index}@example.com"},
+        )
+        assert response.status_code == 202
+
+    blocked = client.post(
+        "/api/v1/auth/password/forgot",
+        json={"email": "forgot-ip-limit-final@example.com"},
+    )
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0

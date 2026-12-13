@@ -8,6 +8,7 @@ import app as sandbox_app
 
 
 def configure(monkeypatch):
+    monkeypatch.setattr(sandbox_app.shutil, "which", lambda _name: "/usr/bin/docker")
     monkeypatch.setenv("SFI_PDF_SANDBOX_TOKEN", "t" * 48)
     monkeypatch.setenv(
         "SFI_PDF_PARSER_IMAGE",

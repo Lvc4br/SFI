@@ -358,6 +358,25 @@ def postgres_test_runner(monkeypatch):
                 app.dependency_overrides.clear()
                 await runtime_engine.dispose()
                 async with admin_engine.begin() as connection:
+                    has_private_objects = await connection.scalar(
+                        text("SELECT to_regclass('public.private_objects') IS NOT NULL")
+                    )
+                    if has_private_objects:
+                        for policy_name in (
+                            "sfi_worker_active_job_object_read",
+                            "sfi_worker_expired_object_cleanup_read",
+                            "sfi_worker_expired_object_cleanup_update",
+                        ):
+                            await connection.execute(
+                                text(f"DROP POLICY IF EXISTS {policy_name} ON private_objects")
+                            )
+                    has_pdf_results = await connection.scalar(
+                        text("SELECT to_regclass('public.pdf_extraction_results') IS NOT NULL")
+                    )
+                    if has_pdf_results:
+                        await connection.execute(
+                            text("DROP POLICY IF EXISTS sfi_worker_result_insert ON pdf_extraction_results")
+                        )
                     await connection.run_sync(Base.metadata.drop_all)
                 await admin_engine.dispose()
 

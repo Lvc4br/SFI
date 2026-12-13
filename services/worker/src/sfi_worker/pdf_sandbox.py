@@ -6,6 +6,7 @@ non-secret correlation metadata.
 """
 
 import asyncio
+import hashlib
 import json
 import urllib.error
 import urllib.request
@@ -138,6 +139,8 @@ class PdfSandboxClient:
             raise ValueError("PDF input is empty, oversized, or has an invalid signature.")
         if len(sha256) != 64 or any(char not in "0123456789abcdef" for char in sha256):
             raise ValueError("PDF checksum is invalid.")
+        if hashlib.sha256(content).hexdigest() != sha256:
+            raise ValueError("PDF checksum does not match the supplied content.")
         return await asyncio.to_thread(
             self._post,
             job_id=job_id,

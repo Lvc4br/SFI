@@ -177,12 +177,17 @@ async def test_closes_s3_body_after_bounded_read():
     content = b"%PDF-1.7\\nprivate"
     row = make_row(user_id, content)
 
-    class TrackedBody(FakeBody):
-        closed = False
+    class TrackedBody:
+        def __init__(self, value):
+            self.stream = io.BytesIO(value)
+            self.is_closed = False
+
+        def read(self, size=-1):
+            return self.stream.read(size)
 
         def close(self):
-            self.closed = True
-            super().close()
+            self.is_closed = True
+            self.stream.close()
 
     class TrackedS3(FakeS3):
         body = None
@@ -197,4 +202,4 @@ async def test_closes_s3_body_after_bounded_read():
 
     await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4())
 
-    assert s3.body.closed
+    assert s3.body.is_closed

@@ -216,3 +216,54 @@ O responsável pelo projeto informou que a franquia/tokens disponíveis para Git
 - Ao retorno dos créditos, executar a matriz completa de CI nos SHAs atuais antes de qualquer merge/release.
 
 Esta restrição é operacional e temporária; não significa perda do repositório, dos commits ou do código existente.
+
+
+---
+
+## Atualização de continuidade — 13/12/2026
+
+### PRs e trabalho em andamento
+
+- **#133 — Worker runtime:** pacote independente, fila PostgreSQL com leases/fencing, retry e leitor S3 privado. Script de provisionamento corrigido; grants para storage e resultados. A associação do papel `sfi_worker` ao login dedicado ainda precisa ser feita no ambiente.
+- **#137 — Parser PDF:** extração textual limitada, sem OCR, com imagem/container não privilegiado como base de execução.
+- **#138 — Cliente do sandbox:** chamada HTTPS com autenticação separada, redirects bloqueados, limites de bytes e validação estrita de resposta.
+- **#140 — Concorrência de estorno:** lock da transação original com `FOR UPDATE`; ainda requer teste PostgreSQL.
+- **#141 — Resultados e retenção:** migrations `0039_pdf_extraction_results` e `0040_private_object_expiry_cleanup`, RLS, revisão humana, exportação e templates de bucket/IAM/lifecycle.
+- **#142 — Serviço sandbox:** container temporário com rede desabilitada, filesystem read-only, limites de memória/CPU/PIDs e saída limitada.
+- **#143 — Handler PDF:** integra storage, sandbox, persistência e lease fencing; inclui limpeza horária de objetos expirados, sem apagar objetos com jobs pendentes.
+- **#144 — Upload privado:** limite de upload, assinatura PDF, SHA-256, idempotência, SSE-S3 e submissão de job.
+- **#145 — Interface:** envio, acompanhamento, revisão e seleção de linhas para conciliação; feature flag do frontend desligada por padrão.
+- **#146 — Candidatos PDF:** parser conservador de linhas com sinal ou D/C, seleção de conta e importação incremental para `bank_statement_entries`, sem criar transações ou alterar saldos.
+
+As PRs continuam abertas e empilhadas; nenhuma foi integrada à `main` nesta atualização. #133, #137 e #142 aparecem sem conflito de merge no último estado consultado. Estados `unstable` em outras PRs não equivalem a validação bem-sucedida.
+
+### Limites atuais do fluxo PDF
+
+- API e interface permanecem desligadas por padrão: `SFI_PDF_IMPORT_ENABLED=false` e `VITE_PDF_IMPORT_ENABLED=false`.
+- Upload atual limitado a 2 MiB.
+- Apenas PDFs com texto extraível; sem OCR para documentos digitalizados.
+- Parser de candidatos aceita formatos genéricos com data, descrição e direção explícita (+/− ou D/C), até 500 linhas; não há perfis homologados de bancos específicos.
+- A moeda não é inferida nem convertida.
+- Linhas selecionadas entram como extrato não conciliado. Matching, criação de transação e alteração de saldo continuam sob ação explícita em etapas existentes.
+- Limpeza lógica de objetos expirados implementada no código; lifecycle real do bucket ainda precisa ser aplicado. Objetos órfãos sem registro no banco dependem do lifecycle.
+- Exportação de privacidade inclui tarefas, objetos, resultados PDF e linhas de extrato, omitindo payloads, object keys e tokens internos. Fluxo integral de exclusão de conta/dados ainda não implementado.
+
+### Validação e bloqueios
+
+- Créditos/tokens de GitHub Actions continuam esgotados; não foram disparadas novas execuções.
+- Testes unitários, testes SQLite e testes PostgreSQL foram adicionados em PRs, mas **não foram executados nesta continuidade**.
+- Nenhuma migration foi aplicada em Neon/produção.
+- Nenhum bucket real foi acessado ou configurado.
+- Nenhum deploy ou ativação de feature flag foi realizado.
+- A homologação ainda precisa validar PostgreSQL/RLS, concorrência, API, worker, sandbox, build Web, browser E2E, CodeQL, lifecycle, IAM e recuperação de backups.
+
+### Critérios ainda necessários para V1.0.0
+
+1. Integrar PRs na ordem de dependência e resolver eventuais conflitos.
+2. Executar toda a suíte local e CI no SHA final, incluindo PostgreSQL real, RLS, worker, API, Web, E2E e CodeQL.
+3. Homologar o pipeline PDF com fixtures sintéticas e extratos reais anonimizados, sem habilitar criação automática de transações.
+4. Configurar storage privado, IAM mínimo, lifecycle e login dedicado do worker.
+5. Validar staging, monitoramento, backup/restore, recuperação de falhas e procedimento de rollback.
+6. Fechar retenção/exclusão de dados, SMTP e os fluxos de UX/mobile/desktop que ainda não estejam homologados.
+
+**Conclusão:** o núcleo financeiro já é amplo e o fluxo PDF avançou de arquitetura para upload, extração, revisão e importação selecionada à conciliação. Ainda não é uma release v1.0.0 pronta para produção: integração, testes executados, infraestrutura real e homologação continuam bloqueando a declaração de conclusão.

@@ -172,7 +172,7 @@ async def _run_parser(content: bytes, image: str) -> bytes:
             "--user=65532:65532",
             "--tmpfs", "/input:rw,noexec,nosuid,nodev,size=24m",
             "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=16m",
-            image,
+            "--entrypoint", "/bin/sh", image, "-c", "sleep 60",
         ]
         created = await _run_command(*create_command, capture=True)
         container_id = created.decode("ascii", errors="strict").strip()
@@ -180,12 +180,13 @@ async def _run_parser(content: bytes, image: str) -> bytes:
             raise HTTPException(status_code=503, detail="sandbox_container_create_invalid")
 
         try:
+            await _run_command("docker", "start", container_id)
             await _run_command(
                 "docker", "cp", "-", f"{container_id}:/input",
                 input_bytes=_input_archive(content),
             )
             process = await asyncio.create_subprocess_exec(
-                "docker", "start", "--attach", container_id,
+                "docker", "exec", container_id, "python", "-I", "/app/parser.py",
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
             )

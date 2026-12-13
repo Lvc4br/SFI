@@ -18,7 +18,7 @@
 - [ ] Testes PostgreSQL de concorrência real, recuperação e fencing.
 - [ ] Storage privado: PR #135 contém adaptador S3 privado, metadados `private_objects` e migration `0038_private_objects` com RLS FORCE. Ainda faltam endpoints autenticados de upload/download, vínculo transacional objeto-job, compensação se o banco falhar após o upload, lifecycle/expiração, exclusão resiliente e integração com submissão do worker.
 - [x] Endpoints autenticados de consulta/listagem de tarefas implementados na PR #135 (ainda não integrados).
-- [ ] Endpoint de submissão idempotente; depende da conclusão dos endpoints autenticados de upload/download, autorização tenant-bound, vínculo transacional, compensação de falhas e integração com o worker.
+- [ ] Endpoint de submissão idempotente permanece deliberadamente fechado/não implementado nesta etapa. Antes de abrir o fluxo, concluir handler PDF registrado no worker, parser isolado sem rede com limites de CPU/memória/tempo, persistência segura do resultado e revisão humana. Depois integrar upload autenticado, vínculo transacional objeto-job e compensação de falhas.
 - [ ] Container/runner com limites efetivos de CPU, memória, tempo e rede desabilitada para parser.
 - [ ] Handler PDF textual, fixtures e testes adversariais.
 - [ ] Homologação ponta a ponta antes de anunciar importação PDF como disponível.
@@ -76,3 +76,6 @@ Executar tarefas demoradas e potencialmente hostis fora do processo HTTP da API.
 ## Fora desta etapa
 
 A fila integrada e o runtime em PR ainda não constituem um fluxo PDF disponível. Até storage, API, handler, isolamento operacional e testes ponta a ponta estarem integrados e homologados, a importação PDF permanece **não disponível**.
+
+
+**Gate de segurança da submissão:** a API ainda não deve aceitar PDFs para a fila. A PR #133 fornece runtime e registry, mas não registra handler para `bank_statement.pdf.extract.v1`; sem handler, `process_job` marca o tipo como `unsupported_task_type` e encerra a tarefa permanentemente. O contrato do identificador foi alinhado no teste do worker, mas isso não equivale a implementar o handler. A submissão só pode ser aberta quando processamento, isolamento, persistência de resultado e revisão estiverem prontos e testados.

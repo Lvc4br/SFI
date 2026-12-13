@@ -15,6 +15,16 @@ type Summary = {
   account_id: string; total_entries: number; matched: number;
   unmatched: number; ignored: number; unmatched_income: string; unmatched_expense: string;
 };
+type PdfJob = {
+  id: string; task_type: string; status: "queued" | "processing" | "succeeded" | "failed" | "cancelled";
+  attempts: number; max_attempts: number; last_error_code: string | null;
+  created_at: string; started_at: string | null; finished_at: string | null;
+};
+type PdfExtraction = {
+  id: string; job_id: string; extracted_text: string; char_count: number; page_count: number;
+  content_sha256: string; parser_version: string; status: "pending_review" | "accepted" | "rejected";
+  created_at: string; reviewed_at: string | null;
+};
 
 export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
   const eligibleAccounts = accounts.filter(account => account.account_type !== "credit");
@@ -33,6 +43,16 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
   const refreshSequence = useRef(0);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const pdfImportEnabled = import.meta.env.VITE_PDF_IMPORT_ENABLED === "true";
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [pdfIdempotencyKey, setPdfIdempotencyKey] = useState("");
+  const pdfFileInputRef = useRef<HTMLInputElement>(null);
+  const [pdfJobs, setPdfJobs] = useState<PdfJob[]>([]);
+  const [pdfJob, setPdfJob] = useState<PdfJob | null>(null);
+  const [pdfResult, setPdfResult] = useState<PdfExtraction | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState("");
+  const [pdfMessage, setPdfMessage] = useState("");
 
   const refresh = useCallback(async () => {
     const sequence = ++refreshSequence.current;
@@ -56,6 +76,114 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
     setError("");
     void refresh().catch(e => setError(e instanceof Error ? e.message : "Falha ao carregar conciliação."));
   }, [accountId, refresh]);
+
+  const loadPdfJobs = useCallback(async () => {
+    const rows = await request<PdfJob[]>("/jobs?limit=50");
+    const filtered = rows.filter(job => job.task_type === "bank_statement.pdf.extract.v1");
+    setPdfJobs(filtered);
+  }, []);
+
+  const loadPdfJob = useCallback(async (jobId: string) => {
+    const job = await request<PdfJob>("/jobs/" + encodeURIComponent(jobId));
+    setPdfJob(job);
+    if (job.status === "succeeded") {
+      const result = await request<PdfExtraction>("/jobs/" + encodeURIComponent(jobId) + "/pdf-extraction");
+      setPdfResult(result);
+    } else {
+      setPdfResult(null);
+    }
+    return job;
+  }, []);
+
+  useEffect(() => {
+    if (!pdfImportEnabled) return;
+    void loadPdfJobs().catch(loadError => {
+      setPdfError(loadError instanceof Error ? loadError.message : "Não foi possível carregar as tarefas PDF.");
+    });
+  }, [loadPdfJobs, pdfImportEnabled]);
+
+  useEffect(() => {
+    if (!pdfImportEnabled || pdfJob || !pdfJobs.length) return;
+    void loadPdfJob(pdfJobs[0].id).catch(loadError => {
+      setPdfError(loadError instanceof Error ? loadError.message : "Não foi possível carregar o resultado PDF.");
+    });
+  }, [loadPdfJob, pdfImportEnabled, pdfJob, pdfJobs]);
+
+  async function submitPdf() {
+    if (!pdfFile || !pdfImportEnabled) return;
+    if (pdfFile.size === 0 || pdfFile.size > 2 * 1024 * 1024) {
+      setPdfError("O PDF precisa ter conteúdo e respeitar o limite de 2 MiB.");
+      return;
+    }
+    const signature = new TextDecoder().decode(await pdfFile.slice(0, 5).arrayBuffer());
+    if (signature !== "%PDF-") {
+      setPdfError("O arquivo selecionado não possui assinatura PDF válida.");
+      return;
+    }
+    setPdfBusy(true);
+    setPdfError("");
+    setPdfMessage("");
+    try {
+      const job = await request<PdfJob>("/jobs/pdf-extractions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/pdf",
+          "Idempotency-Key": pdfIdempotencyKey || crypto.randomUUID(),
+        },
+        body: pdfFile,
+      });
+      setPdfJob(job);
+      setPdfJobs(current => [job, ...current.filter(item => item.id !== job.id)]);
+      setPdfFile(null);
+      setPdfIdempotencyKey("");
+      if (pdfFileInputRef.current) pdfFileInputRef.current.value = "";
+      setPdfMessage("PDF enviado para processamento. Nenhuma movimentação financeira foi criada.");
+      await loadPdfJob(job.id);
+    } catch (uploadError) {
+      setPdfError(uploadError instanceof Error ? uploadError.message : "Não foi possível enviar o PDF.");
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
+  async function refreshPdfJob() {
+    if (!pdfJob) return;
+    setPdfBusy(true);
+    setPdfError("");
+    try {
+      const job = await loadPdfJob(pdfJob.id);
+      setPdfMessage(job.status === "succeeded"
+        ? "Extração concluída. Confira o texto antes de registrar qualquer informação."
+        : job.status === "failed"
+          ? "O processamento terminou com erro: " + (job.last_error_code ?? "falha não identificada") + "."
+          : "Status atualizado.");
+      await loadPdfJobs();
+    } catch (loadError) {
+      setPdfError(loadError instanceof Error ? loadError.message : "Não foi possível atualizar o processamento.");
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
+  async function reviewPdf(decision: "accepted" | "rejected") {
+    if (!pdfJob || !pdfResult || pdfResult.status !== "pending_review") return;
+    setPdfBusy(true);
+    setPdfError("");
+    try {
+      const result = await request<PdfExtraction>(
+        "/jobs/" + encodeURIComponent(pdfJob.id) + "/pdf-extraction/review",
+        { method: "POST", body: JSON.stringify({ decision }) },
+      );
+      setPdfResult(result);
+      setPdfMessage(decision === "accepted"
+        ? "Revisão marcada como aceita. O texto ainda não foi convertido em lançamentos."
+        : "Resultado rejeitado. Nenhuma movimentação foi criada.");
+    } catch (reviewError) {
+      setPdfError(reviewError instanceof Error ? reviewError.message : "Não foi possível salvar a revisão.");
+    } finally {
+      setPdfBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!accountId && eligibleAccounts.length) setAccountId(eligibleAccounts[0].id);
@@ -151,6 +279,57 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
 
   return <div className="reconciliation-workspace">
     <div className="section-heading"><div><span className="eyebrow">CONFERÊNCIA DE EXTRATOS</span><h2>Conciliação bancária</h2><p>Compare o extrato do banco com o que já foi registrado no SFI, sem criar despesas duplicadas.</p></div></div>
+    <section className="list-panel pdf-import-panel" aria-labelledby="pdf-import-title">
+      <div className="section-heading"><div><span className="eyebrow">IMPORTAÇÃO ASSISTIDA</span><h3 id="pdf-import-title">Extrato bancário em PDF</h3><p className="muted">O SFI extrai o texto em um ambiente isolado. Você revisa o resultado; nenhum lançamento ou saldo é alterado automaticamente.</p></div><span className="reconciliation-status">{pdfImportEnabled ? "Disponível no ambiente" : "Em preparação"}</span></div>
+      {!pdfImportEnabled ? <p className="pdf-import-disabled">A importação PDF será habilitada após a homologação do armazenamento privado, worker e sandbox neste ambiente.</p> : <>
+        <div className="quick-actions pdf-import-actions">
+          <label className="filter-field">Arquivo PDF
+            <input
+              ref={pdfFileInputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              disabled={pdfBusy}
+              onChange={event => {
+                const selectedFile = event.target.files?.[0] ?? null;
+                setPdfFile(selectedFile);
+                setPdfIdempotencyKey(selectedFile ? crypto.randomUUID() : "");
+                setPdfError("");
+                setPdfMessage("");
+              }}
+            />
+          </label>
+          <button className="primary-button" disabled={!pdfFile || pdfBusy} onClick={() => void submitPdf()}>
+            {pdfBusy ? "Enviando…" : "Enviar PDF"}
+          </button>
+          {pdfJob && <button className="secondary-button" disabled={pdfBusy} onClick={() => void refreshPdfJob()}>Atualizar processamento</button>}
+        </div>
+        {pdfFile && <p className="reconciliation-file-selection" role="status"><strong>Selecionado:</strong> {pdfFile.name} <span>{(pdfFile.size / 1024).toLocaleString("pt-BR",{maximumFractionDigits:1})} KiB</span></p>}
+        {pdfJobs.length > 0 && <label className="filter-field pdf-job-picker">Processamentos anteriores
+          <select value={pdfJob?.id ?? ""} disabled={pdfBusy} onChange={event => {
+            const jobId = event.target.value;
+            if (jobId) void loadPdfJob(jobId).catch(loadError => setPdfError(loadError instanceof Error ? loadError.message : "Não foi possível carregar a tarefa."));
+          }}>
+            {pdfJobs.map(job => <option key={job.id} value={job.id}>{dateLabel(job.created_at)} · {job.status} · {job.id.slice(0,8)}</option>)}
+          </select>
+        </label>}
+        {pdfJob && <div className="pdf-job-status" role="status">
+          <strong>Processamento: {pdfJob.status === "queued" ? "Na fila" : pdfJob.status === "processing" ? "Em andamento" : pdfJob.status === "succeeded" ? "Extração concluída" : pdfJob.status === "failed" ? "Falhou" : "Cancelado"}</strong>
+          <span>Tentativa {pdfJob.attempts} de {pdfJob.max_attempts}</span>
+          {pdfJob.status === "failed" && <small>Código: {pdfJob.last_error_code ?? "não informado"}</small>}
+        </div>}
+        {pdfResult && <div className="pdf-review-panel">
+          <div className="pdf-review-heading"><div><strong>Texto extraído</strong><small>{pdfResult.page_count} página(s) · {pdfResult.char_count.toLocaleString("pt-BR")} caracteres · {pdfResult.parser_version}</small></div><span className="reconciliation-status">{pdfResult.status === "pending_review" ? "Aguardando revisão" : pdfResult.status === "accepted" ? "Revisão aceita" : "Rejeitado"}</span></div>
+          <pre className="pdf-extracted-text">{pdfResult.extracted_text || "O PDF não apresentou texto extraível."}</pre>
+          {pdfResult.status === "pending_review" && <div className="quick-actions pdf-review-actions">
+            <button className="primary-button" disabled={pdfBusy} onClick={() => void reviewPdf("accepted")}>Aceitar revisão</button>
+            <button className="secondary-button" disabled={pdfBusy} onClick={() => void reviewPdf("rejected")}>Rejeitar resultado</button>
+          </div>}
+          <p className="pdf-review-disclaimer">Aceitar a revisão apenas confirma que você conferiu o texto. A conversão para lançamentos conciliáveis ainda exige uma etapa separada.</p>
+        </div>}
+      </>}
+      {pdfMessage && <p className="success-message" role="status">{pdfMessage}</p>}
+      {pdfError && <p className="form-error" role="alert">{pdfError}</p>}
+    </section>
     {eligibleAccounts.length === 0 ? <section className="empty-panel"><h2>Cadastre uma conta bancária primeiro.</h2><p>A conciliação de extratos está disponível para contas correntes, poupanças e dinheiro. Cartões são conferidos na área de faturas.</p></section> : <>
       <section className="list-panel reconciliation-import">
         <div className="section-heading"><div><span className="eyebrow">1 · IMPORTAR</span><h3>Adicionar extrato CSV, OFX ou XLSX</h3><p className="muted">Até 5.000 linhas e 2 MiB. Colunas obrigatórias: date, description, amount. Valor positivo representa entrada; negativo representa saída.</p></div></div>

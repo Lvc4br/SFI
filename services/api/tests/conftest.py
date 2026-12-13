@@ -138,6 +138,7 @@ def postgres_test_runner(monkeypatch):
                             "sfi_worker_active_job_object_read",
                             "sfi_worker_expired_object_cleanup_read",
                             "sfi_worker_expired_object_cleanup_update",
+                            "sfi_worker_expired_object_cleanup_deleted_read",
                         ):
                             await connection.execute(
                                 text(f"DROP POLICY IF EXISTS {policy_name} ON private_objects")

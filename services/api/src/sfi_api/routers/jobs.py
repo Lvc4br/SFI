@@ -141,6 +141,8 @@ async def submit_pdf_extraction(
     user: User = Depends(get_current_user),  # noqa: B008
 ) -> PdfExtractionJobSubmissionResponse:
     settings = get_settings()
+    if not settings.pdf_import_enabled:
+        raise HTTPException(status_code=503, detail="A importação de PDF está desabilitada.")
     storage_values = (
         settings.storage_endpoint_url,
         settings.storage_bucket,

@@ -1,3 +1,34 @@
+from datetime import UTC, datetime
+from uuid import uuid4
+
+from sfi_api.models import PrivateObject, WorkerJob
+from sfi_api.routers.privacy import _serialize_rows
+
+
+def test_privacy_export_excludes_internal_storage_and_queue_fields():
+    now = datetime.now(UTC)
+    job = WorkerJob(
+        id=uuid4(), user_id=uuid4(), task_type="pdf.extract.v1",
+        payload={"object_id": "object-a"}, idempotency_key="key-a",
+        request_hash="a" * 64, status="queued", attempts=0, max_attempts=5,
+        available_at=now, locked_by=None, locked_until=None, lease_token=None,
+        last_error_code=None, created_at=now, started_at=None, finished_at=None,
+    )
+    stored = PrivateObject(
+        id=uuid4(), user_id=uuid4(), object_key="object-a",
+        sha256="b" * 64, size_bytes=2048, content_type="application/pdf",
+        created_at=now, expires_at=None, deleted_at=None,
+    )
+
+    exported_job = _serialize_rows([job])[0]
+    exported_object = _serialize_rows([stored])[0]
+
+    assert {"payload", "idempotency_key", "request_hash", "lease_token"}.isdisjoint(
+        exported_job
+    )
+    assert {"object_key", "sha256"}.isdisjoint(exported_object)
+
+
 def test_privacy_export_contains_user_financial_data_without_secrets(test_client):
     registered = test_client.post(
         "/api/v1/auth/register",

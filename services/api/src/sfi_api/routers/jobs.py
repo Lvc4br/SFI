@@ -404,26 +404,19 @@ async def import_accepted_pdf_candidates(
             BankStatementImport.file_sha256 == result.content_sha256,
         )
     )
-    if existing_import is not None:
-        response.status_code = status.HTTP_200_OK
-        return StatementImportResponse(
-            import_id=existing_import.id,
-            rows_processed=existing_import.row_count,
-            created=0,
-            skipped=existing_import.row_count,
-        )
-
-    statement_import = BankStatementImport(
+    statement_import = existing_import or BankStatementImport(
         user_id=user.id,
         account_id=account.id,
         file_name=f"Extrato PDF {job_id}.pdf",
         file_sha256=result.content_sha256,
-        row_count=len(selected_candidates),
+        row_count=len(candidates),
     )
-    session.add(statement_import)
+    if existing_import is None:
+        session.add(statement_import)
 
     try:
-        await session.flush()
+        if existing_import is None:
+            await session.flush()
         prepared: list[dict] = []
         seen: set[str] = set()
         for candidate in selected_candidates:

@@ -143,6 +143,8 @@ async def main() -> None:
                                AS can_read_queue,
                            has_table_privilege(current_user, 'public.worker_jobs', 'UPDATE')
                                AS can_update_queue,
+                           has_table_privilege(current_user, 'public.private_objects', 'SELECT')
+                               AS can_read_private_object_metadata,
                            has_table_privilege(current_user, 'public.transactions', 'SELECT')
                                AS can_read_ledger
                 """)
@@ -153,6 +155,7 @@ async def main() -> None:
                 or worker.bypasses_rls
                 or not worker.can_read_queue
                 or not worker.can_update_queue
+                or not worker.can_read_private_object_metadata
                 or worker.can_read_ledger
             ):
                 raise RuntimeError("O papel sfi_worker não respeita o privilégio mínimo esperado.")

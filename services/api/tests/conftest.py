@@ -113,6 +113,7 @@ def postgres_test_runner(monkeypatch):
         "investment_instrument_mappings",
         "investment_quote_observations",
         "worker_jobs",
+        "private_objects",
         "bank_statement_imports",
         "bank_statement_entries",
         "credit_cards",

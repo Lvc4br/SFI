@@ -194,3 +194,17 @@ Nenhum deploy, seed, migration em produção ou operação com dados financeiros
 - PR #25 permanece draft e encadeada sobre base antiga `fix/backup-automation-dpapi-integrity`; não foi mesclada porque o runtime usa SQLite local e precisa de reconciliação arquitetural com a main online-first/PostgreSQL. Issue #27 não deve ser encerrada como funcionalidade entregue na main até essa decisão/portabilidade.
 - Staging permanece bloqueado: tentativa Vercel de criar projeto Git-linked falhou porque a integração GitHub não está instalada na equipe. Runbook `docs/STAGING_HOMOLOGATION_RUNBOOK.md` e instruções de branch ruleset foram integrados pelas PRs #166 e #169.
 - `main` ainda sem ruleset e sem staging; backup/restore operacional, SMTP sandbox, proxy/CIDRs e homologação de máquina Windows de destino não foram demonstrados. Não houve deploy ou alteração de produção.
+
+
+## 15. Estado consolidado após execução contínua — 13/12/2026
+
+- Main: `f751043011ffca664c2f549645e346b4a15b3eae`.
+- Integrações recentes: #157 PDF assistido; #160/#162/#165/#166/#167/#169/#170 documentação/runbook; #161 estornos entre períodos; #163 concorrência financeira; #164 orçamento por moeda; #168 property-based ledger; #171 upgrades GitHub Actions/Node 24. As PRs de código recentes passaram nos checks correspondentes antes do merge.
+- Issues financeiras #23/#29/#32/#33/#35 e #37/#39 encerradas com evidência de teste. Auditoria F0 automatizada concluída.
+- CI actions: checkout v7, setup-python v7, setup-node v7, CodeQL v4; pnpm v6 já estava na main. PR #171 passou 8/8 checks.
+- PRs antigas #18/#19/#20/#38/#40 e #28/#31/#36 encerradas como incompatíveis/supersedidas; branches preservadas. PRs #64–69 encerradas como expansões pós-V1.0.0 (inventário fiscal, indicadores, IA, PWA, textos legais e relatórios), branches preservadas. PRs #49–52/#80 encerradas após atualização consolidada #171.
+- Desktop: PR #25 continua draft e encadeada em base antiga; Windows CI #49156431041 passou sidecar, smoke test, testes de runtime/snapshot e build NSIS/MSI, com artefato `SFI-Windows` de 129 MB disponível até 27/12/2026. Não houve instalação/restore em máquina de destino e a arquitetura SQLite local ainda precisa ser reconciliada com main online-first. Issues #22/#24/#27 abertas.
+- Vercel: tentativa de criar projeto Git-linked de staging falhou porque a integração GitHub não está instalada no team. Runbook está integrado, mas staging real não existe. Issue #47 aberta.
+- `main` continua sem ruleset (`protected=false`); instruções foram documentadas, mas a permissão administrativa não está disponível nesta conexão. Issue #156 aberta.
+- PRs Dependabot #55/#57/#173 (ajustes menores) e #54/#81/#147 (majors) foram encerradas como adiadas para manutenção pós-V1.0.0; branches preservadas e nenhuma atualização de dependência foi aplicada por essas PRs.
+- Nenhum deploy, migration ou alteração de dados reais/Neon foi executado. Não foi publicada V1.0.0; os gates operacionais externos permanecem.

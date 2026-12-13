@@ -21,10 +21,11 @@ from sfi_api.models.user import User
 from sfi_api.models.worker_job import WorkerJob
 from sfi_api.schemas.pdf_extraction_job import PdfExtractionJobSubmissionResponse
 from sfi_api.schemas.pdf_extraction_result import (
-    PdfExtractionReviewRequest,
     PdfExtractionResultResponse,
+    PdfExtractionReviewRequest,
 )
 from sfi_api.schemas.worker_job import WorkerJobStatus
+
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 logger = logging.getLogger(__name__)
 PDF_UPLOAD_MAX_BYTES = 2 * 1024 * 1024

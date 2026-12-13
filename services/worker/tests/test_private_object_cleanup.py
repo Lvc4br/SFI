@@ -14,6 +14,9 @@ class FakeConnection:
         self.update_args = None
         self.tenant_context = None
 
+    def transaction(self):
+        return FakeTransaction()
+
     async def fetch(self, query, limit):
         self.select_query = query
         assert limit == 25
@@ -45,9 +48,6 @@ class FakeAcquire:
 
     async def __aexit__(self, *_args):
         return None
-
-    def transaction(self):
-        return FakeTransaction()
 
 
 class FakePool:

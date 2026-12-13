@@ -38,7 +38,11 @@ def extract_pdf(path: Path) -> dict[str, object]:
         truncated = False
         for page in reader.pages:
             page_text = page.extract_text() or ""
-            page_text = "".join(char for char in page_text if char in "\\n\\t" or ord(char) >= 32 and not 127 <= ord(char) <= 159)
+            page_text = "".join(
+                char
+                for char in page_text
+                if char in "\n\t" or (ord(char) >= 32 and not 127 <= ord(char) <= 159)
+            )
             if len(page_text) > MAX_PAGE_CHARS:
                 page_text = page_text[:MAX_PAGE_CHARS]
                 truncated = True

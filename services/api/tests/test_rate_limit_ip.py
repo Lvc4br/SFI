@@ -90,3 +90,47 @@ def test_globally_trusted_proxy_network_is_rejected():
 def test_globally_trusted_ipv6_network_is_rejected():
     with pytest.raises(ValueError):
         Settings(trusted_proxy_ips="::/0")
+
+
+def test_trusted_ipv6_proxy_chain_returns_ipv6_client(monkeypatch):
+    monkeypatch.setattr(
+        "sfi_api.rate_limit.get_settings",
+        lambda: Settings(trusted_proxy_ips="2001:db8:abcd::/48"),
+    )
+    request = make_request(
+        "2001:db8:abcd::10",
+        "2001:db8:ffff::7, 2001:db8:abcd::20",
+    )
+    assert request_client_identifier(request) == "2001:db8:ffff::7"
+
+
+def test_untrusted_ipv6_peer_cannot_spoof_forwarded_for(monkeypatch):
+    monkeypatch.setattr(
+        "sfi_api.rate_limit.get_settings",
+        lambda: Settings(trusted_proxy_ips="2001:db8:abcd::/48"),
+    )
+    request = make_request("2001:db8:ffff::8", "2001:db8:abcd::99")
+    assert request_client_identifier(request) == "2001:db8:ffff::8"
+
+
+def test_trusted_ipv4_peer_can_forward_ipv6_client(monkeypatch):
+    monkeypatch.setattr(
+        "sfi_api.rate_limit.get_settings",
+        lambda: Settings(trusted_proxy_ips="10.0.0.0/8"),
+    )
+    request = make_request("10.0.0.10", "2001:db8:ffff::42")
+    assert request_client_identifier(request) == "2001:db8:ffff::42"
+
+
+def test_mixed_forwarded_chain_skips_trusted_ipv4_and_ipv6_hops(monkeypatch):
+    monkeypatch.setattr(
+        "sfi_api.rate_limit.get_settings",
+        lambda: Settings(
+            trusted_proxy_ips="10.0.0.0/8,2001:db8:abcd::/48"
+        ),
+    )
+    request = make_request(
+        "2001:db8:abcd::10",
+        "2001:db8:ffff::7, 10.0.0.20",
+    )
+    assert request_client_identifier(request) == "2001:db8:ffff::7"

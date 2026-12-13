@@ -90,7 +90,7 @@ O contrato real de código deve seguir os padrões existentes do monorepo e ser 
 - Idempotência usa provedor + instrumento externo + timestamp de mercado + tipo de preço + moeda; payload duplicado não cria nova linha.
 - Coleta mais recente não significa preço mais recente: elegibilidade compara timestamp de mercado e política aplicável.
 - Uma observação inválida, atrasada fora da política, de moeda divergente, não resolvida ou em revisão nunca substitui a última avaliação válida.
-- Atualizar a posição e o item patrimonial vinculado deve reutilizar a transação atômica existente.
+- A persistência de observações externas não altera posição, avaliação manual ou item patrimonial. Uma promoção futura só poderá ocorrer por fluxo separado de confirmação explícita e auditável pelo usuário; quando implementada, deverá atualizar posição e item patrimonial na mesma transação atômica.
 - Não criar evento de compra/venda, receita/despesa, transação, ordem, custódia ou alteração do ledger.
 - Não recalcular histórico passado com cotação coletada depois da data consultada.
 - Cache compartilhado somente quando licença permitir; caso contrário, escopo isolado por usuário/ambiente.
@@ -121,7 +121,7 @@ O contrato real de código deve seguir os padrões existentes do monorepo e ser 
 - Exibir preço, moeda, tipo, fonte, timestamp de mercado, instante de coleta, idade e estado.
 - Exibir atribuição exigida.
 - Diferenciar manual, fechamento, atrasado, tempo real e indicativo.
-- Atualização individual e em lote exige ação explícita do usuário e mostra resumo por ativo.
+- Atualização individual e em lote exige ação explícita do usuário e mostra resumo por ativo. A consulta/atualização de observações não equivale à aprovação da avaliação e não promove preço automaticamente.
 - Se provedor estiver desabilitado/licença expirada, oferecer estado manual-only sem apagar dados.
 - Nenhum selo "tempo real" sem evidência contratual e técnica.
 

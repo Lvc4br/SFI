@@ -238,3 +238,6 @@ Essas mudanças não alteram os parsers, a regra de idempotência, os limites do
 
 
 O feedback de falha também distingue gravação de atualização da interface: se a importação, conciliação ou alteração de status foi confirmada pela API, mas a consulta subsequente falhar, a tela informa que a operação foi salva e orienta atualizar a lista. Isso evita comunicar incorretamente que a operação financeira falhou quando apenas a atualização visual não foi concluída.
+
+### Dashboard — proteção contra respostas assíncronas obsoletas
+A carga agregada do dashboard agora usa um contador monotônico de requisições. Quando o usuário troca o período ou o critério de estorno enquanto uma carga anterior ainda está em andamento, apenas a requisição mais recente pode publicar dados, erro ou encerrar o estado de sincronização. Isso impede que uma resposta antiga sobrescreva os indicadores do período recém-selecionado ou faça a interface aparentar estar sincronizada enquanto uma consulta mais nova ainda está ativa. A proteção cobre as cargas disparadas pelo seletor e pelas operações que recarregam o dashboard. A lógica ainda precisa de teste automatizado com respostas fora de ordem e validação no navegador.

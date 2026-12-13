@@ -227,6 +227,17 @@ def test_accepted_pdf_candidates_import_incrementally_without_creating_transacti
     assert entries == 2
     assert transactions == 0
 
+    export_response = test_client.get("/api/v1/privacy/export", headers=headers)
+    assert export_response.status_code == 200
+    exported = export_response.json()
+    assert len(exported["bank_statement_imports"]) == 1
+    assert len(exported["bank_statement_entries"]) == 2
+    assert len(exported["worker_jobs"]) == 1
+    assert len(exported["private_objects"]) == 1
+    assert len(exported["pdf_extraction_results"]) == 1
+    assert "payload" not in exported["worker_jobs"][0]
+    assert "object_key" not in exported["private_objects"][0]
+
 
 def test_pdf_candidate_preview_cannot_cross_user_scope(test_client: TestClient, tmp_path) -> None:
     owner_headers = register(test_client, "pdf-candidate-real-owner@example.com")

@@ -109,3 +109,13 @@ def test_pdf_candidate_fingerprint_matches_existing_reconciliation_imports():
     ) == _fingerprint(
         account_id, None, occurred_at, description, "expense", amount
     )
+
+
+def test_candidate_parser_skips_malformed_unicode_rows():
+    malformed = "10/12/2026 MERCADO \\ud800 - 1,00"
+    candidates = extract_pdf_statement_candidates(
+        malformed,
+        job_id="job-unicode",
+        timezone=ZoneInfo("UTC"),
+    )
+    assert candidates == []

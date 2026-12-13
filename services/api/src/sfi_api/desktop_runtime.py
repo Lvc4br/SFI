@@ -255,6 +255,44 @@ def _prune_migration_snapshots(backup_dir: Path, keep: int = 5) -> None:
         old_snapshot.unlink(missing_ok=True)
 
 
+
+def _migration_upgrade_pending(database_path: Path, migration_config) -> bool:
+    """Return whether Alembic has pending upgrades; fail closed on unknown state."""
+    if not database_path.is_file() or database_path.stat().st_size == 0:
+        return False
+
+    from alembic.script import ScriptDirectory
+
+    script = ScriptDirectory.from_config(migration_config)
+    heads = script.get_heads()
+    if len(heads) != 1:
+        raise RuntimeError(
+            "O Desktop exige uma única head Alembic; resolva heads divergentes antes do upgrade."
+        )
+
+    with sqlite3.connect(database_path) as connection:
+        has_version_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='alembic_version'"
+        ).fetchone()
+        if not has_version_table:
+            return True
+        rows = connection.execute(
+            "SELECT version_num FROM alembic_version"
+        ).fetchall()
+
+    if not rows:
+        return True
+    if len(rows) != 1:
+        raise RuntimeError(
+            "O banco Desktop contém múltiplas revisões Alembic; upgrade bloqueado por segurança."
+        )
+    current = rows[0][0]
+    if script.get_revision(current) is None:
+        raise RuntimeError(
+            "A revisão Alembic do banco Desktop não existe nesta build; upgrade bloqueado."
+        )
+    return current != heads[0]
+
 def runtime_root() -> Path:
     if getattr(sys, "frozen", False):
         return Path(sys._MEIPASS)
@@ -286,7 +324,9 @@ def run() -> None:
     migration_config = Config(str(root / "alembic.ini"))
     migration_config.set_main_option("script_location", str(root / "migrations"))
     snapshot_dir = data_dir / "migration-snapshots"
-    snapshot = _create_pre_migration_snapshot(local_database, snapshot_dir)
+    snapshot = None
+    if _migration_upgrade_pending(local_database, migration_config):
+        snapshot = _create_pre_migration_snapshot(local_database, snapshot_dir)
     try:
         command.upgrade(migration_config, "head")
     except Exception:

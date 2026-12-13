@@ -6,7 +6,7 @@ This image is a deliberately separate parser process. It is **not** a worker han
 
 - Input is mounted read-only at `/input/statement.pdf`.
 - Accepts textual PDFs only; encrypted files, invalid signatures, zero-page files and files above 20 MiB are rejected.
-- Maximum 500 pages, 40,000 extracted characters per page and 700,000 total characters.
+- Maximum 500 pages, 20,000 extracted characters per page and 400,000 total characters.
 - Emits one bounded JSON object on stdout. The result is marked `review_required`; it is never a transaction and must never update account balances.
 - Scanned-image PDFs are not OCR'd. Empty extracted text must remain a human-review outcome, not a successful bank statement import.
 - Parser exceptions and document contents are not written to stderr or application logs.
@@ -23,7 +23,7 @@ The Dockerfile alone does **not** provide a security boundary. The orchestrator 
 - read-only bind mount for the single input file; no host sockets, credentials, database URL, cloud credentials or writable host paths
 - bounded tmpfs only (16 MiB, `noexec,nosuid,nodev`)
 - hard wall-clock timeout of 30 seconds, followed by forced termination
-- stdout cap of 2 MiB and strict JSON/schema validation by the trusted worker
+- stdout cap of 1.9 MB and strict JSON/schema validation by the trusted worker
 - image pinned by immutable digest in deployment, vulnerability scanning and controlled rebuilds
 
 Do not treat these controls as optional. A worker host must not expose its Docker socket to general application code; use a dedicated sandbox service/runtime with a narrow authenticated job interface. Until that runtime adapter, result persistence, review API and security tests exist, do not register `bank_statement.pdf.extract.v1`, create PDF jobs, expose upload submission, or deploy this image.

@@ -599,7 +599,10 @@ def test_refresh_rate_limit_blocks_repeated_invalid_tokens(client):
 
 
 def test_password_reset_rate_limit_blocks_repeated_invalid_tokens(client):
-    payload = {"token": "invalid-reset-token-" + "x" * 48, "new_password": "NovaSenha456"}
+    payload = {
+        "token": "invalid-reset-token-" + "x" * 48,
+        "new_password": "NovaSenha456",
+    }
     for _ in range(10):
         response = client.post("/api/v1/auth/password/reset", json=payload)
         assert response.status_code == 400

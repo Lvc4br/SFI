@@ -48,6 +48,7 @@ TENANT_TABLES = (
     "investment_events",
     "worker_jobs",
     "private_objects",
+    "pdf_extraction_results",
 )
 
 
@@ -151,6 +152,21 @@ async def main() -> None:
                                has_table_privilege(current_user, 'public.private_objects', 'UPDATE')
                                OR has_table_privilege(current_user, 'public.private_objects', 'DELETE')
                            ) AS can_mutate_private_object_metadata,
+                           has_column_privilege(
+                               current_user, 'public.private_objects', 'deleted_at', 'UPDATE'
+                           ) AS can_mark_private_object_deleted,
+                           has_column_privilege(
+                               current_user, 'public.private_objects', 'object_key', 'UPDATE'
+                           ) AS can_change_private_object_key,
+                           has_table_privilege(
+                               current_user, 'public.pdf_extraction_results', 'INSERT'
+                           ) AS can_insert_pdf_extraction_result,
+                           has_table_privilege(
+                               current_user, 'public.pdf_extraction_results', 'SELECT'
+                           ) AS can_read_pdf_extraction_result,
+                           has_table_privilege(
+                               current_user, 'public.pdf_extraction_results', 'UPDATE'
+                           ) AS can_update_pdf_extraction_result,
                            has_table_privilege(current_user, 'public.transactions', 'SELECT')
                                AS can_read_ledger,
                            EXISTS (
@@ -159,7 +175,31 @@ async def main() -> None:
                                WHERE schemaname = 'public'
                                  AND tablename = 'private_objects'
                                  AND policyname = 'sfi_worker_active_job_object_read'
-                           ) AS has_active_job_object_policy
+                           ) AS has_active_job_object_policy,
+                           EXISTS (
+                               SELECT 1 FROM pg_policies
+                               WHERE schemaname = 'public'
+                                 AND tablename = 'private_objects'
+                                 AND policyname = 'sfi_worker_expired_object_cleanup_read'
+                           ) AS has_expired_object_cleanup_read_policy,
+                           EXISTS (
+                               SELECT 1 FROM pg_policies
+                               WHERE schemaname = 'public'
+                                 AND tablename = 'private_objects'
+                                 AND policyname = 'sfi_worker_expired_object_cleanup_deleted_read'
+                           ) AS has_deleted_object_cleanup_read_policy,
+                           EXISTS (
+                               SELECT 1 FROM pg_policies
+                               WHERE schemaname = 'public'
+                                 AND tablename = 'private_objects'
+                                 AND policyname = 'sfi_worker_expired_object_cleanup_update'
+                           ) AS has_expired_object_cleanup_update_policy,
+                           EXISTS (
+                               SELECT 1 FROM pg_policies
+                               WHERE schemaname = 'public'
+                                 AND tablename = 'pdf_extraction_results'
+                                 AND policyname = 'sfi_worker_result_insert'
+                           ) AS has_pdf_result_insert_policy
                 """)
             )
             worker = worker_result.one()
@@ -171,7 +211,16 @@ async def main() -> None:
                 or not worker.can_read_private_object_metadata
                 or worker.can_insert_private_object_metadata
                 or worker.can_mutate_private_object_metadata
+                or not worker.can_mark_private_object_deleted
+                or worker.can_change_private_object_key
+                or not worker.can_insert_pdf_extraction_result
+                or worker.can_read_pdf_extraction_result
+                or worker.can_update_pdf_extraction_result
                 or not worker.has_active_job_object_policy
+                or not worker.has_expired_object_cleanup_read_policy
+                or not worker.has_deleted_object_cleanup_read_policy
+                or not worker.has_expired_object_cleanup_update_policy
+                or not worker.has_pdf_result_insert_policy
                 or worker.can_read_ledger
             ):
                 raise RuntimeError("O papel sfi_worker não respeita o privilégio mínimo esperado.")

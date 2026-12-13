@@ -5,13 +5,13 @@ engine. Deploy it on a disposable sandbox host with no application secrets.
 """
 import asyncio
 import hashlib
+import io
 import hmac
 import json
 import os
 import re
 import shutil
-import tempfile
-from pathlib import Path
+import tarfile
 from typing import Literal
 from uuid import UUID
 
@@ -118,29 +118,61 @@ def _validate_parser_output(raw: bytes) -> dict:
     return value
 
 
-async def _run_parser(content: bytes, image: str) -> bytes:
-    async with _parser_slots:
-        with tempfile.TemporaryDirectory(prefix="sfi-pdf-") as temporary:
-            directory = Path(temporary)
-            directory.chmod(0o755)
-            input_path = directory / "statement.pdf"
-            input_path.write_bytes(content)
-            input_path.chmod(0o444)
+async def _run_command(*command: str, input_bytes: bytes | None = None, capture: bool = False):
+    process = await asyncio.create_subprocess_exec(
+        *command,
+        stdin=asyncio.subprocess.PIPE if input_bytes is not None else asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE if capture else asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        async with asyncio.timeout(10):
+            stdout, _ = await process.communicate(input_bytes)
+    except TimeoutError:
+        process.kill()
+        await process.wait()
+        raise HTTPException(status_code=504, detail="sandbox_runtime_timeout") from None
+    if process.returncode != 0:
+        raise HTTPException(status_code=503, detail="sandbox_runtime_failed")
+    return stdout or b""
 
-            command = [
-                "docker", "run", "--rm", "--pull=never",
-                "--network=none", "--read-only",
-                "--memory=256m", "--memory-swap=256m", "--cpus=1.0",
-                "--pids-limit=32", "--cap-drop=ALL",
-                "--security-opt=no-new-privileges",
-                "--user=65532:65532",
-                "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=16m",
-                "--mount",
-                f"type=bind,source={input_path},target=/input/statement.pdf,readonly",
-                image,
-            ]
+
+def _input_archive(content: bytes) -> bytes:
+    archive = io.BytesIO()
+    with tarfile.open(fileobj=archive, mode="w") as tar:
+        entry = tarfile.TarInfo("statement.pdf")
+        entry.size = len(content)
+        entry.mode = 0o444
+        tar.addfile(entry, io.BytesIO(content))
+    return archive.getvalue()
+
+
+async def _run_parser(content: bytes, image: str) -> bytes:
+    container_id = ""
+    async with _parser_slots:
+        create_command = [
+            "docker", "create", "--pull=never",
+            "--network=none", "--read-only",
+            "--memory=256m", "--memory-swap=256m", "--cpus=1.0",
+            "--pids-limit=32", "--cap-drop=ALL",
+            "--security-opt=no-new-privileges",
+            "--user=65532:65532",
+            "--tmpfs", "/input:rw,noexec,nosuid,nodev,size=24m",
+            "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=16m",
+            image,
+        ]
+        created = await _run_command(*create_command, capture=True)
+        container_id = created.decode("ascii", errors="strict").strip()
+        if not re.fullmatch(r"[0-9a-f]{12,64}", container_id):
+            raise HTTPException(status_code=503, detail="sandbox_container_create_invalid")
+
+        try:
+            await _run_command(
+                "docker", "cp", "-", f"{container_id}:/input",
+                input_bytes=_input_archive(content),
+            )
             process = await asyncio.create_subprocess_exec(
-                *command,
+                "docker", "start", "--attach", container_id,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
             )
@@ -165,6 +197,15 @@ async def _run_parser(content: bytes, image: str) -> bytes:
             if return_code not in {0, 2}:
                 raise HTTPException(status_code=503, detail="parser_runtime_failed")
             return output
+        finally:
+            try:
+                await asyncio.wait_for(
+                    _run_command("docker", "rm", "--force", container_id),
+                    timeout=8,
+                )
+            except Exception:
+                # The runtime must also have a host-side janitor for abandoned containers.
+                pass
 
 
 @app.get("/healthz")

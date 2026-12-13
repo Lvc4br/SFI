@@ -52,7 +52,7 @@ Executar tarefas demoradas e potencialmente hostis fora do processo HTTP da API.
 - `locked_by`, `locked_until`, `lease_token`, `last_error_code`.
 - `created_at`, `started_at`, `finished_at`.
 
-## Fluxo PDF bancário
+## Fluxo PDF bancário planejado (ainda não implementado)
 
 1. API autentica o usuário, valida extensão/MIME/magic bytes e limite inicial.
 2. Arquivo é gravado em storage privado com chave aleatória e vínculo ao usuário.

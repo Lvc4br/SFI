@@ -28,6 +28,10 @@ The Dockerfile alone does **not** provide a security boundary. The orchestrator 
 
 Do not treat these controls as optional. A worker host must not expose its Docker socket to general application code; use a dedicated sandbox service/runtime with a narrow authenticated job interface. Until that runtime adapter, result persistence, review API and security tests exist, do not register `bank_statement.pdf.extract.v1`, create PDF jobs, expose upload submission, or deploy this image.
 
+## Local tests
+
+From this directory, install `requirements-dev.txt` and run `python -m pytest -q`. These unit tests exercise the parser contract only; they do not validate the container sandbox or hostile-document resilience.
+
 ## Build
 
 Build in CI or a controlled build environment and publish to a private registry. Do not use a floating `latest` tag in production. No image has been built or published as part of this change.

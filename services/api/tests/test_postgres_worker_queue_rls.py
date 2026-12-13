@@ -257,6 +257,25 @@ def test_worker_can_only_mark_expired_unreferenced_private_objects_deleted(postg
                     )
                 ).one()
                 assert privileges == (True, False)
+                role_name = await connection.scalar(text("SELECT current_user"))
+                policy_rows = (
+                    await connection.execute(
+                        text("""
+                            SELECT policyname, permissive, roles, cmd, with_check
+                            FROM pg_policies
+                            WHERE tablename = 'private_objects'
+                            ORDER BY policyname
+                        """)
+                    )
+                ).all()
+                assert role_name == "sfi_worker", f"unexpected worker role: {role_name}"
+                assert any(
+                    row.policyname == "sfi_worker_expired_object_cleanup_update"
+                    and row.permissive == "PERMISSIVE"
+                    and row.cmd == "UPDATE"
+                    and row.with_check == "true"
+                    for row in policy_rows
+                ), f"worker cleanup policy missing or unexpected: {policy_rows!r}"
                 await connection.execute(
                     text("UPDATE private_objects SET deleted_at = now() WHERE id = :object_id"),
                     {"object_id": expired_id},

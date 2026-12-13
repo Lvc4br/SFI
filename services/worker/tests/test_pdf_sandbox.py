@@ -97,3 +97,61 @@ async def test_client_rejects_checksum_mismatch_before_transport():
             content=content,
             sha256="0" * 64,
         )
+
+
+
+class FakeResponse:
+    status = 200
+
+    def __init__(self, body):
+        self.body = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+    def read(self, _limit):
+        return self.body
+
+
+class FakeOpener:
+    def __init__(self, body):
+        self.body = body
+        self.request = None
+        self.timeout = None
+
+    def open(self, request, timeout):
+        self.request = request
+        self.timeout = timeout
+        return FakeResponse(self.body)
+
+
+@pytest.mark.asyncio
+async def test_client_sends_bounded_pdf_to_dedicated_endpoint():
+    content = b"%PDF-1.7\nbody"
+    opener = FakeOpener(json.dumps(valid_result()).encode())
+    client = PdfSandboxClient(
+        endpoint_url="https://sandbox.example.test/base",
+        bearer_token="dedicated-token",
+        timeout_seconds=22,
+        opener=opener,
+    )
+
+    result = await client.parse(
+        job_id=uuid.UUID("00000000-0000-0000-0000-000000000001"),
+        user_id=uuid.UUID("00000000-0000-0000-0000-000000000002"),
+        object_id=uuid.UUID("00000000-0000-0000-0000-000000000003"),
+        content=content,
+        sha256=hashlib.sha256(content).hexdigest(),
+    )
+
+    assert result.status == "review_required"
+    assert opener.request.full_url == "https://sandbox.example.test/base/v1/parse/pdf"
+    assert opener.request.get_header("Authorization") == "Bearer dedicated-token"
+    assert opener.timeout == 22
+    assert b"statement.pdf" in opener.request.data
+    assert b"database_url" not in opener.request.data
+    assert b"storage_secret_access_key" not in opener.request.data
+    assert b"lease_token" not in opener.request.data

@@ -274,7 +274,8 @@ def test_worker_can_only_mark_expired_unreferenced_private_objects_deleted(postg
                     row.policyname == "sfi_worker_expired_object_cleanup_update"
                     and row.permissive == "PERMISSIVE"
                     and row.cmd == "UPDATE"
-                    and row.with_check == "true"
+                    and row.with_check is not None
+                    and "deleted_at IS NOT NULL" in row.with_check
                     for row in policy_rows
                 ), f"worker cleanup policy missing or unexpected: {policy_rows!r}"
                 await connection.execute(

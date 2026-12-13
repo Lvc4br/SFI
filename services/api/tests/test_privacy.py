@@ -49,6 +49,8 @@ def test_privacy_export_contains_user_financial_data_without_secrets(test_client
     exported = response.json()
     assert exported["schema_version"] == "1.1"
     assert exported["user"]["email"] == "export-owner@example.com"
+    assert exported["user"]["updated_at"] is not None
+    assert "token_version" not in exported["user"]
     assert "password_hash" not in exported["user"]
     assert len(exported["accounts"]) == 1
     assert exported["accounts"][0]["name"] == "Conta de exportação"

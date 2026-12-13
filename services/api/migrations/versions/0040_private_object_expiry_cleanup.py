@@ -48,11 +48,7 @@ def upgrade() -> None:
                   AND job.status IN ('queued', 'processing')
             )
         )
-        WITH CHECK (
-            current_user = 'sfi_worker'
-            AND deleted_at IS NOT NULL
-            AND deleted_at <= clock_timestamp()
-        )
+        WITH CHECK (deleted_at IS NOT NULL)
     """)
     worker_exists = op.get_bind().execute(
         sa.text("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_worker')")

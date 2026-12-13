@@ -98,3 +98,17 @@ def test_parser_output_rejects_extra_fields():
         assert getattr(error, "status_code", None) == 502
     else:
         raise AssertionError("Unexpected parser fields must be rejected")
+
+
+def test_parser_output_rejects_boolean_schema_version():
+    payload = {
+        "schema_version": True,
+        "status": "rejected",
+        "error_code": "invalid_pdf",
+    }
+    try:
+        sandbox_app._validate_parser_output(json.dumps(payload).encode())
+    except Exception as error:
+        assert getattr(error, "status_code", None) == 502
+    else:
+        raise AssertionError("Boolean schema versions must be rejected")

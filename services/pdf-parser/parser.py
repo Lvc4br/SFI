@@ -42,7 +42,7 @@ def extract_pdf(path: Path) -> dict[str, object]:
             page_text = "".join(
                 char
                 for char in page_text
-                if char in "\n\t" or (ord(char) >= 32 and not 127 <= ord(char) <= 159)
+                if char in "\n\t" or (ord(char) >= 32 and not 127 <= ord(char) <= 159 and not 0xD800 <= ord(char) <= 0xDFFF)
             )
             if len(page_text) > MAX_PAGE_CHARS:
                 page_text = page_text[:MAX_PAGE_CHARS]

@@ -147,6 +147,19 @@ def _input_archive(content: bytes) -> bytes:
     return archive.getvalue()
 
 
+async def _read_bounded(stream, maximum: int) -> bytes:
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await stream.read(min(64 * 1024, maximum - total + 1))
+        if not chunk:
+            return b"".join(chunks)
+        total += len(chunk)
+        if total > maximum:
+            raise HTTPException(status_code=502, detail="parser_output_too_large")
+        chunks.append(chunk)
+
+
 async def _run_parser(content: bytes, image: str) -> bytes:
     container_id = ""
     async with _parser_slots:
@@ -178,11 +191,7 @@ async def _run_parser(content: bytes, image: str) -> bytes:
             )
             try:
                 async with asyncio.timeout(PARSER_TIMEOUT_SECONDS):
-                    output = await process.stdout.read(MAX_OUTPUT_BYTES + 1)
-                    if len(output) > MAX_OUTPUT_BYTES:
-                        process.kill()
-                        await process.wait()
-                        raise HTTPException(status_code=502, detail="parser_output_too_large")
+                    output = await _read_bounded(process.stdout, MAX_OUTPUT_BYTES)
                     return_code = await process.wait()
             except TimeoutError:
                 process.kill()

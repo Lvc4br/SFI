@@ -1,6 +1,5 @@
-import uuid
-
 import pytest
+import uuid
 
 from sfi_worker.config import WorkerSettings
 from sfi_worker.private_object_cleanup import cleanup_expired_private_objects

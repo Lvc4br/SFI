@@ -271,7 +271,7 @@ def _migration_upgrade_pending(database_path: Path, migration_config) -> bool:
             "O Desktop exige uma única head Alembic; resolva heads divergentes antes do upgrade."
         )
 
-    with sqlite3.connect(database_path) as connection:
+    with closing(sqlite3.connect(database_path)) as connection:
         has_version_table = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='alembic_version'"
         ).fetchone()

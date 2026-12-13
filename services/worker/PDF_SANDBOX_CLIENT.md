@@ -14,9 +14,9 @@ This package is a transport and protocol boundary only. It does not launch Docke
 
 ## Sandbox service obligations
 
-The service is a separate trust boundary and must enforce the controls in [the parser README](../../pdf-parser/README.md): no network, read-only filesystem and input, non-root UID, no capabilities, bounded memory/CPU/PIDs/tmpfs, hard timeout, strict stdout cap, image digest pinning and vulnerability scanning. The service must authenticate the worker, authorize the job/object association independently, and discard input/output temporary files after completion.
+The service is a separate trust boundary and must enforce the controls in [the parser README](../pdf-parser/README.md): no network, read-only filesystem and input, non-root UID, no capabilities, bounded memory/CPU/PIDs/tmpfs, hard timeout, strict stdout cap, image digest pinning and vulnerability scanning. The service must authenticate the worker, authorize the job/object association independently, and discard input/output temporary files after completion.
 
-Do not register a PDF task handler or expose PDF submission until a deployed sandbox implementation, durable candidate persistence, review API, retention/deletion behavior, and integration/security tests are complete. This client alone does not make PDF import operational.
+Do not register a PDF task handler or expose PDF submission until a deployed sandbox implementation, durable candidate persistence, review API, retention/deletion behavior, and integration/security tests are complete. The endpoint/token/timeout settings are optional and fail closed as a pair: `SFI_PDF_SANDBOX_ENDPOINT_URL`, `SFI_PDF_SANDBOX_BEARER_TOKEN`, and `SFI_PDF_SANDBOX_TIMEOUT_SECONDS`. This client alone does not make PDF import operational.
 
 ## Local validation
 

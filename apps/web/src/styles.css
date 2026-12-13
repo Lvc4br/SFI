@@ -937,3 +937,13 @@ section[aria-labelledby="csv-import-title"] input[type=file]{display:block;max-w
 .reconciliation-loading{display:grid;gap:6px;justify-items:start;padding:22px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--muted)}
 .reconciliation-loading h2{margin:0;color:var(--text);font-size:14px}
 .reconciliation-loading p{margin:0;font-size:11px;line-height:1.55}
+
+/* 30-day forecast totals: aggregate all scheduled occurrences, not only visible rows */
+.upcoming-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:16px 0 8px}
+.upcoming-total{display:grid;gap:9px;padding:13px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-muted)}
+.upcoming-total>span{color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.04em}
+.upcoming-total>div{display:grid;gap:5px}
+.upcoming-total small{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px}
+.upcoming-total small strong{font-size:11px}
+.upcoming-total>strong{padding-top:7px;border-top:1px solid var(--border);font-size:12px}
+@media(max-width:700px){.upcoming-totals{grid-template-columns:1fr}.upcoming-total{padding:12px}}

@@ -305,3 +305,35 @@ A CI executou os jobs API (Ruff, pytest, migrations PostgreSQL, provisionamento 
 - Ruleset da branch `main` ativo e testado.
 
 Nenhum deploy, migration em produção, alteração de secrets, alteração de dados financeiros reais ou publicação de release foi executado. A V1.0.0 continua bloqueada pelos gates operacionais acima.
+
+
+## 19. Verificação pós-PR #180 — exportação de dados — 13/12/2026
+
+**Commit de referência:** `4cfdad42acc67fcf22b641a1f825ef16074f374c`  
+**Branch:** `main`
+
+### Exportação de dados pessoais
+
+- PR #180 integrada por squash.
+- O endpoint autenticado `GET /api/v1/privacy/export` agora retorna schema `1.1` e inclui registros de cartões/faturas, dívidas/pagamentos, metas/contribuições, patrimônio, posições/eventos/avaliações de investimentos, mapeamentos e observações de cotações, catálogo, despensa, listas, documentos fiscais, extratos, jobs e metadados de objetos privados.
+- Todas as coleções são consultadas por `user_id`; a ordenação usa as colunas reais da chave primária, inclusive para modelos com chave composta.
+- Campos internos de idempotência, lease, payload de fila, hash de requisição e chave opaca de storage permanecem excluídos. Tokens de autenticação/recuperação e buckets de rate limit não fazem parte do arquivo.
+- Teste da API verifica versão, dados financeiros, isolamento entre usuários, coleções previstas e ausência de campos sensíveis.
+- A exclusão de conta e a política de retenção continuam pendentes de decisão jurídica/operacional.
+
+### Checks da PR #180
+
+Todos os checks da PR terminaram com sucesso antes do merge:
+- CI: https://github.com/Lvc4br/SFI/actions/runs/49171870692 — success (API, Web, Worker, PDF Parser e PDF Sandbox).
+- Browser Session E2E: https://github.com/Lvc4br/SFI/actions/runs/49171870660 — success.
+- CodeQL: https://github.com/Lvc4br/SFI/actions/runs/49171870666 — success.
+
+As execuções pós-merge do commit `4cfdad42acc67fcf22b641a1f825ef16074f374c` foram iniciadas:
+- CI: https://github.com/Lvc4br/SFI/actions/runs/49172338279.
+- CodeQL: https://github.com/Lvc4br/SFI/actions/runs/49172338247.
+
+### Estado após a integração
+
+A única PR aberta identificada continua sendo #25, Draft e baseada em branch experimental SQLite, não em `main`. As issues externas #22, #24, #27, #47 e #156 permanecem abertas. Não houve deploy, alteração de Neon/produção, alteração de secrets ou publicação de release.
+
+A V1.0.0 continua bloqueada pela ausência de staging e homologação operacional, proteção administrativa de `main`, validação de proxy/edge, SMTP real e testes reais de backup/restore/instalação Desktop.

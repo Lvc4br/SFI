@@ -1,0 +1,69 @@
+# SFI — runbook de staging e homologação V1.0.0
+
+Este documento prepara a homologação sem misturar staging com produção. Não contém valores de secrets, CIDRs presumidos ou credenciais. O ambiente só pode ser considerado staging depois de possuir recursos isolados e evidência dos testes abaixo.
+
+## 1. Topologia mínima
+
+- Frontend web em deployment Preview separado de Production.
+- API FastAPI e Worker executados com imagens/artefatos da mesma revisão Git.
+- PostgreSQL exclusivo de staging, com TLS e papel runtime de menor privilégio (`sfi_runtime`).
+- Fila/worker e serviços PDF isolados; parser/sandbox sem credenciais do banco de produção.
+- Bucket privado exclusivo de staging, com lifecycle e política de remoção documentados.
+- SMTP de sandbox/teste com destinatários controlados.
+- Domínios e cookies de staging separados dos de produção.
+
+Não reutilizar URL, banco, bucket, credenciais, JWT secret ou SMTP de produção. Não carregar dados financeiros reais.
+
+## 2. Variáveis de ambiente
+
+Todas usam prefixo `SFI_` (ver `services/api/src/sfi_api/config.py`). Configurar nos ambientes protegidos do provedor, nunca em arquivos versionados.
+
+| Variável | Requisito de staging |
+|---|---|
+| `SFI_ENVIRONMENT` | `staging` |
+| `SFI_DATABASE_URL` | PostgreSQL de staging, TLS obrigatório |
+| `SFI_DATABASE_RUNTIME_ROLE` | `sfi_runtime` |
+| `SFI_JWT_SECRET_KEY` | Secret aleatório exclusivo, mínimo 32 bytes |
+| `SFI_CORS_ORIGINS` | Apenas origem HTTPS exata do frontend staging |
+| `SFI_SESSION_COOKIE_SECURE` | `true` |
+| `SFI_SESSION_COOKIE_SAMESITE` | `lax` (ou política aprovada) |
+| `SFI_FRONTEND_BASE_URL` | URL HTTPS do frontend staging |
+| `SFI_SMTP_HOST/PORT/USERNAME/PASSWORD/FROM_EMAIL` | Conta sandbox, credenciais secretas e remetente de teste |
+| `SFI_SMTP_STARTTLS` / `SFI_SMTP_USE_SSL` | Exatamente um transporte seguro habilitado |
+| `SFI_TRUSTED_PROXY_IPS` | Somente CIDRs oficiais do proxy/edge confirmado pelo provedor; nunca `0.0.0.0/0` ou `::/0` |
+| `SFI_STORAGE_ENDPOINT_URL/BUCKET/REGION/ACCESS_KEY_ID/SECRET_ACCESS_KEY` | Bucket privado exclusivo de staging; credenciais limitadas ao bucket |
+| `SFI_PDF_IMPORT_ENABLED` | Manter `false` até aprovação do fluxo privado completo |
+| `SFI_QUOTE_ADAPTER_MODE` | `disabled` até aprovação formal de provedor externo |
+
+A API valida requisitos adicionais de produção. Staging deve manter as mesmas proteções relevantes (TLS, cookies seguros, CORS explícito, proxy confiável e secrets próprios), sem apontar para recursos de produção.
+
+## 3. Ordem de implantação
+
+1. Criar banco PostgreSQL vazio de staging e credenciais segregadas.
+2. Aplicar migrations somente nesse banco; provisionar papéis runtime/worker e verificar RLS.
+3. Configurar secrets, CORS, cookies, SMTP sandbox, storage privado e CIDRs documentados.
+4. Implantar API, Worker, PDF Parser e PDF Sandbox na mesma revisão.
+5. Implantar frontend Preview e confirmar que chama somente a API de staging.
+6. Verificar health/readiness e logs redigidos antes de executar jornadas.
+7. Manter importação PDF desabilitada até validar upload, isolamento, sandbox, extração, revisão humana, importação e limpeza.
+
+## 4. Matriz de aceitação
+
+- [ ] Revisão Git, artefatos e configurações do frontend/API/Worker identificados.
+- [ ] API responde em `/api/v1/health/live` e `/api/v1/health/ready`.
+- [ ] Migrations aplicadas; papel runtime sem privilégios de owner/BYPASSRLS.
+- [ ] RLS validado com dois tenants sintéticos; SELECT/UPDATE/DELETE cruzados bloqueados.
+- [ ] Login, refresh, reset de senha e SMTP sandbox testados; sem exposição de tokens.
+- [ ] Rate limit testado em concorrência; headers `Retry-After` verificados.
+- [ ] Proxy: peer não confiável não pode forjar `X-Forwarded-For`; testar IPv4, IPv6, cadeia e header malformado.
+- [ ] Transações, transferências, estornos, recorrências e pagamentos de fatura testados com concorrência PostgreSQL.
+- [ ] Orçamentos, timezone, moedas, exportação e exclusão de dados testados com dados sintéticos.
+- [ ] Backup executado, restaurado em banco isolado e validado com `integrity_check`/contagens; procedimento e tempo registrados.
+- [ ] Storage privado: acesso não público, tenant isolation, lifecycle, órfãos e deleção validados.
+- [ ] PDF end-to-end validado sem gravar transações/saldos sem confirmação humana.
+- [ ] Logs, alertas, métricas, retenção, runbook de incidentes e rollback aprovados.
+- [ ] Evidências anexadas à issue #47 e auditoria de release atualizada.
+
+## 5. Regra de promoção
+
+Staging não promove automaticamente. Exigir revisão humana do checklist, CI verde para o mesmo commit, backup recente restaurável, aprovação de segurança e plano de rollback. Só então considerar release candidate. Nunca executar teste destrutivo, migration ou importação experimental em produção.

@@ -52,6 +52,12 @@ jobs:
       - name: Smoke-test packaged local API
         shell: powershell
         run: .\\scripts\\test-desktop-sidecar.ps1 -ExecutablePath .\\dist\\sfi-api.exe
+      - name: Run Desktop runtime and SQLite snapshot tests
+        working-directory: services/api
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          pytest -q tests/test_desktop_runtime.py
       - name: Stage local API resource
         shell: powershell
         run: |

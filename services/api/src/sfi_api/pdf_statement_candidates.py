@@ -85,7 +85,6 @@ def extract_pdf_statement_candidates(
         raise ValueError("pdf_statement_too_many_lines")
 
     candidates: list[dict] = []
-    seen: set[tuple[str, str, str, str]] = set()
     for line_number, raw_line in enumerate(lines, start=1):
         if not raw_line.strip() or len(raw_line) > 1000:
             continue
@@ -109,16 +108,6 @@ def extract_pdf_statement_candidates(
         except (ValueError, OverflowError):
             continue
 
-        identity = (
-            occurred_at.isoformat(),
-            normalized_description,
-            transaction_type,
-            format(amount, ".2f"),
-        )
-        if identity in seen:
-            continue
-        seen.add(identity)
-
         candidate_id = hashlib.sha256(
             f"{job_id}:{line_number}:{raw_line}".encode("utf-8")
         ).hexdigest()
@@ -132,5 +121,5 @@ def extract_pdf_statement_candidates(
             "raw_line": raw_line,
         })
         if len(candidates) >= max_candidates:
-            break
+            raise ValueError("pdf_statement_too_many_candidates")
     return candidates

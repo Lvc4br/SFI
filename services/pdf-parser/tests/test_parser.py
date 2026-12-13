@@ -56,7 +56,7 @@ def test_extract_pdf_removes_invalid_unicode_surrogates(tmp_path, monkeypatch):
 
     class FakePage:
         def extract_text(self):
-            return "A\\ud800B"
+            return "A\ud800B"
 
     class FakeReader:
         is_encrypted = False

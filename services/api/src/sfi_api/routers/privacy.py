@@ -12,12 +12,15 @@ from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
 from sfi_api.models import (
     Account,
+    BankStatementEntry,
+    BankStatementImport,
     Budget,
     Category,
     FiscalDocument,
     FiscalDocumentItem,
     FiscalReturnReview,
     PdfExtractionResult,
+    PrivateObject,
     Recurrence,
     ShoppingList,
     ShoppingListItem,
@@ -25,6 +28,7 @@ from sfi_api.models import (
     Transfer,
     TransferReversal,
     User,
+    WorkerJob,
 )
 
 router = APIRouter(prefix="/privacy", tags=["privacy"])
@@ -35,7 +39,16 @@ def _serialize_value(value):
 
 
 def _serialize_rows(rows) -> list[dict]:
-    excluded_fields = {"idempotency_key", "lease_token", "private_object_id"}
+    # Never expose credentials, queue payloads, opaque storage keys, or private
+    # lease/idempotency material through a user-facing data export.
+    excluded_fields = {
+        "idempotency_key",
+        "lease_token",
+        "private_object_id",
+        "object_key",
+        "payload",
+        "request_hash",
+    }
     return [
         {
             column.name: _serialize_value(getattr(row, column.name))
@@ -93,6 +106,14 @@ async def export_user_data(
         "pdf_extraction_results": _serialize_rows(
             await _user_rows(session, PdfExtractionResult, user.id)
         ),
+        "bank_statement_imports": _serialize_rows(
+            await _user_rows(session, BankStatementImport, user.id)
+        ),
+        "bank_statement_entries": _serialize_rows(
+            await _user_rows(session, BankStatementEntry, user.id)
+        ),
+        "worker_jobs": _serialize_rows(await _user_rows(session, WorkerJob, user.id)),
+        "private_objects": _serialize_rows(await _user_rows(session, PrivateObject, user.id)),
     }
     filename = f"sfi-data-export-{exported_at:%Y%m%dT%H%M%SZ}.json"
     return JSONResponse(

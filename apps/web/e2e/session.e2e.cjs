@@ -101,6 +101,8 @@ async function waitForAuthenticated(page) {
     await context.route("**/api/v1/auth/session/refresh", async (route) => {
       if (route.request().method() === "POST") {
         refreshCalls.push(route.request().url());
+        // Keep the first rotation in flight long enough to exercise cross-tab locking.
+        await new Promise((resolve) => setTimeout(resolve, 150));
       }
       await route.continue();
     });
@@ -124,7 +126,11 @@ async function waitForAuthenticated(page) {
     assert.ok(refreshedAccess && refreshedRefresh, "session cookies must survive concurrent tab refresh");
     assert.notEqual(refreshedAccess.value, accessBeforeConcurrent.value, "access token must rotate");
     assert.notEqual(refreshedRefresh.value, refreshBeforeConcurrent.value, "refresh token must rotate");
-    assert.equal(refreshCalls.length, 1, "Web Locks should serialize concurrent refreshes across tabs");
+    assert.equal(
+      refreshCalls.length,
+      1,
+      `Web Locks should serialize concurrent refreshes across tabs; got ${refreshCalls.length}`,
+    );
 
     // Exercise the documented same-tab fallback in a browser context without Web Locks.
     refreshSucceeded = false;

@@ -131,3 +131,74 @@ def test_parser_output_rejects_invalid_unicode():
         assert getattr(error, "status_code", None) == 502
     else:
         raise AssertionError("Invalid Unicode must be rejected")
+
+
+def test_parser_runner_uses_ephemeral_networkless_container(monkeypatch):
+    import asyncio
+    import io
+    import tarfile
+
+    content = b"%PDF-1.7\\nfixture"
+    output = json.dumps({
+        "schema_version": 1,
+        "status": "review_required",
+        "page_count": 1,
+        "extracted_page_count": 1,
+        "text": "fixture",
+        "text_char_count": 7,
+        "truncated": False,
+        "source_kind": "text_pdf",
+    }).encode()
+    commands = []
+    execution = []
+
+    async def fake_run(*command, input_bytes=None, capture=False):
+        commands.append((command, input_bytes, capture))
+        if command[1] == "create":
+            return b"a" * 64
+        return b""
+
+    class FakeStream:
+        async def read(self, _size):
+            if self.sent:
+                return b""
+            self.sent = True
+            return output
+
+        sent = False
+
+    class FakeProcess:
+        stdout = FakeStream()
+        returncode = None
+
+        async def wait(self):
+            self.returncode = 0
+            return 0
+
+        def kill(self):
+            self.returncode = -9
+
+    async def fake_exec(*command, **_kwargs):
+        execution.append(command)
+        return FakeProcess()
+
+    monkeypatch.setattr(sandbox_app, "_run_command", fake_run)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+
+    result = asyncio.run(sandbox_app._run_parser(content, "registry/parser@sha256:" + "a" * 64))
+
+    assert result == output
+    create_args = commands[0][0]
+    assert "--network=none" in create_args
+    assert "--read-only" in create_args
+    assert "--memory=256m" in create_args
+    assert "--pids-limit=32" in create_args
+    assert "--cap-drop=ALL" in create_args
+    assert "--entrypoint" in create_args
+    assert commands[1][0][1:3] == ("start", "a" * 64)
+    assert commands[2][0][1:3] == ("cp", "-")
+    with tarfile.open(fileobj=io.BytesIO(commands[2][1]), mode="r:") as archive:
+        assert archive.getnames() == ["statement.pdf"]
+        assert archive.extractfile("statement.pdf").read() == content
+    assert execution[0][1:5] == ("exec", "a" * 64, "python", "-I")
+    assert commands[-1][0][1:4] == ("rm", "--force", "a" * 64)

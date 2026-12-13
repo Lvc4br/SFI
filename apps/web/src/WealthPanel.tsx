@@ -58,11 +58,17 @@ export function WealthPanel({ accounts, onRefresh }: { accounts: Account[]; onRe
     setBusy(true); setError(""); setMessage("");
     try {
       await action();
-      await load();
-      await onRefresh?.();
       setMessage(success);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível concluir a operação.");
+      setBusy(false);
+      return;
+    }
+    try {
+      await load();
+      await onRefresh?.();
+    } catch {
+      setError("A operação foi salva, mas a atualização dos dados patrimoniais ou do saldo não terminou. Atualize a área para conferir.");
     } finally {
       setBusy(false);
     }

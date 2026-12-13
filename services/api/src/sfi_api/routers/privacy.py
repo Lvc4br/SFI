@@ -12,18 +12,22 @@ from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
 from sfi_api.models import (
     Account,
+    BankStatementEntry,
+    BankStatementImport,
     Budget,
     Category,
     FiscalDocument,
     FiscalDocumentItem,
     FiscalReturnReview,
     PdfExtractionResult,
+    PrivateObject,
     Recurrence,
     ShoppingList,
     ShoppingListItem,
     Transaction,
     Transfer,
     TransferReversal,
+    WorkerJob,
     User,
 )
 
@@ -35,7 +39,10 @@ def _serialize_value(value):
 
 
 def _serialize_rows(rows) -> list[dict]:
-    excluded_fields = {"idempotency_key", "lease_token", "private_object_id"}
+    excluded_fields = {
+        "idempotency_key", "lease_token", "private_object_id", "payload",
+        "object_key", "locked_by", "locked_until",
+    }
     return [
         {
             column.name: _serialize_value(getattr(row, column.name))
@@ -90,6 +97,14 @@ async def export_user_data(
         "fiscal_return_reviews": _serialize_rows(
             await _user_rows(session, FiscalReturnReview, user.id)
         ),
+        "bank_statement_imports": _serialize_rows(
+            await _user_rows(session, BankStatementImport, user.id)
+        ),
+        "bank_statement_entries": _serialize_rows(
+            await _user_rows(session, BankStatementEntry, user.id)
+        ),
+        "worker_jobs": _serialize_rows(await _user_rows(session, WorkerJob, user.id)),
+        "private_objects": _serialize_rows(await _user_rows(session, PrivateObject, user.id)),
         "pdf_extraction_results": _serialize_rows(
             await _user_rows(session, PdfExtractionResult, user.id)
         ),

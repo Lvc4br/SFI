@@ -12,6 +12,7 @@ def test_pdf_extraction_result_is_review_only_and_tenant_scoped() -> None:
     constraint_sql = {str(constraint.sqltext) for constraint in table.constraints if hasattr(constraint, "sqltext")}
     assert any("pending_review" in sql and "accepted" in sql and "rejected" in sql for sql in constraint_sql)
     assert any("char_count" in sql and "400000" in sql for sql in constraint_sql)
+    assert any("reviewed_at" in sql and "pending_review" in sql for sql in constraint_sql)
     assert any("length(extracted_text)" in sql and "400000" in sql for sql in constraint_sql)
     assert any("parser_metadata" in sql and "65536" in sql for sql in constraint_sql)
 

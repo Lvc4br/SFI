@@ -145,8 +145,17 @@ async def main() -> None:
                                AS can_update_queue,
                            has_table_privilege(current_user, 'public.private_objects', 'SELECT')
                                AS can_read_private_object_metadata,
+                           has_table_privilege(current_user, 'public.private_objects', 'INSERT')
+                               AS can_insert_private_object_metadata,
                            has_table_privilege(current_user, 'public.transactions', 'SELECT')
-                               AS can_read_ledger
+                               AS can_read_ledger,
+                           EXISTS (
+                               SELECT 1
+                               FROM pg_policies
+                               WHERE schemaname = 'public'
+                                 AND tablename = 'private_objects'
+                                 AND policyname = 'sfi_worker_active_job_object_read'
+                           ) AS has_active_job_object_policy
                 """)
             )
             worker = worker_result.one()
@@ -156,6 +165,8 @@ async def main() -> None:
                 or not worker.can_read_queue
                 or not worker.can_update_queue
                 or not worker.can_read_private_object_metadata
+                or worker.can_insert_private_object_metadata
+                or not worker.has_active_job_object_policy
                 or worker.can_read_ledger
             ):
                 raise RuntimeError("O papel sfi_worker não respeita o privilégio mínimo esperado.")

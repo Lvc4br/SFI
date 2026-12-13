@@ -29,7 +29,7 @@ O SFI possui um núcleo Web/API substancial, com autenticação por sessão, con
 
 **Avanço mais recente:** a PR #132 foi integrada à `main` no commit `3657a805`. Ela adicionou a fila persistente PostgreSQL, migration `0037_worker_jobs`, RLS e provisionamento do papel dedicado `sfi_worker`. A PR #133 implementa o runtime independente do worker, mas continua aberta e não integrada.
 
-**Estado geral:** desenvolvimento ativo; ainda não pronto para beta público/produção e ainda não atingiu v1.0.0. A fila está integrada, mas o serviço worker, API de submissão/consulta, storage privado e processamento PDF ponta a ponta ainda não estão disponíveis na main.
+**Estado geral:** desenvolvimento ativo; ainda não pronto para beta público/produção e ainda não atingiu v1.0.0. A fila está integrada à main. O runtime worker está em PR #133 e a API de consulta de tarefas, o adaptador S3 privado e a migration `0038_private_objects` estão em PR #135; ambas permanecem abertas e não integradas. Ainda não existe fluxo ponta a ponta de submissão, processamento e revisão de PDF na main.
 
 ## 2. Estado da main
 
@@ -90,12 +90,12 @@ Esse é um snapshot da consulta; revalidar o SHA e todos os checks antes do merg
 ### Limites ainda existentes
 - Nenhum handler PDF registrado.
 - Nenhum endpoint de API de submissão/consulta integrado.
-- Nenhum storage privado conectado ao fluxo.
+- A PR #135 aberta contém um adaptador S3 privado e a migration `0038_private_objects` com RLS FORCE, mas essa fundação ainda não está integrada à main nem conectada a endpoints de upload/download ou ao worker.
 - Nenhum parser PDF implementado/homologado.
 - Limites reais de CPU, memória, tempo e rede dependem de container/runner isolado.
 - Não implantar antes de configurar e validar credenciais e privilégios do papel `sfi_worker`.
 
-## 5. PR #135 — consulta de estado das tarefas pela API
+## 5. PR #135 — API de estado das tarefas e fundação de storage privado
 
 **PR:** [#135 — feat(api): expose authenticated worker job status](https://github.com/Lvc4br/SFI/pull/135)  
 **Branch:** `feat/worker-job-status-api`  
@@ -109,7 +109,7 @@ Implementação proposta:
 - Resposta sem payload, request hash, referência privada ou lease token.
 - Testes para autenticação, lista vazia, limites de paginação e ID inexistente.
 
-A PR não implementa submissão de jobs. Isso foi intencional: sem storage privado e validação de titularidade do objeto, aceitar payload arbitrário seria inseguro. A submissão deve entrar junto com storage privado. Revisão estática do diff realizada; testes locais e checks obrigatórios ainda precisam ser executados.
+A PR também estabelece a fundação de storage privado: adaptador S3-compatible PDF-only, validação de assinatura/content type/tamanho, SHA-256, chave de objeto por usuário, SSE AES256, sem ACL pública, modelo `private_objects` e migration `0038_private_objects` com RLS FORCE e grants limitados. Ainda não implementa upload/download autenticados, vínculo transacional entre objeto e job, compensação se a gravação no banco falhar após o upload, lifecycle/expiração nem integração com o worker. Portanto, a submissão de jobs continua bloqueada até esses controles e testes estarem implementados. Revisão estática do diff realizada; testes locais e checks obrigatórios ainda precisam ser executados.
 
 ## 6. Importação PDF bancária
 
@@ -157,7 +157,7 @@ PDF não pode criar `Transaction` nem alterar saldo automaticamente. Importaçã
 4. Implementar endpoints autenticados de submissão/consulta com autorização por usuário e idempotência.
 
 ### P1 — fluxo de documentos
-1. Integrar storage privado, chaves opacas, limites de upload, expiração e exclusão.
+1. Completar e integrar a fundação de storage privado da PR #135: upload/download autenticados, autorização tenant-bound, vínculo transacional com jobs, compensação de falhas, lifecycle/expiração e exclusão resiliente.
 2. Criar container/runner com limites efetivos e rede desabilitada para parser.
 3. Implementar parser PDF textual, fixtures e testes adversariais.
 4. Persistir apenas resultados pendentes; comprovar ausência de efeitos no ledger antes da confirmação.
@@ -201,7 +201,7 @@ PDF não pode criar `Transaction` nem alterar saldo automaticamente. Importaçã
 
 ## 11. Conclusão
 
-O SFI avançou da especificação para uma fila PostgreSQL integrada à main. O runtime worker está implementado em PR separada, mas aguarda CI/revisão. A próxima entrega funcional é conectar API, fila, storage privado e worker; em seguida implementar e homologar extração PDF.
+O SFI avançou da especificação para uma fila PostgreSQL integrada à main. O runtime worker está implementado na PR #133 e a PR #135 já contém API de consulta de jobs e fundação de storage privado, mas ambas aguardam integração e validação. A próxima entrega é concluir a submissão segura e a integração API–fila–storage–worker; depois implementar e homologar extração PDF.
 
 **Estado geral:** núcleo Web/API substancial; fila integrada; runtime worker pendente de integração; PDF indisponível; sem prontidão para beta público/produção; v1.0.0 não atingida.
 

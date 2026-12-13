@@ -8,9 +8,10 @@ from pypdf import PdfReader
 
 MAX_INPUT_BYTES = 20 * 1024 * 1024
 MAX_PAGES = 500
-MAX_PAGE_CHARS = 40_000
-MAX_TOTAL_CHARS = 700_000
+MAX_PAGE_CHARS = 20_000
+MAX_TOTAL_CHARS = 400_000
 INPUT_PATH = Path("/input/statement.pdf")
+MAX_OUTPUT_BYTES = 1_900_000
 
 
 class ParserInputError(Exception):
@@ -80,7 +81,11 @@ def main() -> int:
         # Never emit parser exception strings, paths, or document fragments.
         print(json.dumps({"schema_version": 1, "status": "rejected", "error_code": "pdf_parse_failed"}))
         return 2
-    print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+    encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+    if len(encoded.encode("utf-8")) > MAX_OUTPUT_BYTES:
+        print(json.dumps({"schema_version": 1, "status": "rejected", "error_code": "parser_output_too_large"}))
+        return 2
+    print(encoded)
     return 0
 
 

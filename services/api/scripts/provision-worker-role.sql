@@ -11,7 +11,7 @@ BEGIN
             NOINHERIT
             NOBYPASSRLS;
     END IF;
-END
+END;
 $$;
 
 ALTER ROLE sfi_worker
@@ -34,7 +34,7 @@ BEGIN
     IF to_regclass('public.pdf_extraction_results') IS NOT NULL THEN
         EXECUTE 'GRANT INSERT ON public.pdf_extraction_results TO sfi_worker';
     END IF;
-END
+END;
 $$;
 
 GRANT sfi_worker TO CURRENT_USER;

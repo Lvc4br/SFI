@@ -98,6 +98,8 @@ jobs:
 
       - name: Install Playwright and Chromium
         run: |
+          # The hosted image's Microsoft apt feed can return 403 and abort Playwright's dependency install.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
           npm install --prefix /tmp/sfi-playwright --no-save playwright@1.56.1
           /tmp/sfi-playwright/node_modules/.bin/playwright install --with-deps chromium
 

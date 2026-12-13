@@ -9,10 +9,10 @@ import asyncio
 import hashlib
 import json
 import urllib.request
-from urllib.error import HTTPError, URLError
 import uuid
 from dataclasses import dataclass
 from typing import Any
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 
 

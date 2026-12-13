@@ -1,4 +1,3 @@
-import hashlib
 import json
 import uuid
 
@@ -84,7 +83,6 @@ async def test_client_rejects_bad_input_before_transport():
             content=b"not a pdf",
             sha256="0" * 64,
         )
-
 
 
 @pytest.mark.asyncio

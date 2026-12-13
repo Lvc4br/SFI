@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import re
-import uuid
 
 import asyncpg
 import boto3

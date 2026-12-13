@@ -219,12 +219,16 @@ def test_accepted_pdf_candidates_import_incrementally_without_creating_transacti
     try:
         imports = connection.execute("SELECT COUNT(*) FROM bank_statement_imports").fetchone()[0]
         entries = connection.execute("SELECT COUNT(*) FROM bank_statement_entries").fetchone()[0]
+        entry_statuses = connection.execute(
+            "SELECT DISTINCT status FROM bank_statement_entries"
+        ).fetchall()
         transactions = connection.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
     finally:
         connection.close()
 
     assert imports == 1
     assert entries == 2
+    assert entry_statuses == [("unmatched",)]
     assert transactions == 0
 
     export_response = test_client.get("/api/v1/privacy/export", headers=headers)

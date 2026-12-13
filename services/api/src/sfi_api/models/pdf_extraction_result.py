@@ -39,8 +39,14 @@ class PdfExtractionResult(Base):
             name="ck_pdf_extraction_results_char_count",
         ),
         CheckConstraint("length(content_sha256) = 64", name="ck_pdf_extraction_results_sha256"),
-        CheckConstraint("length(extracted_text) <= 400000", name="ck_pdf_extraction_results_text_length"),
-        CheckConstraint("octet_length(parser_metadata::text) <= 65536", name="ck_pdf_extraction_results_metadata_bytes"),
+        CheckConstraint(
+            "length(extracted_text) <= 400000",
+            name="ck_pdf_extraction_results_text_length",
+        ),
+        CheckConstraint(
+            "length(CAST(parser_metadata AS TEXT)) <= 65536",
+            name="ck_pdf_extraction_results_metadata_bytes",
+        ),
         CheckConstraint("length(parser_version) BETWEEN 1 AND 80", name="ck_pdf_extraction_results_parser_version"),
         Index("ix_pdf_extraction_results_user_created", "user_id", "created_at"),
     )
@@ -61,7 +67,9 @@ class PdfExtractionResult(Base):
     page_count: Mapped[int] = mapped_column(nullable=False)
     content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     parser_version: Mapped[str] = mapped_column(String(80), nullable=False)
-    parser_metadata: Mapped[dict] = mapped_column(JSON().with_variant(JSONB, "postgresql"), nullable=False, default=dict)
+    parser_metadata: Mapped[dict] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False, default=dict
+    )
     status: Mapped[Literal["pending_review", "accepted", "rejected"]] = mapped_column(
         String(20), nullable=False, default="pending_review", server_default="pending_review"
     )

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { money, request } from "./api";
 
@@ -33,14 +33,18 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
   });
   const [paymentSources,setPaymentSources]=useState<Record<string,string>>({});
   const [paymentAmounts,setPaymentAmounts]=useState<Record<string,string>>({});
+  const invoiceLoadSequence=useRef(0);
   const loadCards=useCallback(async()=>{
     const result=await request<CreditCard[]>("/credit-cards");
     setCards(result);
     setSelectedId(current=>result.some(card=>card.id===current)?current:(result[0]?.id??""));
   },[]);
   const loadInvoices=useCallback(async(cardId:string)=>{
+    const sequence=++invoiceLoadSequence.current;
     if(!cardId){setInvoices([]);return;}
-    setInvoices(await request<Invoice[]>("/credit-cards/"+cardId+"/invoices"));
+    setInvoices([]);
+    const result=await request<Invoice[]>("/credit-cards/"+cardId+"/invoices");
+    if(sequence===invoiceLoadSequence.current)setInvoices(result);
   },[]);
   useEffect(()=>{void loadCards().catch(e=>setError(e instanceof Error?e.message:"Não foi possível carregar os cartões."));},[loadCards]);
   useEffect(()=>{void loadInvoices(selectedId).catch(e=>setError(e instanceof Error?e.message:"Não foi possível carregar as faturas."));},[loadInvoices,selectedId]);

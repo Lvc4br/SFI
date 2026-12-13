@@ -348,7 +348,7 @@ def postgres_test_runner(monkeypatch):
                                               AND job.status IN ('queued', 'processing')
                                         )
                                     )
-                                    WITH CHECK (true)
+                                    WITH CHECK (deleted_at IS NOT NULL)
                                 """)
                             )
 

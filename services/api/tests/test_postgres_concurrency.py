@@ -1084,13 +1084,14 @@ def test_postgres_concurrent_invoice_payments_cannot_overpay(postgres_test_runne
     postgres_test_runner(scenario)
 
 
-
 def test_postgres_rate_limit_cleanup_removes_expired_buckets(
     postgres_test_runner, monkeypatch
 ):
     monkeypatch.setattr(
         "sfi_api.rate_limit.get_settings",
-        lambda: Settings(jwt_secret_key="test-only-secret-key-with-at-least-32-bytes"),
+        lambda: Settings(
+            jwt_secret_key="test-only-secret-key-with-at-least-32-bytes"
+        ),
     )
 
     async def scenario(client, session_factory):

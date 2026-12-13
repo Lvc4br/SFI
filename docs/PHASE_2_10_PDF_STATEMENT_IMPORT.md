@@ -72,6 +72,18 @@ Isso não habilita importação PDF. Ainda faltam o serviço sandbox executável
 
 A API principal continua proibida de fazer parsing de PDF não confiável diretamente. A branch permanece não validada até que testes locais e CI estejam disponíveis.
 
+## Continuidade — expiração e limpeza de objetos privados
+
+A migration `0040_private_object_expiry_cleanup` adiciona políticas RLS específicas para o worker:
+- só permite consultar objetos com `expires_at <= now()`, ainda não marcados como excluídos e sem job `queued` ou `processing`;
+- só permite atualizar a coluna `deleted_at`; não concede UPDATE de chave, titular, hash ou tamanho;
+- o worker marca a exclusão lógica somente depois de `DeleteObject` bem-sucedido;
+- a operação é idempotente e processada em lotes limitados;
+- o bucket lifecycle de 30 dias continua necessário como backstop para objetos órfãos sem linha no banco.
+
+A limpeza foi adicionada ao worker na PR #143 e ainda depende de validação real de PostgreSQL/RLS e permissões S3. Nenhum objeto foi apagado em bucket real.
+
+
 ## Continuidade — submissão privada de PDF
 
 Foi implementado em uma branch empilhada sobre a PR #141 o endpoint `POST /api/v1/jobs/pdf-extractions`:

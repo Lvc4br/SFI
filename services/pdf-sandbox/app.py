@@ -5,8 +5,8 @@ engine. Deploy it on a disposable sandbox host with no application secrets.
 """
 import asyncio
 import hashlib
-import io
 import hmac
+import io
 import json
 import os
 import re

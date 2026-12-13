@@ -67,7 +67,6 @@ def _serialize_rows(rows) -> list[dict]:
     excluded_fields = {
         "idempotency_key",
         "lease_token",
-        "private_object_id",
         "object_key",
         "payload",
         "request_hash",

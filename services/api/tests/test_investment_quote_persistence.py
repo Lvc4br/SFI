@@ -162,10 +162,7 @@ def test_persisting_valid_external_quote_never_changes_manual_portfolio_valuatio
     original_price_date = date(2026, 12, 10)
     original_source = "manual"
     original_source_url = None
-    original_value = Decimal("250.00")
-    original_valuation_date = original_price_date
     original_position_updated_at = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
-    original_item_updated_at = original_position_updated_at
 
     position = SimpleNamespace(
         id=position_id,
@@ -223,6 +220,3 @@ def test_persisting_valid_external_quote_never_changes_manual_portfolio_valuatio
     assert position.price_source == original_source
     assert position.price_source_url == original_source_url
     assert position.updated_at == original_position_updated_at
-    assert original_value == Decimal("250.00")
-    assert original_valuation_date == original_price_date
-    assert original_item_updated_at == original_position_updated_at

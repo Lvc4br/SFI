@@ -1,8 +1,10 @@
 import uuid
+from typing import Any
 from datetime import datetime
 
 from sqlalchemy import (
     CheckConstraint,
+    JSON,
     DateTime,
     ForeignKey,
     Index,
@@ -24,10 +26,22 @@ class PdfExtractionResult(Base):
     __tablename__ = "pdf_extraction_results"
     __table_args__ = (
         CheckConstraint("parser_schema_version = 1", name="ck_pdf_extraction_schema_version"),
-        CheckConstraint("jsonb_typeof(parser_output) = 'object'", name="ck_pdf_extraction_output_object"),
-        CheckConstraint("parser_output ->> 'status' = 'review_required'", name="ck_pdf_extraction_review_only"),
-        CheckConstraint("length(COALESCE(parser_output ->> 'text', '')) <= 400000", name="ck_pdf_extraction_text_size"),
-        CheckConstraint("retention_until > created_at AND retention_until <= created_at + interval '365 days'", name="ck_pdf_extraction_retention_window"),
+        CheckConstraint(
+            "jsonb_typeof(parser_output) = 'object'",
+            name="ck_pdf_extraction_output_object",
+        ).ddl_if(dialect="postgresql"),
+        CheckConstraint(
+            "parser_output ->> 'status' = 'review_required'",
+            name="ck_pdf_extraction_review_only",
+        ).ddl_if(dialect="postgresql"),
+        CheckConstraint(
+            "length(COALESCE(parser_output ->> 'text', '')) <= 400000",
+            name="ck_pdf_extraction_text_size",
+        ).ddl_if(dialect="postgresql"),
+        CheckConstraint(
+            "retention_until > created_at AND retention_until <= created_at + interval '365 days'",
+            name="ck_pdf_extraction_retention_window",
+        ).ddl_if(dialect="postgresql"),
         CheckConstraint("octet_length(parser_output::text) <= 2000000", name="ck_pdf_extraction_output_size"),
         CheckConstraint(
             "review_status IN ('pending','accepted','rejected')",
@@ -54,7 +68,9 @@ class PdfExtractionResult(Base):
         Uuid(as_uuid=True), ForeignKey("private_objects.id", ondelete="RESTRICT"), nullable=False
     )
     parser_schema_version: Mapped[int] = mapped_column(Integer, nullable=False)
-    parser_output: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    parser_output: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
     review_status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="pending", server_default="pending"
     )

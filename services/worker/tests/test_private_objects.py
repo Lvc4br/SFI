@@ -154,3 +154,47 @@ async def test_rejects_object_larger_than_worker_limit_before_download():
         await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4())
 
     assert s3.calls == []
+
+
+@pytest.mark.asyncio
+async def test_rejects_object_key_outside_user_prefix_before_s3_access():
+    user_id = uuid.uuid4()
+    content = b"%PDF-1.7\\nprivate"
+    row = make_row(user_id, content)
+    row["object_key"] = "users/" + uuid.uuid4().hex + "/" + "a" * 32
+    s3 = FakeS3(content)
+    reader = PrivateObjectReader(FakePool(FakeConnection(row)), make_settings(), s3)
+
+    with pytest.raises(PrivateObjectIntegrityError, match="tenant ownership"):
+        await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4())
+
+    assert s3.calls == []
+
+
+@pytest.mark.asyncio
+async def test_closes_s3_body_after_bounded_read():
+    user_id = uuid.uuid4()
+    content = b"%PDF-1.7\\nprivate"
+    row = make_row(user_id, content)
+
+    class TrackedBody(FakeBody):
+        closed = False
+
+        def close(self):
+            self.closed = True
+            super().close()
+
+    class TrackedS3(FakeS3):
+        body = None
+
+        def get_object(self, **kwargs):
+            self.calls.append(kwargs)
+            self.body = TrackedBody(self.content)
+            return {"Body": self.body}
+
+    s3 = TrackedS3(content)
+    reader = PrivateObjectReader(FakePool(FakeConnection(row)), make_settings(), s3)
+
+    await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4())
+
+    assert s3.body.closed

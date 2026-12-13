@@ -77,6 +77,8 @@ def _serialize_rows(rows) -> list[dict]:
             column.name: _serialize_value(getattr(row, column.name))
             for column in row.__table__.columns
             if column.name not in excluded_fields
+            and column.name != "sha256"
+            and not column.name.endswith("_sha256")
         }
         for row in rows
     ]
@@ -106,6 +108,7 @@ async def export_user_data(
             "email": user.email,
             "is_active": user.is_active,
             "created_at": user.created_at,
+            "updated_at": user.updated_at,
         },
         "accounts": _serialize_rows(await _user_rows(session, Account, user.id)),
         "categories": _serialize_rows(await _user_rows(session, Category, user.id)),

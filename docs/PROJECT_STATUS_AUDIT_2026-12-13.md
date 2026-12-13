@@ -81,7 +81,7 @@ Comparação atual: 855 commits exclusivos no ramo antigo, 414 commits atrás de
 Marcada como merged na cadeia antiga. Sua integração histórica não altera a decisão arquitetural acima.
 
 ### Atualização de status — 13/12/2026
-As PRs #16 e #17 foram fechadas como supersedidas/incompatíveis, preservando as branches. A PR #155 integrou esta auditoria documental. A PR #157 porta o parser/importação assistida de candidatos PDF sobre a arquitetura atual. A PR #158 amplia os testes PostgreSQL de isolamento entre tenants e rate limit concorrente. A issue #156 registra a necessidade de proteção da branch main, atualmente sem ruleset ativo.
+As PRs #16 e #17 foram fechadas como supersedidas/incompatíveis, preservando as branches. A PR #155 integrou esta auditoria documental. A PR #157 porta o parser/importação assistida de candidatos PDF sobre a arquitetura atual. A PR #158 integrou testes PostgreSQL de isolamento entre tenants e rate limit concorrente. A issue #156 registra a necessidade de proteção da branch main, atualmente sem ruleset ativo.
 
 ### PR #126 — OFX
 Integrada à main. A falha de timezone descrita em auditoria anterior foi resolvida antes do merge. A importação mantém os lançamentos pendentes para conciliação humana e não altera automaticamente o ledger/saldo.

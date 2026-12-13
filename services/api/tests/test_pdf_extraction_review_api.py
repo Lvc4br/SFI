@@ -69,7 +69,9 @@ def test_pdf_candidate_import_requires_an_accepted_user_owned_result(
     assert response.json()["detail"] == "Tarefa PDF não encontrada."
 
 
-def seed_accepted_pdf_result(tmp_path, user_id: str, job_id: uuid.UUID, account_id: uuid.UUID):
+def seed_accepted_pdf_result(
+    tmp_path, user_id: str, job_id: uuid.UUID, account_id: uuid.UUID, account_type: str = "checking"
+):
     import json
     import sqlite3
     from datetime import UTC, datetime, timedelta
@@ -93,7 +95,7 @@ def seed_accepted_pdf_result(tmp_path, user_id: str, job_id: uuid.UUID, account_
             INSERT INTO accounts (id, user_id, name, account_type, currency, opening_balance, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
-            (account_id.hex, user_uuid.hex, "Conta Corrente", "checking", "BRL", "0.00", now),
+            (account_id.hex, user_uuid.hex, "Conta Corrente", account_type, "BRL", "0.00", now),
         )
         connection.execute(
             """
@@ -239,3 +241,41 @@ def test_pdf_candidate_preview_cannot_cross_user_scope(test_client: TestClient, 
     )
 
     assert response.status_code == 404
+
+
+def test_pdf_candidate_import_cannot_cross_user_scope(test_client: TestClient, tmp_path) -> None:
+    owner_headers = register(test_client, "pdf-import-real-owner@example.com")
+    owner_id = test_client.get("/api/v1/auth/me", headers=owner_headers).json()["id"]
+    job_id = uuid.uuid4()
+    account_id = seed_accepted_pdf_result(tmp_path, owner_id, job_id, uuid.uuid4())
+
+    other_headers = register(test_client, "pdf-import-other-user@example.com")
+    response = test_client.post(
+        f"/api/v1/jobs/{job_id}/pdf-extraction/import",
+        headers=other_headers,
+        json={"account_id": str(account_id), "candidate_ids": ["a" * 64]},
+    )
+
+    assert response.status_code == 404
+
+
+def test_pdf_candidate_import_rejects_credit_card_accounts(test_client: TestClient, tmp_path) -> None:
+    headers = register(test_client, "pdf-import-credit-account@example.com")
+    user_id = test_client.get("/api/v1/auth/me", headers=headers).json()["id"]
+    job_id = uuid.uuid4()
+    account_id = seed_accepted_pdf_result(
+        tmp_path, user_id, job_id, uuid.uuid4(), account_type="credit"
+    )
+    candidates = test_client.get(
+        f"/api/v1/jobs/{job_id}/pdf-extraction/candidates",
+        headers=headers,
+    ).json()
+
+    response = test_client.post(
+        f"/api/v1/jobs/{job_id}/pdf-extraction/import",
+        headers=headers,
+        json={"account_id": str(account_id), "candidate_ids": [candidates[0]["candidate_id"]]},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Conciliação de cartões deve usar a área de faturas."

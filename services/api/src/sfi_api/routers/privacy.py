@@ -76,7 +76,7 @@ def _serialize_rows(rows) -> list[dict]:
         {
             column.name: _serialize_value(getattr(row, column.name))
             for column in row.__table__.columns
-            if column.name not in excluded_fields
+            if column.name not in excluded_fields and not column.name.endswith("_sha256")
         }
         for row in rows
     ]

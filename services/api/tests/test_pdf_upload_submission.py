@@ -25,6 +25,7 @@ def configure_storage(monkeypatch):
         storage_bucket="sfi-private",
         storage_access_key_id="test-access",
         storage_secret_access_key="test-secret",
+        pdf_import_enabled=True,
     )
     storage = FakeS3()
     monkeypatch.setattr(jobs_router, "get_settings", lambda: settings)

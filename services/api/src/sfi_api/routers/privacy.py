@@ -17,6 +17,7 @@ from sfi_api.models import (
     FiscalDocument,
     FiscalDocumentItem,
     FiscalReturnReview,
+    PdfExtractionResult,
     Recurrence,
     ShoppingList,
     ShoppingListItem,
@@ -34,7 +35,7 @@ def _serialize_value(value):
 
 
 def _serialize_rows(rows) -> list[dict]:
-    excluded_fields = {"idempotency_key"}
+    excluded_fields = {"idempotency_key", "lease_token", "private_object_id"}
     return [
         {
             column.name: _serialize_value(getattr(row, column.name))
@@ -88,6 +89,9 @@ async def export_user_data(
         ),
         "fiscal_return_reviews": _serialize_rows(
             await _user_rows(session, FiscalReturnReview, user.id)
+        ),
+        "pdf_extraction_results": _serialize_rows(
+            await _user_rows(session, PdfExtractionResult, user.id)
         ),
     }
     filename = f"sfi-data-export-{exported_at:%Y%m%dT%H%M%SZ}.json"

@@ -902,3 +902,168 @@ def test_postgres_rls_isolates_investment_events(postgres_test_runner):
             assert events == []
 
     postgres_test_runner(scenario)
+
+
+def test_postgres_concurrent_transfer_reversal_with_distinct_keys_conflicts(
+    postgres_test_runner,
+):
+    async def scenario(client, session_factory):
+        user = await register(client, "pg-transfer-reversal-distinct@example.com")
+        headers = {"Authorization": f"Bearer {user['access_token']}"}
+        source = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Origem", "account_type": "checking"},
+        )
+        destination = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Destino", "account_type": "savings"},
+        )
+        transfer = await client.post(
+            "/api/v1/finance/transfers",
+            headers=headers,
+            json={
+                "source_account_id": source.json()["id"],
+                "destination_account_id": destination.json()["id"],
+                "amount": "60.00",
+                "description": "Transferência para estorno concorrente",
+                "idempotency_key": "pg-transfer-reversal-distinct-create-001",
+            },
+        )
+        assert transfer.status_code == 201
+        path = f"/api/v1/finance/transfers/{transfer.json()['id']}/reverse"
+        responses = await asyncio.gather(
+            client.post(path, headers=headers, params={"idempotency_key": "pg-transfer-reversal-distinct-a"}),
+            client.post(path, headers=headers, params={"idempotency_key": "pg-transfer-reversal-distinct-b"}),
+        )
+        assert sorted(response.status_code for response in responses) == [201, 409], [
+            response.status_code for response in responses
+        ]
+        listing = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert listing.status_code == 200
+        assert len(listing.json()) == 4
+        assert len({row["transfer_id"] for row in listing.json() if row.get("transfer_id")}) == 2
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_concurrent_recurrence_same_key_is_idempotent(postgres_test_runner):
+    async def scenario(client, session_factory):
+        user = await register(client, "pg-recurrence-concurrent@example.com")
+        headers = {"Authorization": f"Bearer {user['access_token']}"}
+        account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Conta recorrente", "account_type": "checking"},
+        )
+        assert account.status_code == 201
+        payload = {
+            "account_id": account.json()["id"],
+            "category_id": None,
+            "transaction_type": "expense",
+            "amount": "35.00",
+            "description": "Assinatura recorrente",
+            "frequency": "monthly",
+            "interval_count": 1,
+            "start_date": "2026-12-15",
+            "end_date": "2027-12-15",
+            "idempotency_key": "pg-recurrence-concurrent-same-key-001",
+        }
+        responses = await asyncio.gather(
+            client.post("/api/v1/finance/recurrences", headers=headers, json=payload),
+            client.post("/api/v1/finance/recurrences", headers=headers, json=payload),
+        )
+        assert sorted(response.status_code for response in responses) == [200, 201], [
+            response.status_code for response in responses
+        ]
+        assert len({response.json()["id"] for response in responses}) == 1
+        listing = await client.get("/api/v1/finance/recurrences", headers=headers)
+        assert listing.status_code == 200
+        assert len(listing.json()) == 1
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_concurrent_invoice_payments_cannot_overpay(postgres_test_runner):
+    async def scenario(client, session_factory):
+        user = await register(client, "pg-invoice-payment-race@example.com")
+        headers = {"Authorization": f"Bearer {user['access_token']}"}
+        credit_account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Conta cartão", "account_type": "credit"},
+        )
+        card = await client.post(
+            "/api/v1/credit-cards",
+            headers=headers,
+            json={
+                "account_id": credit_account.json()["id"],
+                "name": "Cartão concorrente",
+                "credit_limit": "5000.00",
+                "closing_day": 25,
+                "due_day": 5,
+                "timezone": "America/Sao_Paulo",
+            },
+        )
+        bank = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Conta corrente", "account_type": "checking", "opening_balance": "1000.00"},
+        )
+        assert credit_account.status_code == card.status_code == bank.status_code == 201
+        purchase = await client.post(
+            f"/api/v1/credit-cards/{card.json()['id']}/purchases",
+            headers=headers,
+            json={
+                "description": "Compra para corrida de pagamento",
+                "amount": "120.00",
+                "installments_count": 1,
+                "purchased_at": datetime.now(UTC).isoformat(),
+                "idempotency_key": "pg-invoice-payment-race-purchase-001",
+            },
+        )
+        assert purchase.status_code == 201
+        invoices = await client.get(
+            f"/api/v1/credit-cards/{card.json()['id']}/invoices", headers=headers
+        )
+        assert invoices.status_code == 200
+        invoice = invoices.json()[0]
+        path = f"/api/v1/credit-cards/{card.json()['id']}/invoices/{invoice['id']}/payments"
+
+        async def pay(key):
+            return await client.post(
+                path,
+                headers=headers,
+                json={
+                    "source_account_id": bank.json()["id"],
+                    "amount": "80.00",
+                    "paid_at": datetime.now(UTC).isoformat(),
+                    "idempotency_key": key,
+                },
+            )
+
+        responses = await asyncio.gather(
+            pay("pg-invoice-payment-race-a"),
+            pay("pg-invoice-payment-race-b"),
+        )
+        assert sorted(response.status_code for response in responses) == [201, 422], [
+            response.status_code for response in responses
+        ]
+        assert all(response.status_code != 500 for response in responses)
+        refreshed = await client.get(
+            f"/api/v1/credit-cards/{card.json()['id']}/invoices", headers=headers
+        )
+        invoice_after = next(row for row in refreshed.json() if row["id"] == invoice["id"])
+        assert invoice_after["paid_amount"] == "80.00"
+        assert invoice_after["outstanding_amount"] == "40.00"
+        assert invoice_after["status"] == "partially_paid"
+        transactions = await client.get("/api/v1/finance/transactions", headers=headers)
+        payment_rows = [
+            row for row in transactions.json()
+            if row["description"] == "Pagamento de fatura: Cartão concorrente"
+        ]
+        assert len(payment_rows) == 2
+        assert len({row["transfer_id"] for row in payment_rows}) == 1
+
+    postgres_test_runner(scenario)

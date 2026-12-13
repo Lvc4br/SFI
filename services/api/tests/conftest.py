@@ -379,6 +379,7 @@ def postgres_test_runner(monkeypatch):
                         for policy_name in (
                             "sfi_worker_active_job_object_read",
                             "sfi_worker_expired_object_cleanup_read",
+                            "sfi_worker_expired_object_cleanup_deleted_read",
                             "sfi_worker_expired_object_cleanup_update",
                         ):
                             await connection.execute(

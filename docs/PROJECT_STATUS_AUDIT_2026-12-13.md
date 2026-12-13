@@ -206,5 +206,15 @@ Nenhum deploy, seed, migration em produção ou operação com dados financeiros
 - Desktop: PR #25 continua draft e encadeada em base antiga; Windows CI #49156431041 passou sidecar, smoke test, testes de runtime/snapshot e build NSIS/MSI, com artefato `SFI-Windows` de 129 MB disponível até 27/12/2026. Não houve instalação/restore em máquina de destino e a arquitetura SQLite local ainda precisa ser reconciliada com main online-first. Issues #22/#24/#27 abertas.
 - Vercel: tentativa de criar projeto Git-linked de staging falhou porque a integração GitHub não está instalada no team. Runbook está integrado, mas staging real não existe. Issue #47 aberta.
 - `main` continua sem ruleset (`protected=false`); instruções foram documentadas, mas a permissão administrativa não está disponível nesta conexão. Issue #156 aberta.
-- PRs Dependabot #55/#57/#173 (ajustes menores) e #54/#81/#147 (majors) foram encerradas como adiadas para manutenção pós-V1.0.0; branches preservadas e nenhuma atualização de dependência foi aplicada por essas PRs.
+- Dependências: PR #57 foi integrada (8/8 checks); PRs #54 (TypeScript 7), #81 (plugin React 6) e #147 (Vite 8) foram encerradas sem merge por serem mudanças major/compatibilidade e ficaram adiadas. PR #55 foi substituída pela #174, que reaplica o intervalo pytest sobre a main atual; PR #173 foi fechada após a sincronização da branch. Branches históricas preservadas.
 - Nenhum deploy, migration ou alteração de dados reais/Neon foi executado. Não foi publicada V1.0.0; os gates operacionais externos permanecem.
+
+
+## 16. Atualização após consolidação documental — 13/12/2026
+
+- Main atual após PR #172: `1cd148f3907ad79393ca51d61192e34c0cf6392a`.
+- PR #172 integrada com 8/8 checks: auditoria de release consolidada, com pendências externas e trabalho Desktop claramente separados de funcionalidades já integradas.
+- PR #174 aberta para ampliar a faixa de desenvolvimento do pytest para `>=8.3,<10.0`; foi transplantada sobre a main atual. Aguardar todos os checks antes de integrar.
+- PR #57 foi integrada (tipos React 19.3.3). PR #54/#81/#147 foram encerradas sem merge por envolverem mudanças major de ferramentas/compatibilidade, adiadas para pós-release. PR #55 foi substituída por #174; PR #173 foi encerrada após sincronização.
+- Issues ainda abertas: #156 (ruleset de main, requer permissão administrativa), #47 (staging real, proxy/CIDRs e SMTP), #22/#24/#27 (homologação e arquitetura Desktop). Nenhuma delas pode ser declarada concluída com base apenas em CI.
+- Nenhum staging foi provisionado, nenhum deployment de produção foi feito, nenhum banco/secret real foi alterado e nenhuma release V1.0.0 foi publicada.

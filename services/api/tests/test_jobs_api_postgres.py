@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 from sqlalchemy import select, text
@@ -154,7 +154,7 @@ def test_worker_can_read_only_private_object_linked_to_active_job(postgres_test_
                         attempts=1,
                         max_attempts=5,
                         locked_by="test-worker",
-                        locked_until=datetime.now(timezone.utc) + timedelta(minutes=5),
+                        locked_until=datetime.now(UTC) + timedelta(minutes=5),
                         lease_token=uuid.uuid4(),
                     ),
                     WorkerJob(
@@ -168,7 +168,7 @@ def test_worker_can_read_only_private_object_linked_to_active_job(postgres_test_
                         attempts=1,
                         max_attempts=5,
                         locked_by="expired-worker",
-                        locked_until=datetime.now(timezone.utc) - timedelta(minutes=1),
+                        locked_until=datetime.now(UTC) - timedelta(minutes=1),
                         lease_token=uuid.uuid4(),
                     ),
                 ]

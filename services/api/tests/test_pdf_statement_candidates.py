@@ -1,3 +1,4 @@
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -30,10 +31,10 @@ def test_extracts_only_explicitly_signed_or_directional_rows():
         "income",
     ]
     assert [item["amount"] for item in candidates] == [
-        123.45,
-        5000.00,
-        100.00,
-        200.00,
+        Decimal("123.45"),
+        Decimal("5000.00"),
+        Decimal("100.00"),
+        Decimal("200.00"),
     ]
     assert candidates[0]["occurred_at"].hour == 15
     assert len(candidates[0]["candidate_id"]) == 64

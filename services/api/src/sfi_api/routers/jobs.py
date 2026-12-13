@@ -11,8 +11,8 @@ from sfi_api.models.pdf_extraction_result import PdfExtractionResult
 from sfi_api.models.user import User
 from sfi_api.models.worker_job import WorkerJob
 from sfi_api.schemas.pdf_extraction_result import (
-    PdfExtractionReviewRequest,
     PdfExtractionResultResponse,
+    PdfExtractionReviewRequest,
 )
 from sfi_api.schemas.worker_job import WorkerJobStatus
 

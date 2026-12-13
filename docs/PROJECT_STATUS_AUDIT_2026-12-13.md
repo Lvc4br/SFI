@@ -218,3 +218,48 @@ Nenhum deploy, seed, migration em produção ou operação com dados financeiros
 - PR #57 foi integrada (tipos React 19.3.3). PR #54/#81/#147 foram encerradas sem merge por envolverem mudanças major de ferramentas/compatibilidade, adiadas para pós-release. PR #55 foi substituída por #174; PR #173 foi encerrada após sincronização.
 - Issues ainda abertas: #156 (ruleset de main, requer permissão administrativa), #47 (staging real, proxy/CIDRs e SMTP), #22/#24/#27 (homologação e arquitetura Desktop). Nenhuma delas pode ser declarada concluída com base apenas em CI.
 - Nenhum staging foi provisionado, nenhum deployment de produção foi feito, nenhum banco/secret real foi alterado e nenhuma release V1.0.0 foi publicada.
+
+
+## 17. Verificação posterior à integração da PR #174 — 13/12/2026
+
+**Commit de referência:** `150bb3849913ea02d3615e246921767ba861f16b`  
+**Branch:** `main`
+
+### CI e análise estática
+Todos os seis checks associados ao commit de referência terminaram com sucesso:
+- API — success;
+- Web — success;
+- Worker — success;
+- PDF Parser — success;
+- PDF Sandbox — success;
+- Analyze Python and TypeScript — success.
+
+O workflow CodeQL também terminou com conclusão `success`. Execuções:
+- CI: https://github.com/Lvc4br/SFI/actions/runs/49159139294
+- CodeQL: https://github.com/Lvc4br/SFI/actions/runs/49159139293
+
+Isso confirma a validação automatizada do commit atual. Não comprova staging, produção, restore real, instalação em máquina Windows de destino nem aprovação operacional.
+
+### Integrações e PRs
+- PR #174 foi integrada à main após 8/8 checks aprovados. Atualizou a faixa de pytest de desenvolvimento para `>=8.3,<10.0` e atualizou este relatório.
+- PR #172 e as atualizações anteriores já estão incorporadas conforme o histórico das seções anteriores.
+- A única PR aberta identificada nesta verificação é a #25, em Draft: https://github.com/Lvc4br/SFI/pull/25.
+- PR #25 continua apontando para a base `fix/backup-automation-dpapi-integrity`, não diretamente para `main`. A implementação proposta protege o SQLite local experimental com snapshot pré-migration, mas esse caminho não deve ser incorporado automaticamente ao produto online-first/PostgreSQL. A cópia de snapshot descrita na PR não é criptografada e ainda não há prova de instalação, upgrade e restore em máquina Windows de destino. Manter Draft até revisão arquitetural, portabilidade seletiva se aplicável e homologação explícita.
+
+### Pendências abertas confirmadas
+- #156 — ruleset/branch protection da main. Continua sem proteção; a conexão disponível não possui escrita administrativa para configurar o ruleset.
+- #47 — staging, CIDRs oficiais do proxy/edge, comportamento de forwarded headers e SMTP. Os valores dependem do provedor e do ambiente final; não inventar CIDRs nem testar em produção.
+- #22 — homologação Desktop em Windows real com dados sintéticos, incluindo instalação, backup criptografado, restore, upgrade e desinstalação.
+- #24 e #27 — segurança de backup e política de snapshots do Desktop; dependem da decisão arquitetural sobre o cliente local e de testes reais.
+
+### Decisão de release
+- Nenhuma release foi publicada; V1.0.0 continua bloqueada pelos gates operacionais acima.
+- Nenhum deploy de produção, migration no Neon, alteração de secrets ou operação com dados financeiros reais foi executado.
+- O artefato Windows do workflow #49156431041 é evidência de build/CI, não homologação de instalação ou recuperação.
+
+### Próximas ações permitidas sem credenciais externas
+1. Manter main sem alterações diretas e usar PRs com checks obrigatórios quando o ruleset estiver disponível.
+2. Revisar/decidir a arquitetura da PR #25 sem mesclá-la por conveniência.
+3. Preparar ambiente isolado de staging, credenciais de teste e dados sintéticos; só executar testes dependentes do provedor após provisionamento autorizado.
+4. Executar a homologação Windows de destino e anexar evidências redigidas antes de fechar #22/#24/#27.
+5. Publicar V1.0.0 somente após todos os gates acima serem demonstrados.

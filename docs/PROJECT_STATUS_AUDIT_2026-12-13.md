@@ -169,3 +169,16 @@ Nenhum deploy, seed, migration em produção ou operação com dados financeiros
 - PR #164 cobre currency isolation e over-limit. Categoria não tem arquivamento no modelo atual e sua exclusão é restrita por FK enquanto referenciada.
 - A auditoria F0 (#23) permanece aberta: reconciliação/importação, dívidas/investimentos, property-based e consistência integral de relatórios ainda precisam de revisão dirigida.
 - Pendências externas sem acesso suficiente nesta sessão: criar ruleset de proteção em `main` (issue #156), conectar/configurar staging real com variáveis e SMTP aprovados, definir CIDRs reais do edge/proxy e executar backup/restore em ambiente homologável. Não foi feita alteração de produção, Neon ou secrets.
+
+
+## 13. Fechamento dos testes financeiros e runbook de staging — 13/12/2026
+
+- Main: `f533a6f40013f69b472ecd3f243c50b630b5ea4e` para a integração financeira; PR #166 adicionou o runbook operacional.
+- PR #163 integrada com 8/8 checks aprovados: testes concorrentes PostgreSQL para estorno de transferência com chaves distintas (201/409 e duas compensações atômicas), recorrência idempotente concorrente (201/200 e uma linha), pagamento de fatura concorrente (201/422, sem overpayment, sem HTTP 500, saldo e duas pernas contábeis consistentes).
+- Issues #29, #32 e #35 encerradas com evidência da PR #163. Issue #33 encerrada pela PR #164 (8/8 checks): isolamento BRL/USD e over-limit com Decimal.
+- PRs #28/#31/#36 encerradas como supersedidas porque a lógica correspondente já estava na main; branches preservadas. PR #26 encerrada após portar seus testes para a branch da PR #25.
+- PR #166 integrada com 8/8 checks: `docs/STAGING_HOMOLOGATION_RUNBOOK.md` especifica variáveis, isolamento de recursos, proxy/CIDRs, SMTP sandbox, storage, backup/restore e critérios de promoção.
+- Auditoria financeira F0 (#23) segue aberta para fechar a revisão completa do domínio e decidir se property-based testing será adotado; a cobertura determinística de concorrência e os principais fluxos financeiros foi ampliada.
+- Desktop: PR #25 contém snapshot pré-migration, skip quando banco já está na head e fail-closed para estados Alembic desconhecidos/múltiplos; testes de falha, retenção e decisão pré-migration foram consolidados na branch. CI Desktop Windows está em execução; instalação/restore/upgrade em máquina real continuam exigindo homologação.
+- Bloqueios não executáveis sem infraestrutura/permissão: staging real com secrets/SMTP/banco/storage isolados (#47), CIDRs oficiais do provedor, ruleset de `main` (#156) e homologação Desktop em Windows de destino (#22/#24).
+- Nenhuma alteração foi feita em produção, Neon ou secrets; nenhuma release V1.0.0 foi publicada.

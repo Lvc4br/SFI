@@ -110,3 +110,8 @@ A nova etapa de candidatos não cria transações:
 - Linhas ambíguas ou formatos não reconhecidos permanecem fora da importação; CSV/OFX continua sendo alternativa.
 
 Esta etapa é conservadora e não substitui perfis específicos de cada banco. A homologação com extratos reais anonimizados, testes de regressão e validação visual ainda são necessários. Nenhum extrato real foi enviado.
+
+
+## Portabilidade de dados
+
+A exportação de privacidade inclui tarefas PDF, metadados de objetos privados, resultados extraídos, importações de extrato e linhas de conciliação. Segredos de storage, object keys, payloads internos, idempotency keys e lease tokens são omitidos. O conteúdo extraído continua disponível no export do titular.

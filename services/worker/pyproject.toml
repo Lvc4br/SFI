@@ -9,6 +9,7 @@ description = "Worker assíncrono isolado do Sistema Financeiro Inteligente"
 requires-python = ">=3.12"
 dependencies = [
   "asyncpg>=0.30,<1.0",
+  "boto3>=1.35,<2.0",
 ]
 
 [project.optional-dependencies]

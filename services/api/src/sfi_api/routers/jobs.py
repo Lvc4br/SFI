@@ -4,6 +4,7 @@ import logging
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import boto3
 from botocore.config import Config as BotoConfig
@@ -15,11 +16,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sfi_api.config import get_settings
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
+from sfi_api.models.bank_reconciliation import BankStatementEntry, BankStatementImport
+from sfi_api.models.finance import Account
 from sfi_api.models.pdf_extraction_result import PdfExtractionResult
 from sfi_api.models.private_object import PrivateObject
 from sfi_api.models.user import User
 from sfi_api.models.worker_job import WorkerJob
+from sfi_api.pdf_statement_candidates import extract_pdf_statement_candidates
+from sfi_api.schemas.bank_reconciliation import StatementImportResponse
 from sfi_api.schemas.pdf_extraction_job import PdfExtractionJobSubmissionResponse
+from sfi_api.schemas.pdf_statement_candidate import (
+    PdfExtractionImportRequest,
+    PdfStatementCandidate,
+)
 from sfi_api.schemas.pdf_extraction_result import (
     PdfExtractionReviewRequest,
     PdfExtractionResultResponse,
@@ -262,3 +271,215 @@ async def submit_pdf_extraction(
         raise HTTPException(status_code=503, detail="Não foi possível confirmar a tarefa de extração.") from None
 
     return PdfExtractionJobSubmissionResponse.model_validate(job)
+
+
+def _pdf_candidate_fingerprint(
+    account_id: uuid.UUID,
+    occurred_at: datetime,
+    description: str,
+    transaction_type: str,
+    amount,
+) -> str:
+    identity = "|".join((
+        occurred_at.isoformat(),
+        " ".join(description.casefold().split()),
+        transaction_type,
+        format(amount, ".2f"),
+    ))
+    return hashlib.sha256(f"{account_id}:{identity}".encode()).hexdigest()
+
+
+async def _accepted_pdf_result(
+    session: AsyncSession,
+    *,
+    job_id: uuid.UUID,
+    user_id: uuid.UUID,
+) -> PdfExtractionResult:
+    job = await session.scalar(
+        select(WorkerJob).where(
+            WorkerJob.id == job_id,
+            WorkerJob.user_id == user_id,
+            WorkerJob.task_type == PDF_TASK_TYPE,
+        )
+    )
+    if job is None:
+        raise HTTPException(status_code=404, detail="Tarefa PDF não encontrada.")
+    result = await session.scalar(
+        select(PdfExtractionResult).where(
+            PdfExtractionResult.job_id == job_id,
+            PdfExtractionResult.user_id == user_id,
+        )
+    )
+    if result is None:
+        raise HTTPException(status_code=404, detail="Resultado de extração não encontrado.")
+    if result.status != "accepted":
+        raise HTTPException(
+            status_code=409,
+            detail="Revise e aceite o texto extraído antes de gerar candidatos.",
+        )
+    return result
+
+
+def _pdf_candidates_for_user(
+    result: PdfExtractionResult,
+    job_id: uuid.UUID,
+    timezone_name: str,
+) -> list[dict]:
+    try:
+        timezone = ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise HTTPException(status_code=422, detail="Fuso horário inválido.") from None
+    try:
+        return extract_pdf_statement_candidates(
+            result.extracted_text,
+            job_id=str(job_id),
+            timezone=timezone,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.get(
+    "/{job_id}/pdf-extraction/candidates",
+    response_model=list[PdfStatementCandidate],
+)
+async def preview_pdf_statement_candidates(
+    job_id: uuid.UUID,
+    request: Request,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> list[PdfStatementCandidate]:
+    result = await _accepted_pdf_result(session, job_id=job_id, user_id=user.id)
+    timezone_name = request.headers.get("X-Timezone", "UTC")
+    candidates = _pdf_candidates_for_user(result, job_id, timezone_name)
+    return [PdfStatementCandidate.model_validate(candidate) for candidate in candidates]
+
+
+@router.post(
+    "/{job_id}/pdf-extraction/import",
+    response_model=StatementImportResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def import_accepted_pdf_candidates(
+    job_id: uuid.UUID,
+    payload: PdfExtractionImportRequest,
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> StatementImportResponse:
+    result = await _accepted_pdf_result(session, job_id=job_id, user_id=user.id)
+    account = await session.scalar(
+        select(Account).where(
+            Account.id == payload.account_id,
+            Account.user_id == user.id,
+        )
+    )
+    if account is None:
+        raise HTTPException(status_code=404, detail="Conta não encontrada.")
+    if account.account_type == "credit":
+        raise HTTPException(
+            status_code=422,
+            detail="Conciliação de cartões deve usar a área de faturas.",
+        )
+
+    if len(set(payload.candidate_ids)) != len(payload.candidate_ids):
+        raise HTTPException(status_code=422, detail="A seleção contém candidatos duplicados.")
+    timezone_name = request.headers.get("X-Timezone", "UTC")
+    candidates = _pdf_candidates_for_user(result, job_id, timezone_name)
+    by_id = {candidate["candidate_id"]: candidate for candidate in candidates}
+    if any(candidate_id not in by_id for candidate_id in payload.candidate_ids):
+        raise HTTPException(status_code=422, detail="A seleção contém candidatos inválidos ou desatualizados.")
+    selected_candidates = [by_id[candidate_id] for candidate_id in payload.candidate_ids]
+
+    existing_import = await session.scalar(
+        select(BankStatementImport).where(
+            BankStatementImport.user_id == user.id,
+            BankStatementImport.account_id == account.id,
+            BankStatementImport.file_sha256 == result.content_sha256,
+        )
+    )
+    if existing_import is not None:
+        response.status_code = status.HTTP_200_OK
+        return StatementImportResponse(
+            import_id=existing_import.id,
+            rows_processed=existing_import.row_count,
+            created=0,
+            skipped=existing_import.row_count,
+        )
+
+    statement_import = BankStatementImport(
+        user_id=user.id,
+        account_id=account.id,
+        file_name=f"Extrato PDF {job_id}.pdf",
+        file_sha256=result.content_sha256,
+        row_count=len(selected_candidates),
+    )
+    session.add(statement_import)
+    await session.flush()
+
+    prepared: list[dict] = []
+    seen: set[str] = set()
+    for candidate in selected_candidates:
+        fingerprint = _pdf_candidate_fingerprint(
+            account.id,
+            candidate["occurred_at"],
+            candidate["description"],
+            candidate["transaction_type"],
+            candidate["amount"],
+        )
+        if fingerprint in seen:
+            continue
+        seen.add(fingerprint)
+        prepared.append({**candidate, "fingerprint": fingerprint})
+
+    existing_fingerprints = set(
+        (
+            await session.scalars(
+                select(BankStatementEntry.fingerprint).where(
+                    BankStatementEntry.user_id == user.id,
+                    BankStatementEntry.account_id == account.id,
+                    BankStatementEntry.fingerprint.in_(
+                        [item["fingerprint"] for item in prepared]
+                    ),
+                )
+            )
+        ).all()
+    ) if prepared else set()
+
+    created = 0
+    skipped = 0
+    for item in prepared:
+        if item["fingerprint"] in existing_fingerprints:
+            skipped += 1
+            continue
+        session.add(
+            BankStatementEntry(
+                user_id=user.id,
+                import_id=statement_import.id,
+                account_id=account.id,
+                external_id=None,
+                fingerprint=item["fingerprint"],
+                occurred_at=item["occurred_at"],
+                description=item["description"],
+                transaction_type=item["transaction_type"],
+                amount=item["amount"],
+            )
+        )
+        created += 1
+    skipped += len(selected_candidates) - len(prepared)
+
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Este extrato foi importado em paralelo. Atualize a conciliação.",
+        ) from None
+    return StatementImportResponse(
+        import_id=statement_import.id,
+        rows_processed=len(selected_candidates),
+        created=created,
+        skipped=skipped,
+    )

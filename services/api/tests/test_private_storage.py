@@ -1,4 +1,3 @@
-import asyncio
 import uuid
 
 import pytest
@@ -18,16 +17,17 @@ class FakeS3Client:
         self.delete_calls.append(kwargs)
 
 
-def test_private_storage_writes_pdf_with_server_side_encryption():
+@pytest.mark.asyncio
+async def test_private_storage_writes_pdf_with_server_side_encryption():
     client = FakeS3Client()
     user_id = uuid.uuid4()
     storage = PrivateObjectStorage(client, bucket="sfi-private", max_bytes=1024)
 
-    stored = asyncio.run(storage.put(
+    stored = await storage.put(
         user_id=user_id,
         content=b"%PDF-1.7\nprivate statement",
         content_type="application/pdf",
-    ))
+    )
 
     call = client.put_calls[0]
     assert stored.object_key.startswith(f"users/{user_id.hex}/")
@@ -39,7 +39,8 @@ def test_private_storage_writes_pdf_with_server_side_encryption():
     assert "ACL" not in call
 
 
-def test_private_storage_rejects_non_pdf_empty_and_oversized_content():
+@pytest.mark.asyncio
+async def test_private_storage_rejects_non_pdf_empty_and_oversized_content():
     storage = PrivateObjectStorage(FakeS3Client(), bucket="sfi-private", max_bytes=16)
     user_id = uuid.uuid4()
 
@@ -50,10 +51,11 @@ def test_private_storage_rejects_non_pdf_empty_and_oversized_content():
         (b"%PDF-1.7", "text/plain"),
     ):
         with pytest.raises(InvalidStorageObjectError):
-            asyncio.run(storage.put(user_id=user_id, content=content, content_type=content_type))
+            await storage.put(user_id=user_id, content=content, content_type=content_type)
 
 
-def test_private_storage_delete_is_bound_to_owner_namespace():
+@pytest.mark.asyncio
+async def test_private_storage_delete_is_bound_to_owner_namespace():
     client = FakeS3Client()
     owner_id = uuid.uuid4()
     other_user_id = uuid.uuid4()
@@ -65,7 +67,7 @@ def test_private_storage_delete_is_bound_to_owner_namespace():
     ))
 
     with pytest.raises(InvalidStorageObjectError):
-        asyncio.run(storage.delete(object_key=stored.object_key, user_id=other_user_id))
+        await storage.delete(object_key=stored.object_key, user_id=other_user_id)
 
-    asyncio.run(storage.delete(object_key=stored.object_key, user_id=owner_id))
+    await storage.delete(object_key=stored.object_key, user_id=owner_id)
     assert client.delete_calls == [{"Bucket": "sfi-private", "Key": stored.object_key}]

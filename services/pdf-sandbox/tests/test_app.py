@@ -112,3 +112,22 @@ def test_parser_output_rejects_boolean_schema_version():
         assert getattr(error, "status_code", None) == 502
     else:
         raise AssertionError("Boolean schema versions must be rejected")
+
+
+def test_parser_output_rejects_invalid_unicode():
+    payload = {
+        "schema_version": 1,
+        "status": "review_required",
+        "page_count": 1,
+        "extracted_page_count": 1,
+        "text": "\\ud800",
+        "text_char_count": 1,
+        "truncated": False,
+        "source_kind": "text_pdf",
+    }
+    try:
+        sandbox_app._validate_parser_output(json.dumps(payload).encode())
+    except Exception as error:
+        assert getattr(error, "status_code", None) == 502
+    else:
+        raise AssertionError("Invalid Unicode must be rejected")

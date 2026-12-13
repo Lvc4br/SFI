@@ -21,4 +21,4 @@ class PdfStatementCandidate(BaseModel):
 
 class PdfExtractionImportRequest(BaseModel):
     account_id: uuid.UUID
-    candidate_ids: list[CandidateId] = Field(min_length=1, max_length=5000)
+    candidate_ids: list[CandidateId] = Field(min_length=1, max_length=500)

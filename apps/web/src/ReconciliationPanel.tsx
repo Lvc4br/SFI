@@ -138,7 +138,11 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
       setPdfIdempotencyKey("");
       if (pdfFileInputRef.current) pdfFileInputRef.current.value = "";
       setPdfMessage("PDF enviado para processamento. Nenhuma movimentação financeira foi criada.");
-      await loadPdfJob(job.id);
+      try {
+        await loadPdfJob(job.id);
+      } catch {
+        setPdfError("O PDF foi enviado, mas não foi possível atualizar o status. Use Atualizar processamento.");
+      }
     } catch (uploadError) {
       setPdfError(uploadError instanceof Error ? uploadError.message : "Não foi possível enviar o PDF.");
     } finally {

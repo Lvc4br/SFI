@@ -5,10 +5,10 @@ from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 LINE_PATTERN = re.compile(
-    r"^\\s*(?P<date>\\d{4}-\\d{2}-\\d{2}|\\d{2}[/-]\\d{2}[/-]\\d{2,4})"
-    r"\\s+(?P<description>.+?)\\s+"
-    r"(?P<amount>[+-]?\\s*(?:R\\$\\s*)?(?:\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:[,.]\\d{2}))"
-    r"\\s*(?P<direction>[DC])?\\s*$",
+    r"^\s*(?P<date>\d{4}-\d{2}-\d{2}|\d{2}[/-]\d{2}[/-]\d{2,4})"
+    r"\s+(?P<description>.+?)\s+"
+    r"(?P<amount>[+-]?\s*(?:R\$\s*)?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:[,.]\d{2}))"
+    r"\s*(?P<direction>[DC])?\s*$",
     re.IGNORECASE,
 )
 SKIP_DESCRIPTION_TERMS = (
@@ -28,7 +28,7 @@ SKIP_DESCRIPTION_TERMS = (
 
 def _parse_date(raw: str, timezone: ZoneInfo) -> datetime:
     value = raw.strip()
-    if re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value):
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
         parsed = date.fromisoformat(value)
     else:
         normalized = value.replace("-", "/")

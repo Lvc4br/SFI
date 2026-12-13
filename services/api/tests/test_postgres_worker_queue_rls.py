@@ -159,7 +159,7 @@ def test_worker_can_insert_only_lease_bound_pdf_extraction_result(postgres_test_
                         extracted_text="Extrato para revisão",
                         char_count=len("Extrato para revisão"),
                         page_count=1,
-                        content_sha256="e" * 64,
+                        content_sha256="c" * 64,
                         parser_version="pdf-text-v1",
                         parser_metadata={},
                         status="pending_review",

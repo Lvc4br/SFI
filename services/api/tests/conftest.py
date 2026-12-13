@@ -169,6 +169,7 @@ def postgres_test_runner(monkeypatch):
                     await connection.execute(text("GRANT USAGE ON SCHEMA public TO sfi_worker"))
                     await connection.execute(text("GRANT SELECT, UPDATE ON worker_jobs TO sfi_worker"))
                     await connection.execute(text("GRANT SELECT ON private_objects TO sfi_worker"))
+                    await connection.execute(text("GRANT UPDATE (deleted_at) ON private_objects TO sfi_worker"))
                     await connection.execute(text("GRANT INSERT ON pdf_extraction_results TO sfi_worker"))
                     await connection.execute(text(f'GRANT sfi_worker TO "{login_role}"'))
                     await connection.execute(
@@ -274,6 +275,51 @@ def postgres_test_runner(monkeypatch):
                                               AND job.locked_until > now()
                                               AND job.payload ->> 'private_object_id' = private_objects.id::text
                                         )
+                                    )
+                                """)
+                            )
+                            await connection.execute(
+                                text("""
+                                    CREATE POLICY sfi_worker_expired_object_cleanup_read
+                                    ON private_objects
+                                    FOR SELECT
+                                    USING (
+                                        current_user = 'sfi_worker'
+                                        AND deleted_at IS NULL
+                                        AND expires_at IS NOT NULL
+                                        AND expires_at <= now()
+                                        AND NOT EXISTS (
+                                            SELECT 1 FROM worker_jobs AS job
+                                            WHERE job.user_id = private_objects.user_id
+                                              AND job.payload ->> 'private_object_id' = private_objects.id::text
+                                              AND job.status IN ('queued', 'processing')
+                                        )
+                                    )
+                                """)
+                            )
+                            await connection.execute(
+                                text("""
+                                    CREATE POLICY sfi_worker_expired_object_cleanup_update
+                                    ON private_objects
+                                    FOR UPDATE
+                                    USING (
+                                        current_user = 'sfi_worker'
+                                        AND deleted_at IS NULL
+                                        AND expires_at IS NOT NULL
+                                        AND expires_at <= now()
+                                        AND NOT EXISTS (
+                                            SELECT 1 FROM worker_jobs AS job
+                                            WHERE job.user_id = private_objects.user_id
+                                              AND job.payload ->> 'private_object_id' = private_objects.id::text
+                                              AND job.status IN ('queued', 'processing')
+                                        )
+                                    )
+                                    WITH CHECK (
+                                        current_user = 'sfi_worker'
+                                        AND deleted_at IS NOT NULL
+                                        AND deleted_at <= now()
+                                        AND expires_at IS NOT NULL
+                                        AND expires_at <= now()
                                     )
                                 """)
                             )

@@ -300,13 +300,11 @@ def test_worker_can_only_mark_expired_unreferenced_private_objects_deleted(postg
                 assert eligibility == ("sfi_worker", True, True, True), (
                     f"expired object is not eligible for cleanup: {eligibility!r}"
                 )
-                updated_deleted_at = (
-                    await connection.execute(
-                        text("UPDATE private_objects SET deleted_at = now() WHERE id = :object_id RETURNING deleted_at"),
-                        {"object_id": expired_id},
-                    )
-                ).scalar_one_or_none()
-                assert updated_deleted_at is not None, "worker cleanup UPDATE was blocked by RLS"
+                updated = await connection.execute(
+                    text("UPDATE private_objects SET deleted_at = now() WHERE id = :object_id"),
+                    {"object_id": expired_id},
+                )
+                assert updated.rowcount == 1, "worker cleanup UPDATE was blocked by RLS"
                 hidden_after_delete = (
                     await connection.scalars(select(PrivateObject.id).where(PrivateObject.id == expired_id))
                 ).all()

@@ -2,6 +2,8 @@ from datetime import UTC, datetime, time, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 
 
 @pytest.fixture
@@ -1082,3 +1084,50 @@ def test_monthly_budget_isolates_currency_and_keeps_exact_over_limit_values(clie
     assert brl_budget.json()["remaining_amount"] == "10.00"
     assert brl_budget.json()["usage_percent"] == "90.00"
     assert brl_budget.json()["status"] == "within_limit"
+
+
+@settings(
+    max_examples=8,
+    deadline=None,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+@given(cents=st.integers(min_value=1, max_value=50_000), nonce=st.uuids())
+def test_property_transaction_reversal_preserves_account_balance(client, cents, nonce):
+    token = register(client, f"finance-property-{nonce.hex}@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={
+            "name": "Conta property-based",
+            "account_type": "checking",
+            "opening_balance": "500.00",
+        },
+    )
+    assert account.status_code == 201
+    amount = f"{cents // 100}.{cents % 100:02d}"
+    transaction = client.post(
+        "/api/v1/finance/transactions",
+        headers=headers,
+        json={
+            "account_id": account.json()["id"],
+            "transaction_type": "expense",
+            "amount": amount,
+            "description": "Despesa gerada por propriedade",
+            "occurred_at": datetime.now(UTC).isoformat(),
+            "idempotency_key": f"property-expense-{nonce.hex}",
+        },
+    )
+    assert transaction.status_code == 201
+    reversal = client.post(
+        f"/api/v1/finance/transactions/{transaction.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": f"property-reversal-{nonce.hex}"},
+    )
+    assert reversal.status_code == 201
+    balance = client.get(
+        f"/api/v1/finance/accounts/{account.json()['id']}/balance",
+        headers=headers,
+    )
+    assert balance.status_code == 200
+    assert balance.json()["balance"] == "500.00"

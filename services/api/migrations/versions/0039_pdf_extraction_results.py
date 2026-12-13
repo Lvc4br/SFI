@@ -49,7 +49,7 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint("length(content_sha256) = 64", name="ck_pdf_extraction_results_sha256"),
         sa.CheckConstraint("octet_length(extracted_text) <= 1600000", name="ck_pdf_extraction_results_text_bytes"),
-        sa.CheckConstraint("octet_length(parser_metadata::text) <= 65536", name="ck_pdf_extraction_results_metadata_bytes"),
+        sa.CheckConstraint("length(parser_metadata::text) <= 65536", name="ck_pdf_extraction_results_metadata_bytes"),
         sa.CheckConstraint(
             "length(parser_version) BETWEEN 1 AND 80",
             name="ck_pdf_extraction_results_parser_version",

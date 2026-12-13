@@ -90,3 +90,20 @@ Antes da release, um administrador do repositório deve criar um ruleset para `m
 - Validar o ruleset com uma PR de teste e confirmar que push direto/force-push estão bloqueados.
 
 O estado atual foi verificado como `protected=false`. A conexão GitHub desta execução não expõe permissão administrativa para criar o ruleset; a alteração precisa ser feita por um administrador no GitHub.
+
+
+## 7. Pré-requisito para Preview Git-linked no Vercel
+
+A tentativa de provisionar staging do frontend falhou porque a integração GitHub do Vercel ainda não estava instalada/autorizada para o repositório SFI. Na última verificação, o repositório `Lvc4br/SFI` não aparecia entre os projetos Git-linked do time. Não criar projeto vazio nem fazer deploy manual como substituto: isso não produz um Preview reproduzível ligado ao commit da PR.
+
+Antes de criar o Preview:
+
+- [ ] Um administrador instala/autoriza a integração GitHub do Vercel no time.
+- [ ] Concede acesso explícito ao repositório `Lvc4br/SFI`.
+- [ ] Confirma que o Vercel reconhece o repositório e a branch `main`.
+- [ ] Cria um projeto Preview Git-linked com root directory `apps/web`, sem apontar variáveis de ambiente para produção.
+- [ ] Configura a URL da API de staging e as origens/cookies HTTPS correspondentes.
+- [ ] Confirma que um push/PR de teste gera deployment Preview a partir do SHA esperado.
+- [ ] Verifica que nenhum deployment Preview acessa Neon, storage, SMTP ou secrets de produção.
+
+A integração GitHub e a autorização do repositório são pré-requisitos externos. Até serem concluídos, a issue #47 permanece aberta e não existe staging reproduzível do frontend.

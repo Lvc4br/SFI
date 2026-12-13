@@ -374,6 +374,9 @@ def test_login_rate_limit_blocks_repeated_attempts(client):
     blocked = client.post("/api/v1/auth/login", json=payload)
     assert blocked.status_code == 429
     assert int(blocked.headers["retry-after"]) > 0
+    assert payload["email"] not in blocked.text
+    assert "key_hash" not in blocked.text
+    assert "identifier" not in blocked.text
 
 
 def test_password_recovery_rate_limit_is_generic_and_bounded(client):

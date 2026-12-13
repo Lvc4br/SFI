@@ -64,3 +64,19 @@ jobs:
       - name: Web unit tests
         run: pnpm --filter @sfi/web test
       - run: pnpm --filter @sfi/web build
+
+  worker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/worker/pyproject.toml
+      - run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: pytest -q

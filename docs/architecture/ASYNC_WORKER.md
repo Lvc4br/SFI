@@ -1,7 +1,7 @@
 # Arquitetura do worker assíncrono
 
-**Status:** decisão técnica aprovada para implementação; nenhum worker é considerado operacional ainda.  
-**Data:** 12/12/2026  
+**Status:** runtime e componentes de PDF implementados em PRs abertas; ainda não integrados, homologados ou operacionais.  
+**Data:** 13/12/2026  
 **Base:** `main` em `5cb1f38bb0e4e846a95420fe1e11ecf74af58e26`
 
 ## Objetivo
@@ -45,17 +45,33 @@ Campos mínimos planejados:
 6. Parser normaliza candidatos de transação e retorna dados pendentes de revisão. Não cria movimentações nem altera saldos.
 7. Usuário revisa e confirma; a API valida novamente titularidade e idempotência antes de persistir.
 
-## Sequência de implementação
+## Sequência de implementação e estado real
 
-- [ ] Migration de fila e políticas RLS; teste de isolamento e concorrência em PostgreSQL.
-- [ ] Papel `sfi_worker` e grants mínimos no provisionamento de ambiente/CI.
-- [ ] Pacote `services/worker`: configuração, pool, claim/heartbeat/ack/retry e encerramento gracioso.
-- [ ] Registro versionado de handlers e testes de idempotência.
-- [ ] Storage privado, expiração e exclusão de objetos.
-- [ ] API de submissão e consulta de tarefas, com autorização por usuário.
-- [ ] Container/runner com limites de recursos e sem rede para parsers.
-- [ ] Parser PDF textual, fixtures sintéticas e testes de arquivos malformados.
-- [ ] Homologação ponta a ponta antes de anunciar PDF como disponível.
+- [x] Migration de fila `0037_worker_jobs` e políticas RLS — já na `main`; testes de concorrência/RLS existentes.
+- [x] Papel `sfi_worker`, provisionamento e grants mínimos — código na PR #133; precisa ser validado no PostgreSQL e associado explicitamente ao login dedicado do worker.
+- [x] Pacote `services/worker`: pool, claim/heartbeat/ack/retry, leases e encerramento — PR #133.
+- [x] Leitor de objeto privado com validação de titular, lease, tamanho, assinatura e SHA-256 — PR #133; PR #143 reforça a verificação do lease token exato.
+- [x] Cliente HTTPS do sandbox — PR #138.
+- [x] Parser PDF textual isolado e limites do parser — PR #137.
+- [x] Serviço de execução isolada com Docker, sem rede no container parser — PR #142; exige host dedicado e revisão de segurança.
+- [x] Persistência de resultado, RLS e API de revisão — PR #141.
+- [x] Upload privado idempotente e submissão de tarefa — PR #144.
+- [x] Handler worker que conecta storage, sandbox e persistência — PR #143.
+- [x] Interface de upload e revisão, protegida por feature flag desabilitada — PR #145.
+- [x] Extração conservadora de candidatos e importação selecionada para `bank_statement_entries` — PR #146; não cria transações nem altera saldos.
+- [ ] Homologação ponta a ponta, build/testes, configuração do bucket/lifecycle, deploy e ativação controlada.
+
+Os itens marcados como implementados estão em PRs abertas e empilhadas; não significam que o código já esteja na `main` ou validado em produção.
+
+## Dependências e provisionamento
+
+- #133 → #137/#138 → #142/#143.
+- #135 → #141 → #144 → #146.
+- #136 → #145.
+- O handler #143 depende também da tabela/RLS de #141 e do serviço #142. A etapa de candidatos #146 depende do upload/revisão #144.
+- O upload #144 define expiração lógica de 30 dias; a limpeza horária com RLS/DELETE restrito está em #141/#143. O lifecycle real do bucket continua como backstop obrigatório, inclusive para órfãos sem linha no banco.
+- O script `provision-worker-role.sql` concede membership a `CURRENT_USER`. O ambiente deve também executar, como owner, `GRANT sfi_worker TO <login_dedicado_do_worker>` para o login real usado em `SFI_DATABASE_URL`; não presumir que o login da API ou o owner seja o worker.
+- CI/CD está temporariamente suspenso por falta de créditos. Não disparar Actions até a franquia voltar. Nenhuma migration foi executada em Neon/produção; nenhum bucket real foi acessado; nenhum deploy foi feito.
 
 ## Critérios de aceite
 
@@ -71,3 +87,12 @@ Campos mínimos planejados:
 ## Fora desta etapa
 
 Este documento não implementa fila, worker, storage, endpoint nem parser PDF. Até que os critérios acima estejam testados e integrados, a importação PDF permanece **não disponível**.
+
+
+### Permissões de storage para o fluxo PDF
+
+- Credencial da API: `s3:PutObject` e `s3:DeleteObject` somente no prefixo `users/*` (o DELETE é usado apenas na compensação de conflito de banco).
+- Credencial do worker: `s3:GetObject` e `s3:DeleteObject` somente em `users/*`; o DELETE é usado pelo cleanup de objetos expirados.
+- Nenhum dos serviços precisa de `s3:ListBucket`, ACL pública, acesso a outros buckets ou permissão de administração do bucket.
+- O bucket deve bloquear acesso público, exigir TLS e SSE-S3 AES256; lifecycle de 30 dias no prefixo `users/` é backstop para objetos órfãos.
+- O worker nunca recebe as credenciais da API, e o parser container não recebe nenhuma credencial de storage.

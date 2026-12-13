@@ -130,6 +130,17 @@ def postgres_test_runner(monkeypatch):
 
             async def reset_database():
                 async with admin_engine.begin() as connection:
+                    await connection.execute(text("""
+                        DO $
+                        BEGIN
+                            IF to_regclass('public.private_objects') IS NOT NULL THEN
+                                EXECUTE 'DROP POLICY IF EXISTS sfi_worker_active_job_object_read ON private_objects';
+                                EXECUTE 'DROP POLICY IF EXISTS sfi_worker_expired_object_cleanup_read ON private_objects';
+                                EXECUTE 'DROP POLICY IF EXISTS sfi_worker_expired_object_cleanup_update ON private_objects';
+                            END IF;
+                        END
+                        $;
+                    """))
                     await connection.run_sync(Base.metadata.drop_all)
                     await connection.run_sync(Base.metadata.create_all)
                     await connection.execute(

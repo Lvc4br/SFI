@@ -79,3 +79,10 @@ A fila integrada e o runtime em PR ainda não constituem um fluxo PDF disponíve
 
 
 **Gate de segurança da submissão:** a API ainda não deve aceitar PDFs para a fila. A PR #133 fornece runtime e registry, mas não registra handler para `bank_statement.pdf.extract.v1`; sem handler, `process_job` marca o tipo como `unsupported_task_type` e encerra a tarefa permanentemente. O contrato do identificador foi alinhado no teste do worker, mas isso não equivale a implementar o handler. A submissão só pode ser aberta quando processamento, isolamento, persistência de resultado e revisão estiverem prontos e testados.
+
+
+### Acesso do worker aos metadados privados — gate de menor privilégio
+
+A migration `0038_private_objects` concede ao papel `sfi_worker` somente `SELECT` em `private_objects`, condicionado por uma política RLS adicional. A política libera apenas metadados cujo `private_object_id` aparece no payload de uma tarefa `processing` com lease ainda válido. O worker não recebe `INSERT`, `UPDATE` ou `DELETE` nessa tabela, nem acesso ao ledger. O verificador `scripts/verify_rls.py` valida o privilégio de leitura, a ausência de escrita, a política específica e a ausência de leitura de `transactions`. A fixture PostgreSQL espelha a política, e um teste exercita o caso de objeto ativo versus objeto não referenciado.
+
+Essa política é apenas a autorização para consultar metadados de um objeto ativo; não implementa leitura do conteúdo S3, parser PDF, isolamento de processo ou persistência de resultados. A migration ainda aguarda validação em PostgreSQL CI e não deve ser executada em produção sem autorização.

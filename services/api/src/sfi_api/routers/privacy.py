@@ -106,6 +106,7 @@ async def export_user_data(
             "email": user.email,
             "is_active": user.is_active,
             "created_at": user.created_at,
+            "updated_at": user.updated_at,
         },
         "accounts": _serialize_rows(await _user_rows(session, Account, user.id)),
         "categories": _serialize_rows(await _user_rows(session, Category, user.id)),

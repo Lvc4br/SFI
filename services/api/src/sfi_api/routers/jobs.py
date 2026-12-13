@@ -3,7 +3,7 @@ import hashlib
 import logging
 import re
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import boto3
 from botocore.config import Config as BotoConfig
@@ -199,6 +199,7 @@ async def submit_pdf_extraction(
         sha256=digest,
         size_bytes=len(content),
         content_type="application/pdf",
+        expires_at=datetime.now(UTC) + timedelta(days=30),
     )
 
     storage = boto3.client(

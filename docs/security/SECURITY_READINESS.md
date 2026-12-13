@@ -1,6 +1,6 @@
 # SFI — prontidão de segurança
 
-**Última verificação de código/CI:** 13/12/2026 — main `d0c5268bd86e4cd039a24c2b6d778b436d6bb40b`. PR #178 tornou observações externas de cotação manual-first; PR #180 ampliou a exportação autenticada; PR #181 reforçou a privacidade dos metadados exportados; PR #182 adicionou teste da limpeza de buckets expirados. CI, Browser Session E2E e CodeQL passaram nas PRs antes do merge. As execuções pós-merge estão registradas na auditoria de projeto. **A verificação operacional de hospedagem/Neon continua sendo a registrada abaixo e não foi repetida nesta execução.**  
+**Última verificação de código/CI:** 13/12/2026 — main `d6b1b7a3527f77ef7cc1e2b0945340e4995a6d73`. PR #178 tornou observações externas de cotação manual-first; PR #180 ampliou a exportação; PR #181 reforçou a privacidade dos metadados; PRs #182/#184 cobriram limpeza de buckets expirados em SQLite/PostgreSQL. CI, Browser Session E2E e CodeQL passaram nas PRs antes do merge. As execuções pós-merge estão registradas na auditoria de projeto. **A verificação operacional de hospedagem/Neon continua sendo a registrada abaixo e não foi repetida nesta execução.**  
 **Escopo:** desenvolvimento exclusivamente; produção não foi alterada.
 
 Este documento separa controles encontrados no código de controles apenas planejados. A existência de uma diretriz arquitetural não significa que ela esteja implantada.

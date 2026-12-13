@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sfi_api.models import PrivateObject, WorkerJob
+from sfi_api.models import PdfExtractionResult, PrivateObject, WorkerJob
 from sfi_api.routers.privacy import _serialize_rows
 
 
@@ -20,13 +20,34 @@ def test_privacy_export_excludes_internal_storage_and_queue_fields():
         created_at=now, expires_at=None, deleted_at=None,
     )
 
+    extraction = PdfExtractionResult(
+        id=uuid4(),
+        job_id=job.id,
+        user_id=stored.user_id,
+        lease_token=uuid4(),
+        private_object_id=stored.id,
+        extracted_text="texto",
+        char_count=5,
+        page_count=1,
+        content_sha256="c" * 64,
+        parser_version="test",
+        parser_metadata={},
+        status="pending_review",
+        created_at=now,
+        reviewed_at=None,
+    )
+
     exported_job = _serialize_rows([job])[0]
     exported_object = _serialize_rows([stored])[0]
+    exported_extraction = _serialize_rows([extraction])[0]
 
     assert {"payload", "idempotency_key", "request_hash", "lease_token"}.isdisjoint(
         exported_job
     )
     assert {"object_key", "sha256"}.isdisjoint(exported_object)
+    assert exported_extraction["private_object_id"] == stored.id
+    assert "lease_token" not in exported_extraction
+    assert "content_sha256" not in exported_extraction
 
 
 def test_privacy_export_contains_user_financial_data_without_secrets(test_client):

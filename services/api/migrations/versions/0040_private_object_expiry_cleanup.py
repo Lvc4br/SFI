@@ -51,9 +51,7 @@ def upgrade() -> None:
         WITH CHECK (
             current_user = 'sfi_worker'
             AND deleted_at IS NOT NULL
-            AND deleted_at <= now()
-            AND expires_at IS NOT NULL
-            AND expires_at <= now()
+            AND deleted_at <= clock_timestamp()
         )
     """)
     worker_exists = op.get_bind().execute(

@@ -269,6 +269,7 @@ def test_worker_can_only_mark_expired_unreferenced_private_objects_deleted(postg
                     )
                 ).all()
                 assert role_name == "sfi_worker", f"unexpected worker role: {role_name}"
+                print(f"worker cleanup debug: role={role_name}, policies={policy_rows!r}")
                 assert any(
                     row.policyname == "sfi_worker_expired_object_cleanup_update"
                     and row.permissive == "PERMISSIVE"

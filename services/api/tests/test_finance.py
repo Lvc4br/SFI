@@ -1,9 +1,9 @@
 from datetime import UTC, datetime, time, timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from fastapi.testclient import TestClient
 
 
 @pytest.fixture

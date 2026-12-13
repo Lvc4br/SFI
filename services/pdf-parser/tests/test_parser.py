@@ -49,3 +49,22 @@ def test_rejects_input_above_size_limit(tmp_path, monkeypatch):
 
     with pytest.raises(ParserInputError, match="input_size_out_of_range"):
         extract_pdf(path)
+
+
+def test_extract_pdf_removes_invalid_unicode_surrogates(tmp_path, monkeypatch):
+    path = make_pdf(tmp_path / "unicode.pdf")
+
+    class FakePage:
+        def extract_text(self):
+            return "A\\ud800B"
+
+    class FakeReader:
+        is_encrypted = False
+        pages = [FakePage()]
+
+    monkeypatch.setattr("parser.PdfReader", lambda *_args, **_kwargs: FakeReader())
+
+    result = extract_pdf(path)
+
+    assert result["text"] == "AB"
+    assert result["text_char_count"] == 2

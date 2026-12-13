@@ -39,18 +39,17 @@ def upgrade() -> None:
         USING (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid)
         WITH CHECK (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid)
     """)
-    op.execute("""
-        DO $
-        BEGIN
-          IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_runtime') THEN
-            GRANT SELECT, INSERT, UPDATE, DELETE ON private_objects TO sfi_runtime;
-          END IF;
-          IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_worker') THEN
-            GRANT SELECT ON private_objects TO sfi_worker;
-          END IF;
-        END
-        $;
-    """)
+    connection = op.get_bind()
+    runtime_exists = connection.execute(
+        sa.text("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_runtime')")
+    ).scalar()
+    if runtime_exists:
+        op.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON private_objects TO sfi_runtime")
+    worker_exists = connection.execute(
+        sa.text("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_worker')")
+    ).scalar()
+    if worker_exists:
+        op.execute("GRANT SELECT ON private_objects TO sfi_worker")
     op.execute("""
         CREATE POLICY sfi_worker_active_job_object_read ON private_objects
         FOR SELECT

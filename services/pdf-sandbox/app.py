@@ -114,6 +114,10 @@ def _validate_parser_output(raw: bytes) -> dict:
     extracted_pages = value["extracted_page_count"]
     text = value["text"]
     text_char_count = value["text_char_count"]
+    try:
+        text_byte_count = len(text.encode("utf-8")) if isinstance(text, str) else -1
+    except UnicodeEncodeError:
+        raise HTTPException(status_code=502, detail="parser_text_encoding_invalid") from None
     if (
         isinstance(page_count, bool)
         or not isinstance(page_count, int)
@@ -123,7 +127,7 @@ def _validate_parser_output(raw: bytes) -> dict:
         or not 0 <= extracted_pages <= page_count
         or not isinstance(text, str)
         or len(text) > MAX_TEXT_CHARS
-        or len(text.encode("utf-8")) > 1_600_000
+        or text_byte_count > 1_600_000
         or isinstance(text_char_count, bool)
         or not isinstance(text_char_count, int)
         or text_char_count != len(text)

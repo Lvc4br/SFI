@@ -208,7 +208,11 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
       );
       setPdfResult(result);
       if (decision === "accepted") {
-        await loadPdfJob(pdfJob.id);
+        try {
+          await loadPdfJob(pdfJob.id);
+        } catch {
+          setPdfError("O texto foi aceito, mas não foi possível preparar os candidatos. Atualize o processamento para tentar novamente.");
+        }
       } else {
         setPdfCandidates([]);
         setSelectedPdfCandidateIds([]);

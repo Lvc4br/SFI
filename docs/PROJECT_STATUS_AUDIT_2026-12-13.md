@@ -206,5 +206,5 @@ Nenhum deploy, seed, migration em produção ou operação com dados financeiros
 - Desktop: PR #25 continua draft e encadeada em base antiga; Windows CI #49156431041 passou sidecar, smoke test, testes de runtime/snapshot e build NSIS/MSI, com artefato `SFI-Windows` de 129 MB disponível até 27/12/2026. Não houve instalação/restore em máquina de destino e a arquitetura SQLite local ainda precisa ser reconciliada com main online-first. Issues #22/#24/#27 abertas.
 - Vercel: tentativa de criar projeto Git-linked de staging falhou porque a integração GitHub não está instalada no team. Runbook está integrado, mas staging real não existe. Issue #47 aberta.
 - `main` continua sem ruleset (`protected=false`); instruções foram documentadas, mas a permissão administrativa não está disponível nesta conexão. Issue #156 aberta.
-- PRs Dependabot ainda abertas: #55/#57 (ajustes menores) e #54/#81/#147 (majors que exigem avaliação separada).
+- PRs Dependabot #55/#57 (ajustes menores) e #54/#81/#147 (majors) foram encerradas como adiadas para manutenção pós-V1.0.0; branches preservadas e nenhuma atualização de dependência foi aplicada por essas PRs.
 - Nenhum deploy, migration ou alteração de dados reais/Neon foi executado. Não foi publicada V1.0.0; os gates operacionais externos permanecem.

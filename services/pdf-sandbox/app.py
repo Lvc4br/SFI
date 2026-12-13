@@ -12,7 +12,7 @@ import os
 import re
 import shutil
 import tarfile
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
@@ -235,7 +235,7 @@ async def _run_parser(content: bytes, image: str) -> bytes:
                     _run_command("docker", "rm", "--force", container_id),
                     timeout=8,
                 )
-            except Exception:
+            except (OSError, HTTPException, TimeoutError):
                 # The runtime must also have a host-side janitor for abandoned containers.
                 pass
 
@@ -247,9 +247,9 @@ async def health() -> dict[str, str]:
 
 @app.post("/v1/parse/pdf")
 async def parse_pdf(
-    metadata: str = Form(...),
-    file: UploadFile = File(...),
-    authorization: str | None = Header(default=None, alias="Authorization"),
+    metadata: Annotated[str, Form(...)],
+    file: Annotated[UploadFile, File(...)],
+    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
 ) -> JSONResponse:
     token, image = _configuration()
     if not _authorized(authorization, token):

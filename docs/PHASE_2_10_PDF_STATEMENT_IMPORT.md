@@ -95,3 +95,18 @@ Foi implementado em uma branch empilhada sobre a PR #141 o endpoint `POST /api/v
 - em falha de integridade concorrente, tenta remover o objeto órfão; em resultado ambíguo de commit, preserva o objeto para não quebrar uma tarefa que talvez tenha sido confirmada.
 
 O endpoint ainda não está na branch principal, não foi testado nem conectado ao frontend. A política de lifecycle do bucket deve remover o prefixo `users/` após 30 dias e ainda precisa ser configurada/validada; a expiração no banco bloqueia novas leituras depois desse prazo. A rotina de limpeza de objetos órfãos e o fluxo completo de revisão continuam pendentes. Não há deploy ou acesso a bucket real.
+
+
+## Continuidade — candidatos de conciliação a partir do texto aceito
+
+A nova etapa de candidatos não cria transações:
+- Só fica disponível depois de o usuário aceitar a revisão do texto extraído.
+- Reconhece linhas com data no início, descrição e valor com sinal explícito (+/−) ou sufixo de direção `D/C`; valores sem direção são descartados como ambíguos.
+- Datas aceitas: ISO `YYYY-MM-DD` e formato brasileiro `DD/MM/YYYY` / `DD-MM-YYYY`.
+- Limites: 10.000 linhas de texto e até 500 candidatos por PDF; acima disso a etapa pede outro formato de importação.
+- O usuário escolhe a conta e marca individualmente as linhas que quer enviar à conciliação.
+- A API cria somente `bank_statement_imports` e `bank_statement_entries` em estado `unmatched`; não cria `transactions`, não altera saldo e não faz matching automático.
+- Fingerprints são compatíveis com a importação CSV/OFX existente; duplicatas são ignoradas e a mesma importação PDF pode receber seleções adicionais sem duplicar linhas.
+- Linhas ambíguas ou formatos não reconhecidos permanecem fora da importação; CSV/OFX continua sendo alternativa.
+
+Esta etapa é conservadora e não substitui perfis específicos de cada banco. A homologação com extratos reais anonimizados, testes de regressão e validação visual ainda são necessários. Nenhum extrato real foi enviado.

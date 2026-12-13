@@ -24,6 +24,9 @@ class PdfExtractionResult(Base):
     __table_args__ = (
         CheckConstraint("parser_schema_version = 1", name="ck_pdf_extraction_schema_version"),
         CheckConstraint("jsonb_typeof(parser_output) = 'object'", name="ck_pdf_extraction_output_object"),
+        CheckConstraint("parser_output ->> 'status' = 'review_required'", name="ck_pdf_extraction_review_only"),
+        CheckConstraint("length(COALESCE(parser_output ->> 'text', '')) <= 400000", name="ck_pdf_extraction_text_size"),
+        CheckConstraint("retention_until > created_at AND retention_until <= created_at + interval '365 days'", name="ck_pdf_extraction_retention_window"),
         CheckConstraint("octet_length(parser_output::text) <= 2000000", name="ck_pdf_extraction_output_size"),
         CheckConstraint(
             "review_status IN ('pending','accepted','rejected')",

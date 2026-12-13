@@ -47,6 +47,7 @@ class PrivateObjectReader:
         if not all(required):
             raise PrivateObjectUnavailableError("Private object storage is not configured.")
         import boto3
+        from botocore.config import Config
 
         return boto3.client(
             "s3",
@@ -54,6 +55,11 @@ class PrivateObjectReader:
             region_name=self.settings.storage_region,
             aws_access_key_id=self.settings.storage_access_key_id,
             aws_secret_access_key=self.settings.storage_secret_access_key,
+            config=Config(
+                connect_timeout=5,
+                read_timeout=20,
+                retries={"max_attempts": 2, "mode": "standard"},
+            ),
         )
 
     async def read_for_job(self, *, job_id: uuid.UUID, user_id: uuid.UUID, object_id: uuid.UUID) -> PrivateObjectContent:

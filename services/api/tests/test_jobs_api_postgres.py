@@ -157,6 +157,20 @@ def test_worker_can_read_only_private_object_linked_to_active_job(postgres_test_
                         locked_until=datetime.now(timezone.utc) + timedelta(minutes=5),
                         lease_token=uuid.uuid4(),
                     ),
+                    WorkerJob(
+                        id=uuid.uuid4(),
+                        user_id=user_id,
+                        task_type="bank_statement.pdf.extract.v1",
+                        payload={"private_object_id": str(unrelated_object_id)},
+                        idempotency_key="worker-private-object-expired-job",
+                        request_hash="f" * 64,
+                        status="processing",
+                        attempts=1,
+                        max_attempts=5,
+                        locked_by="expired-worker",
+                        locked_until=datetime.now(timezone.utc) - timedelta(minutes=1),
+                        lease_token=uuid.uuid4(),
+                    ),
                 ]
             )
             await session.commit()

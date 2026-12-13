@@ -83,7 +83,6 @@ async def persist_quote_observation(
     """
     current_time = _aware_utc(now or datetime.now(UTC), "now")
     market_time = _aware_utc(observation.market_timestamp, "market_timestamp")
-    market_date = market_time.date()
     collected_time = _aware_utc(observation.collected_at, "collected_at")
     if observation.is_sandbox:
         raise QuoteObservationRejected("Observações sandbox não podem entrar no histórico da carteira.")

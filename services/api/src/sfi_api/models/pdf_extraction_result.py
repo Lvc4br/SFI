@@ -33,6 +33,8 @@ class PdfExtractionResult(Base):
             name="ck_pdf_extraction_results_char_count",
         ),
         CheckConstraint("length(content_sha256) = 64", name="ck_pdf_extraction_results_sha256"),
+        CheckConstraint("octet_length(extracted_text) <= 1600000", name="ck_pdf_extraction_results_text_bytes"),
+        CheckConstraint("octet_length(parser_metadata::text) <= 65536", name="ck_pdf_extraction_results_metadata_bytes"),
         CheckConstraint("length(parser_version) BETWEEN 1 AND 80", name="ck_pdf_extraction_results_parser_version"),
         Index("ix_pdf_extraction_results_user_created", "user_id", "created_at"),
     )
@@ -44,6 +46,7 @@ class PdfExtractionResult(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+    lease_token: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
     private_object_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("private_objects.id", ondelete="RESTRICT"), nullable=False
     )

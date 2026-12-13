@@ -16,9 +16,9 @@
 - [x] Registro explícito de handlers versionados implementado na PR #133.
 - [ ] CI completa e revisão final da PR #133; não integrar antes de todos os checks obrigatórios verdes no SHA atual.
 - [ ] Testes PostgreSQL de concorrência real, recuperação e fencing.
-- [ ] Storage privado: PR #135 contém adaptador S3 privado, metadados `private_objects` e migration `0038_private_objects` com RLS FORCE. Ainda faltam endpoints autenticados de upload/download, lifecycle/expiração, compensação transacional e integração com submissão do worker., referência opaca e expiração/exclusão de objetos.
+- [ ] Storage privado: PR #135 contém adaptador S3 privado, metadados `private_objects` e migration `0038_private_objects` com RLS FORCE. Ainda faltam endpoints autenticados de upload/download, vínculo transacional objeto-job, compensação se o banco falhar após o upload, lifecycle/expiração, exclusão resiliente e integração com submissão do worker.
 - [x] Endpoints autenticados de consulta/listagem de tarefas implementados na PR #135 (ainda não integrados).
-- [ ] Endpoint de submissão idempotente; depende de storage privado e validação da referência opaca do objeto.
+- [ ] Endpoint de submissão idempotente; depende da conclusão dos endpoints autenticados de upload/download, autorização tenant-bound, vínculo transacional, compensação de falhas e integração com o worker.
 - [ ] Container/runner com limites efetivos de CPU, memória, tempo e rede desabilitada para parser.
 - [ ] Handler PDF textual, fixtures e testes adversariais.
 - [ ] Homologação ponta a ponta antes de anunciar importação PDF como disponível.

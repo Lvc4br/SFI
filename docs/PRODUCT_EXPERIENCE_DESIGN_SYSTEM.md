@@ -247,3 +247,7 @@ Os fluxos de cadastro de cartão, compra, pagamento de fatura e operações patr
 
 ### Cartões — proteção ao alternar entre cartões
 A consulta de faturas agora usa sequência de requisição e só publica a resposta correspondente à seleção mais recente. Ao alternar rapidamente entre cartões, uma resposta atrasada do cartão anterior não pode substituir a lista do cartão atualmente selecionado; a lista também é limpa durante a nova consulta para não misturar ciclos. A validação com respostas fora de ordem ainda precisa ser automatizada e executada no navegador.
+
+### Request concurrency — movement history
+
+The movement-history Web flow uses a monotonically increasing request sequence to prevent stale filter, clear-filter, and pagination responses from replacing newer results. Dashboard reloads invalidate pending movement-history requests; invalid filter input is validated before a new request sequence is issued so an older request cannot leave the loading indicator stuck. This protects client state only and does not alter API or financial data. Automated component/browser coverage remains pending.

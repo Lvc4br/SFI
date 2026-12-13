@@ -111,7 +111,7 @@ def extract_pdf_statement_candidates(
             continue
 
         try:
-            candidate_source = f"{job_id}:{line_number}:{raw_line}".encode("utf-8")
+            candidate_source = f"{job_id}:{line_number}:{raw_line}".encode()
         except UnicodeEncodeError:
             continue
         candidate_id = hashlib.sha256(candidate_source).hexdigest()

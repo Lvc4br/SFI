@@ -265,3 +265,17 @@ Validation note: this change has not yet been built or exercised in browser test
 The dashboard consolidates the budgets returned for the selected reporting period, grouped by currency. Each currency card shows the number of budget categories, total limit, spent amount, remaining amount, and aggregate utilization (sum of spent divided by sum of limits). Progress is visually capped at 100% while the displayed utilization and remaining amount retain the actual values, so overspending is not hidden. Categories at or above the warning thresholds receive distinct visual treatment; categories beyond their limit are also counted. The view links to the planning workspace and does not change budget calculations or ledger data.
 
 The aggregate is meaningful only across budgets in the same currency; currencies are never combined. A period with no configured budgets shows no summary card. The budget API calculates spending from confirmed expense transactions while excluding reversed originals and transfer-related records; this budget basis is independent of the dashboard's historical/adjusted report toggle. The overview preserves that API-defined basis and does not recalculate it. Validation still required: zero-limit handling, multi-currency data, and responsive rendering. Automated CI/browser validation is deferred until GitHub Actions credits return in January 2027.
+
+
+### Planejamento integrado — orçamento e compromissos (continuidade)
+
+A área Planejar agora começa com dois painéis deliberadamente separados por horizonte e natureza dos dados:
+
+- **Orçamento do período selecionado:** agrega por moeda os limites cadastrados, despesas confirmadas, valor restante e categorias acima do limite. Usa os totais já retornados pela API de orçamento; não recalcula transações nem mistura moedas.
+- **Compromissos dos próximos 30 dias:** agrega por moeda entradas, saídas, resultado estimado e quantidade de ocorrências provenientes das recorrências ativas. Continua sendo previsão, não saldo disponível nem lançamento confirmado.
+
+A tela de previsão também passou a apresentar todas as moedas retornadas pela API, em vez de exibir somente BRL. O mapeamento da interface foi alinhado aos nomes reais do contrato (income_total, expense_total, net_flow), com aliases explícitos para os componentes visuais. Isso corrige a divergência que fazia os cartões do dashboard lerem propriedades inexistentes (income, expense, net) no objeto original.
+
+A apresentação é responsiva e mantém os contextos separados: orçamento segue o mês/período escolhido; previsão segue a janela móvel de 30 dias a partir da data atual; saldo atual continua vindo do serviço de saldos. Não há nova regra financeira, alteração de API, migration, gravação de transação, execução de pagamento ou integração bancária.
+
+**Validação pendente:** build/typecheck, testes de unidade e browser, conferência de múltiplas moedas, ausência de recorrências e períodos sem orçamento. GitHub Actions continuam pausadas até o retorno dos créditos em janeiro de 2027; nenhum workflow foi iniciado nesta alteração.

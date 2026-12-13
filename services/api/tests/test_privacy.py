@@ -46,7 +46,7 @@ def test_privacy_export_contains_user_financial_data_without_secrets(test_client
     assert response.status_code == 200
     assert response.headers["content-disposition"].startswith("attachment;")
     exported = response.json()
-    assert exported["schema_version"] == "1.0"
+    assert exported["schema_version"] == "1.1"
     assert exported["user"]["email"] == "export-owner@example.com"
     assert "password_hash" not in exported["user"]
     assert len(exported["accounts"]) == 1
@@ -61,3 +61,41 @@ def test_privacy_export_contains_user_financial_data_without_secrets(test_client
     assert all(
         item["name"] != "Conta de outra pessoa" for item in exported["accounts"]
     )
+
+    expected_collections = {
+        "credit_cards",
+        "credit_card_invoices",
+        "credit_card_purchases",
+        "credit_card_installments",
+        "credit_card_invoice_payments",
+        "debts",
+        "debt_payments",
+        "savings_goals",
+        "goal_contributions",
+        "patrimony_items",
+        "investment_positions",
+        "investment_events",
+        "investment_valuations",
+        "investment_instrument_mappings",
+        "investment_quote_observations",
+        "catalog_products",
+        "catalog_product_variants",
+        "catalog_price_observations",
+        "pantry_products",
+        "pantry_lots",
+        "pantry_operations",
+        "pantry_movements",
+        "pantry_notification_preferences",
+        "shopping_lists",
+        "shopping_list_items",
+        "fiscal_documents",
+        "fiscal_document_items",
+        "fiscal_return_reviews",
+        "bank_statement_imports",
+        "bank_statement_entries",
+        "worker_jobs",
+        "private_objects",
+    }
+    assert expected_collections <= exported.keys()
+    assert "password_reset_tokens" not in exported
+    assert "rate_limit_buckets" not in exported

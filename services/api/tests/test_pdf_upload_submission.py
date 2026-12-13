@@ -25,6 +25,7 @@ def configure_storage(monkeypatch):
         storage_bucket="sfi-private",
         storage_access_key_id="test-access",
         storage_secret_access_key="test-secret",
+        pdf_import_enabled=True,
     )
     storage = FakeS3()
     monkeypatch.setattr(jobs_router, "get_settings", lambda: settings)
@@ -127,3 +128,20 @@ def test_pdf_upload_rejects_files_over_two_mib(test_client, monkeypatch):
     )
 
     assert response.status_code == 413
+
+
+def test_pdf_upload_is_disabled_by_default(test_client, monkeypatch):
+    settings = Settings(
+        storage_endpoint_url="https://storage.example.invalid",
+        storage_bucket="sfi-private",
+        storage_access_key_id="test-access",
+        storage_secret_access_key="test-secret",
+        pdf_import_enabled=False,
+    )
+    import sfi_api.routers.jobs as jobs_router
+
+    monkeypatch.setattr(jobs_router, "get_settings", lambda: settings)
+    headers = register(test_client, "pdf-disabled@example.com")
+    response = upload(test_client, headers, b"%PDF-1.7\\nstatement", "pdf-disabled")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Importação PDF não habilitada."

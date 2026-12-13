@@ -570,3 +570,40 @@ def test_browser_session_logout_all_revokes_all_sessions_and_clears_cookies(clie
         json={"refresh_token": second_session.json()["refresh_token"]},
     ).status_code == 401
 
+
+
+
+def test_registration_rate_limit_blocks_repeated_attempts(client):
+    payload = {
+        "email": "rate-limit-register@example.com",
+        "password": "SenhaForte123",
+    }
+    for attempt in range(5):
+        response = client.post("/api/v1/auth/register", json=payload)
+        assert response.status_code == (201 if attempt == 0 else 409)
+
+    blocked = client.post("/api/v1/auth/register", json=payload)
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0
+
+
+def test_refresh_rate_limit_blocks_repeated_invalid_tokens(client):
+    payload = {"refresh_token": "invalid-refresh-token-" + "x" * 48}
+    for _ in range(30):
+        response = client.post("/api/v1/auth/refresh", json=payload)
+        assert response.status_code == 401
+
+    blocked = client.post("/api/v1/auth/refresh", json=payload)
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0
+
+
+def test_password_reset_rate_limit_blocks_repeated_invalid_tokens(client):
+    payload = {"token": "invalid-reset-token-" + "x" * 48, "new_password": "NovaSenha456"}
+    for _ in range(10):
+        response = client.post("/api/v1/auth/password/reset", json=payload)
+        assert response.status_code == 400
+
+    blocked = client.post("/api/v1/auth/password/reset", json=payload)
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0

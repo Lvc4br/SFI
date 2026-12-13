@@ -470,24 +470,9 @@ async def import_accepted_pdf_candidates(
         await session.commit()
     except IntegrityError:
         await session.rollback()
-        existing_import = await session.scalar(
-            select(BankStatementImport).where(
-                BankStatementImport.user_id == user.id,
-                BankStatementImport.account_id == account.id,
-                BankStatementImport.file_sha256 == result.content_sha256,
-            )
-        )
-        if existing_import is not None:
-            response.status_code = status.HTTP_200_OK
-            return StatementImportResponse(
-                import_id=existing_import.id,
-                rows_processed=existing_import.row_count,
-                created=0,
-                skipped=existing_import.row_count,
-            )
         raise HTTPException(
             status_code=409,
-            detail="A importação encontrou uma alteração concorrente. Atualize a conciliação.",
+            detail="A importação encontrou uma alteração concorrente. Tente novamente para incluir as linhas restantes.",
         ) from None
     if existing_import is not None and created == 0:
         response.status_code = status.HTTP_200_OK

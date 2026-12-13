@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pypdf import PdfWriter
 
-from parser import MAX_PAGES, MAX_TOTAL_CHARS, ParserInputError, extract_pdf
+from parser import ParserInputError, extract_pdf
 
 
 def make_pdf(path: Path, pages: int = 1) -> Path:

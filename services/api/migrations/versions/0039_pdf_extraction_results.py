@@ -84,6 +84,15 @@ def upgrade() -> None:
                   AND job.lease_token = pdf_extraction_results.lease_token
                   AND job.payload ->> 'private_object_id' = pdf_extraction_results.private_object_id::text
             )
+            AND EXISTS (
+                SELECT 1
+                FROM private_objects AS object
+                WHERE object.id = pdf_extraction_results.private_object_id
+                  AND object.user_id = pdf_extraction_results.user_id
+                  AND object.sha256 = pdf_extraction_results.content_sha256
+                  AND object.deleted_at IS NULL
+                  AND (object.expires_at IS NULL OR object.expires_at > now())
+            )
         )
     """)
     connection = op.get_bind()

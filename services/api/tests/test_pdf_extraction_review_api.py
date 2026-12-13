@@ -39,3 +39,31 @@ def test_pdf_extraction_review_rejects_invalid_decisions(test_client: TestClient
         json={"decision": "create_transactions"},
     )
     assert response.status_code == 422
+
+
+def test_pdf_candidate_preview_requires_an_accepted_user_owned_result(
+    test_client: TestClient,
+) -> None:
+    headers = register(test_client, "pdf-candidates-owner@example.com")
+    response = test_client.get(
+        f"/api/v1/jobs/{uuid.uuid4()}/pdf-extraction/candidates",
+        headers=headers,
+    )
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Tarefa PDF não encontrada."
+
+
+def test_pdf_candidate_import_requires_an_accepted_user_owned_result(
+    test_client: TestClient,
+) -> None:
+    headers = register(test_client, "pdf-candidates-import@example.com")
+    response = test_client.post(
+        f"/api/v1/jobs/{uuid.uuid4()}/pdf-extraction/import",
+        headers=headers,
+        json={
+            "account_id": str(uuid.uuid4()),
+            "candidate_ids": ["a" * 64],
+        },
+    )
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Tarefa PDF não encontrada."

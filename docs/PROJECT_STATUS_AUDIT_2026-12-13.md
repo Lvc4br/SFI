@@ -2,7 +2,7 @@
 
 **Data:** 13/12/2026  
 **Branch de referência:** main  
-**Commit de referência:** b02d71870f0ddf8e529a8966630c573232d76a59  
+**Commit de referência:** 016ffe47c23622620054d71d482e1ae29f296196  
 **Escopo:** estado integrado, PRs antigas, arquitetura, segurança, operação e critérios da V1.0.0.
 
 > Esta auditoria distingue código presente na main, código apenas em PR e validação automatizada. CI verde não comprova, sozinha, operação real, segurança operacional ou homologação de usuário.
@@ -25,9 +25,9 @@ Principais bloqueios:
 
 ## 2. Main e CI
 
-Commit atual auditado: b02d71870f0ddf8e529a8966630c573232d76a59.
+Commit atual auditado: 016ffe47c23622620054d71d482e1ae29f296196.
 
-Os seis check-runs desse commit terminaram com sucesso:
+Os oito check-runs da integração mais recente (#157) terminaram com sucesso:
 - API;
 - Worker;
 - PDF Parser;
@@ -81,7 +81,7 @@ Comparação atual: 855 commits exclusivos no ramo antigo, 414 commits atrás de
 Marcada como merged na cadeia antiga. Sua integração histórica não altera a decisão arquitetural acima.
 
 ### Atualização de status — 13/12/2026
-As PRs #16 e #17 foram fechadas como supersedidas/incompatíveis, preservando as branches. A PR #155 integrou esta auditoria documental. A PR #157 porta o parser/importação assistida de candidatos PDF sobre a arquitetura atual. A PR #158 integrou testes PostgreSQL de isolamento entre tenants e rate limit concorrente. A issue #156 registra a necessidade de proteção da branch main, atualmente sem ruleset ativo.
+As PRs #16 e #17 foram fechadas como supersedidas/incompatíveis, preservando as branches. A PR #155 integrou esta auditoria documental e #159 atualizou o status. A PR #157 foi integrada após CI completa. A PR #158 integrou testes PostgreSQL de isolamento entre tenants e rate limit concorrente. As issues #21 (reconciliação da cadeia antiga) e #37 (visão ajustada de estornos) foram encerradas com justificativas registradas. A issue #39 permanece aberta para ampliar testes de estornos entre períodos/timezones. A issue #156 registra a necessidade de proteção da branch main, ainda sem ruleset ativo.
 
 ### PR #126 — OFX
 Integrada à main. A falha de timezone descrita em auditoria anterior foi resolvida antes do merge. A importação mantém os lançamentos pendentes para conciliação humana e não altera automaticamente o ledger/saldo.
@@ -89,8 +89,8 @@ Integrada à main. A falha de timezone descrita em auditoria anterior foi resolv
 ## 6. Pendências financeiras e de segurança
 
 Priorizar:
-1. Testes de isolamento real entre dois tenants usando PostgreSQL e papel sfi_runtime sem BYPASSRLS (issue #46).
-2. Testes operacionais de rate limit, cadeia de proxies, headers malformados e concorrência (issue #47).
+1. Testes de isolamento real entre dois tenants usando PostgreSQL e papel sfi_runtime sem BYPASSRLS (issue #46 concluída na PR #158; repetir também em staging).
+2. Testes operacionais de rate limit, cadeia de proxies, headers malformados e concorrência (testes automatizados integrados; validação de CIDRs/edge em staging ainda aberta na issue #47).
 3. Concorrência/idempotência em pagamentos de faturas, transferências, recorrências e estornos.
 4. Consistência temporal dos estornos em resumos e relatórios históricos.
 5. Equivalência do cálculo de saldo entre consulta, arquivamento e lançamentos.
@@ -135,3 +135,13 @@ Se incluído na promessa da V1.0.0, faltam cliente, armazenamento seguro, autent
 O caminho de menor risco não é mesclar branches antigas em bloco. É manter a arquitetura vigente da main, fechar os bloqueios P0, portar seletivamente correções exclusivas com testes atuais e homologar o produto integrado.
 
 Nenhum deploy, seed, migration em produção ou operação com dados financeiros reais foi executado nesta auditoria.
+
+
+## 10. Atualização após integração da PR #157 — 13/12/2026
+
+- Main: `016ffe47c23622620054d71d482e1ae29f296196`.
+- PR #157 integrada com 8/8 checks relevantes aprovados; nenhum dado real, Neon ou produção foi alterado.
+- Exportação de privacidade passou a incluir `bank_statement_imports`, `bank_statement_entries`, `worker_jobs` e `private_objects`, removendo campos internos sensíveis (`payload`, `object_key`, `lease_token`, `idempotency_key`, `request_hash`).
+- Importação PDF permanece dependente de revisão humana e da flag `SFI_PDF_IMPORT_ENABLED`, desabilitada por padrão.
+- Issues #21 e #37 encerradas; #39, #47 e #156 continuam abertas por validação temporal/operacional e proteção administrativa.
+- A release V1.0.0 continua bloqueada por staging/homologação, backup/restore demonstrados, SMTP/observabilidade, validação de proxy/CIDRs e decisão/homologação de Desktop/Mobile. A CI verde não substitui esses gates.

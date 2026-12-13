@@ -64,10 +64,10 @@ async def test_private_storage_delete_is_bound_to_owner_namespace():
         user_id=owner_id,
         content=b"%PDF-1.7\nprivate statement",
         content_type="application/pdf",
-    )
+    ))
 
     with pytest.raises(InvalidStorageObjectError):
-        await storage.delete(object_key=stored.object_key, user_id=other_user_id)
+        asyncio.run(storage.delete(object_key=stored.object_key, user_id=other_user_id))
 
-    await storage.delete(object_key=stored.object_key, user_id=owner_id)
+    asyncio.run(storage.delete(object_key=stored.object_key, user_id=owner_id))
     assert client.delete_calls == [{"Bucket": "sfi-private", "Key": stored.object_key}]

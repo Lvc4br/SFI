@@ -29,7 +29,7 @@ O worker não recebe acesso ao ledger financeiro. A persistência é um artefato
 ## Próximos passos antes do uso
 
 1. Implementar chamada de persistência no worker, usando o resultado estritamente validado do sandbox e mantendo a lease.
-2. Adicionar endpoint de leitura autenticado para resultados e status de revisão.
+2. Endpoint autenticado `GET /api/v1/jobs/{job_id}/pdf-result` para leitura do resultado pelo proprietário já foi adicionado nesta PR; ainda falta a interface de revisão.
 3. Implementar revisão/aceitação explícita, com validação de campos, idempotência e criação transacional de lançamentos somente após confirmação.
 4. Implementar rotina comprovada de expiração e exclusão coordenada do resultado e do objeto privado.
 5. Testar no PostgreSQL real descartável: grants, RLS, lease vencida, tenant cruzado, duplicidade, saída inválida, tamanho máximo, retenção e corrida entre lease e persistência.
@@ -38,7 +38,8 @@ O worker não recebe acesso ao ledger financeiro. A persistência é um artefato
 
 - Nenhuma migration foi aplicada no Neon/produção.
 - Nenhum endpoint de upload/submissão PDF foi criado ou habilitado.
+- A leitura do resultado é autenticada e tenant-scoped; não existe endpoint de edição ou confirmação.
 - Nenhum handler PDF foi registrado.
-- Não há leitura/edição de resultado pela interface nem confirmação financeira.
+- A API permite leitura autenticada do resultado pelo proprietário; não há interface de revisão, edição ou confirmação financeira.
 - A rotina de retenção não está implementada; `retention_until` é apenas o prazo persistido para futura limpeza.
 - Os testes foram adicionados, mas não executados nesta sessão. Actions permanecem suspensas enquanto os créditos de CI não retornarem.

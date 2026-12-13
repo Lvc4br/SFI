@@ -56,6 +56,18 @@ A primeira versão não promete compatibilidade universal. Cada banco e variante
 - Criação automática de receitas/despesas.
 - Persistência de arquivos bancários originais.
 
-## Estado
+## Estado — atualização de implementação
 
-Planejamento técnico aprovado; implementação bloqueada até a infraestrutura de execução isolada e os fixtures de layouts bancários estarem disponíveis. A API principal não deve fazer parsing de PDF não confiável diretamente.
+A persistência inicial do resultado de extração foi adicionada em uma branch de trabalho (PR empilhada sobre a PR #135):
+- migration `0039_pdf_extraction_results`, dependente de `0038_private_objects`;
+- resultado vinculado a usuário, tarefa, objeto privado e token de lease;
+- texto limitado a 400.000 caracteres e metadados JSON limitados a 64 KiB;
+- estados `pending_review`, `accepted` e `rejected`, com auditoria de criação/revisão;
+- RLS para titular e política de INSERT do worker condicionada a tarefa ativa, lease correspondente e objeto associado;
+- worker recebe somente INSERT; não recebe SELECT/UPDATE/DELETE dos resultados;
+- runtime recebe SELECT e atualização apenas dos campos `status` e `reviewed_at`;
+- testes de contrato do modelo e teste PostgreSQL/RLS para inserção vinculada ao lease adicionados, ainda não executados.
+
+Isso não habilita importação PDF. Ainda faltam o serviço sandbox executável e operacional, integração do handler com o worker, API de consulta/revisão, reconhecimento de layouts bancários e testes completos. Nenhuma migration foi executada em banco real, nenhum bucket foi acessado e nenhum deploy foi realizado.
+
+A API principal continua proibida de fazer parsing de PDF não confiável diretamente. A branch permanece não validada até que testes locais e CI estejam disponíveis.

@@ -119,3 +119,13 @@ def test_candidate_parser_skips_malformed_unicode_rows():
         timezone=ZoneInfo("UTC"),
     )
     assert candidates == []
+
+
+def test_candidate_parser_skips_control_characters():
+    malformed = "10/12/2026 MERCADO \x01 CENTRAL - 1,00"
+    candidates = extract_pdf_statement_candidates(
+        malformed,
+        job_id="job-control",
+        timezone=ZoneInfo("UTC"),
+    )
+    assert candidates == []

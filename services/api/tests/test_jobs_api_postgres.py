@@ -1,7 +1,8 @@
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from sfi_api.models.private_object import PrivateObject
 from sfi_api.models.worker_job import WorkerJob
@@ -153,9 +154,7 @@ def test_worker_can_read_only_private_object_linked_to_active_job(postgres_test_
                         attempts=1,
                         max_attempts=5,
                         locked_by="test-worker",
-                        locked_until=__import__("datetime").datetime.now(
-                            __import__("datetime").timezone.utc
-                        ) + __import__("datetime").timedelta(minutes=5),
+                        locked_until=datetime.now(timezone.utc) + timedelta(minutes=5),
                         lease_token=uuid.uuid4(),
                     ),
                 ]
@@ -163,7 +162,7 @@ def test_worker_can_read_only_private_object_linked_to_active_job(postgres_test_
             await session.commit()
 
         async with session_factory() as session:
-            await session.execute(__import__("sqlalchemy").text('SET LOCAL ROLE "sfi_worker"'))
+            await session.execute(text('SET LOCAL ROLE "sfi_worker"'))
             visible = await session.scalars(select(PrivateObject.id))
             visible_ids = set(visible.all())
             assert active_object_id in visible_ids

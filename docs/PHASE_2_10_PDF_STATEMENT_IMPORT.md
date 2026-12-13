@@ -71,3 +71,15 @@ A persistência inicial do resultado de extração foi adicionada em uma branch 
 Isso não habilita importação PDF. Ainda faltam o serviço sandbox executável e operacional, integração do handler com o worker, API de consulta/revisão, reconhecimento de layouts bancários e testes completos. Nenhuma migration foi executada em banco real, nenhum bucket foi acessado e nenhum deploy foi realizado.
 
 A API principal continua proibida de fazer parsing de PDF não confiável diretamente. A branch permanece não validada até que testes locais e CI estejam disponíveis.
+
+## Continuidade — submissão privada de PDF
+
+Foi implementado em uma branch empilhada sobre a PR #141 o endpoint `POST /api/v1/jobs/pdf-extractions`:
+- recebe o corpo bruto como `application/pdf`, limitado a 2 MiB e com assinatura PDF validada;
+- exige `Idempotency-Key` e calcula SHA-256 do conteúdo;
+- grava no bucket S3 compatível com chave aleatória sob prefixo do titular, sem ACL pública e com SSE-S3 AES256;
+- cria metadados `private_objects` e job `bank_statement.pdf.extract.v1` na fila PostgreSQL;
+- repetição com mesma chave e mesmo conteúdo retorna o job existente; chave reutilizada com conteúdo diferente retorna conflito;
+- em falha de integridade concorrente, tenta remover o objeto órfão; em resultado ambíguo de commit, preserva o objeto para não quebrar uma tarefa que talvez tenha sido confirmada.
+
+O endpoint ainda não está na branch principal, não foi testado nem conectado ao frontend. A configuração real do bucket, a política de retenção/limpeza de objetos órfãos e o fluxo completo de revisão continuam pendentes. Não há deploy ou acesso a bucket real.

@@ -114,6 +114,7 @@ def postgres_test_runner(monkeypatch):
         "investment_quote_observations",
         "worker_jobs",
         "private_objects",
+        "pdf_extraction_results",
         "bank_statement_imports",
         "bank_statement_entries",
         "credit_cards",
@@ -168,12 +169,16 @@ def postgres_test_runner(monkeypatch):
                     await connection.execute(text("GRANT USAGE ON SCHEMA public TO sfi_worker"))
                     await connection.execute(text("GRANT SELECT, UPDATE ON worker_jobs TO sfi_worker"))
                     await connection.execute(text("GRANT SELECT ON private_objects TO sfi_worker"))
+                    await connection.execute(text("GRANT INSERT ON pdf_extraction_results TO sfi_worker"))
                     await connection.execute(text(f'GRANT sfi_worker TO "{login_role}"'))
                     await connection.execute(
                         text(
                             "GRANT SELECT, INSERT, UPDATE, DELETE "
                             "ON ALL TABLES IN SCHEMA public TO sfi_runtime"
                         )
+                    )
+                    await connection.execute(
+                        text("REVOKE INSERT, UPDATE, DELETE ON pdf_extraction_results FROM sfi_runtime")
                     )
                     await connection.execute(
                         text(f'GRANT sfi_runtime TO "{login_role}"')
@@ -223,6 +228,31 @@ def postgres_test_runner(monkeypatch):
                                     CREATE POLICY sfi_worker_queue_access ON worker_jobs
                                     USING (current_user = 'sfi_worker')
                                     WITH CHECK (current_user = 'sfi_worker')
+                                """)
+                            )
+                        if table == "pdf_extraction_results":
+                            await connection.execute(
+                                text("""
+                                    CREATE POLICY sfi_worker_active_job_insert
+                                    ON pdf_extraction_results
+                                    FOR INSERT
+                                    WITH CHECK (
+                                        current_user = 'sfi_worker'
+                                        AND review_status = 'pending'
+                                        AND reviewed_at IS NULL
+                                        AND EXISTS (
+                                            SELECT 1
+                                            FROM worker_jobs AS job
+                                            JOIN private_objects AS object
+                                              ON object.id = pdf_extraction_results.private_object_id
+                                             AND object.user_id = pdf_extraction_results.user_id
+                                            WHERE job.id = pdf_extraction_results.job_id
+                                              AND job.user_id = pdf_extraction_results.user_id
+                                              AND job.status = 'processing'
+                                              AND job.locked_until > now()
+                                              AND job.payload ->> 'private_object_id' = object.id::text
+                                        )
+                                    )
                                 """)
                             )
                         if table == "private_objects":

@@ -57,6 +57,7 @@ def build_pdf_extraction_handler(
                 job_id=uuid.UUID(str(job.id)),
                 user_id=user_id,
                 object_id=object_id,
+                lease_token=job.lease_token,
             )
         except PrivateObjectUnavailableError:
             raise PermanentJobError("pdf_object_unavailable") from None

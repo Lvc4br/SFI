@@ -67,3 +67,26 @@ A API valida requisitos adicionais de produção. Staging deve manter as mesmas 
 ## 5. Regra de promoção
 
 Staging não promove automaticamente. Exigir revisão humana do checklist, CI verde para o mesmo commit, backup recente restaurável, aprovação de segurança e plano de rollback. Só então considerar release candidate. Nunca executar teste destrutivo, migration ou importação experimental em produção.
+
+
+## 6. Proteção da branch principal
+
+Antes da release, um administrador do repositório deve criar um ruleset para `main` em **Settings → Rules → Rulesets**:
+
+- Aplicar a branch rule a `main`.
+- Exigir Pull Request para qualquer alteração; não permitir push direto.
+- Bloquear force-push e exclusão da branch.
+- Exigir que os checks abaixo passem antes do merge:
+  - `api`
+  - `web`
+  - `worker`
+  - `pdf-parser`
+  - `pdf-sandbox`
+  - `CodeQL`
+  - `Analyze Python and TypeScript`
+  - `browser-session`
+- Exigir resolução de conversas de revisão antes do merge, quando houver revisão.
+- Não exigir aprovação de outro usuário se o repositório for operado individualmente e isso bloquear o próprio dono; manter PR obrigatório e checks obrigatórios.
+- Validar o ruleset com uma PR de teste e confirmar que push direto/force-push estão bloqueados.
+
+O estado atual foi verificado como `protected=false`. A conexão GitHub desta execução não expõe permissão administrativa para criar o ruleset; a alteração precisa ser feita por um administrador no GitHub.

@@ -1111,7 +1111,7 @@ async def reverse_transaction(
         select(Transaction).where(
             Transaction.id == transaction_id,
             Transaction.user_id == user_id,
-        )
+        ).with_for_update()
     )
     if original is None:
         raise HTTPException(status_code=404, detail="Movimentação não encontrada.")

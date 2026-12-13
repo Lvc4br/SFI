@@ -27,8 +27,8 @@ from sfi_api.models import (
     Transaction,
     Transfer,
     TransferReversal,
-    WorkerJob,
     User,
+    WorkerJob,
 )
 
 router = APIRouter(prefix="/privacy", tags=["privacy"])

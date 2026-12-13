@@ -317,8 +317,8 @@ Nenhum deploy, migration em produção, alteração de secrets, alteração de d
 - PR #180 integrada por squash.
 - O endpoint autenticado `GET /api/v1/privacy/export` agora retorna schema `1.1` e inclui registros de cartões/faturas, dívidas/pagamentos, metas/contribuições, patrimônio, posições/eventos/avaliações de investimentos, mapeamentos e observações de cotações, catálogo, despensa, listas, documentos fiscais, extratos, jobs e metadados de objetos privados.
 - Todas as coleções são consultadas por `user_id`; a ordenação usa as colunas reais da chave primária, inclusive para modelos com chave composta.
-- Campos internos de idempotência, lease, payload de fila, hash de requisição e chave opaca de storage permanecem excluídos. Tokens de autenticação/recuperação e buckets de rate limit não fazem parte do arquivo.
-- Teste da API verifica versão, dados financeiros, isolamento entre usuários, coleções previstas e ausência de campos sensíveis.
+- Campos internos de idempotência, lease, payload de fila, hashes de requisição/arquivos e chave opaca de storage permanecem excluídos. O perfil inclui timestamps de criação/atualização, sem exportar o token_version. Tokens de autenticação/recuperação e buckets de rate limit não fazem parte do arquivo.
+- Testes verificam versão, dados financeiros, isolamento entre usuários, coleções previstas, ausência de campos sensíveis, exclusão de metadados internos de fila/storage e cabeçalho Cache-Control: no-store.
 - A exclusão de conta e a política de retenção continuam pendentes de decisão jurídica/operacional.
 
 ### Checks da PR #180

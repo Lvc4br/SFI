@@ -8,8 +8,8 @@ from pypdf import PdfReader
 
 MAX_INPUT_BYTES = 20 * 1024 * 1024
 MAX_PAGES = 500
-MAX_PAGE_CHARS = 80_000
-MAX_TOTAL_CHARS = 1_500_000
+MAX_PAGE_CHARS = 40_000
+MAX_TOTAL_CHARS = 700_000
 INPUT_PATH = Path("/input/statement.pdf")
 
 
@@ -38,6 +38,7 @@ def extract_pdf(path: Path) -> dict[str, object]:
         truncated = False
         for page in reader.pages:
             page_text = page.extract_text() or ""
+            page_text = "".join(char for char in page_text if char in "\\n\\t" or ord(char) >= 32 and not 127 <= ord(char) <= 159)
             if len(page_text) > MAX_PAGE_CHARS:
                 page_text = page_text[:MAX_PAGE_CHARS]
                 truncated = True

@@ -943,7 +943,11 @@ def test_postgres_concurrent_transfer_reversal_with_distinct_keys_conflicts(
         listing = await client.get("/api/v1/finance/transactions", headers=headers)
         assert listing.status_code == 200
         assert len(listing.json()) == 4
-        assert len({row["transfer_id"] for row in listing.json() if row.get("transfer_id")}) == 2
+        reversal_rows = [
+            row for row in listing.json() if row.get("transfer_reversal_id") is not None
+        ]
+        assert len(reversal_rows) == 2
+        assert len({row["transfer_reversal_id"] for row in reversal_rows}) == 1
 
     postgres_test_runner(scenario)
 
@@ -1059,11 +1063,13 @@ def test_postgres_concurrent_invoice_payments_cannot_overpay(postgres_test_runne
         assert invoice_after["outstanding_amount"] == "40.00"
         assert invoice_after["status"] == "partially_paid"
         transactions = await client.get("/api/v1/finance/transactions", headers=headers)
+        accepted = next(response for response in responses if response.status_code == 201)
+        payment_transfer_id = accepted.json()["transfer_id"]
         payment_rows = [
             row for row in transactions.json()
-            if row["description"] == "Pagamento de fatura: Cartão concorrente"
+            if row.get("transfer_id") == payment_transfer_id
         ]
         assert len(payment_rows) == 2
-        assert len({row["transfer_id"] for row in payment_rows}) == 1
+        assert {row["transaction_type"] for row in payment_rows} == {"expense", "income"}
 
     postgres_test_runner(scenario)

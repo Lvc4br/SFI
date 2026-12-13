@@ -130,18 +130,8 @@ def postgres_test_runner(monkeypatch):
 
             async def reset_database():
                 async with admin_engine.begin() as connection:
-                    has_private_objects = await connection.scalar(
-                        text("SELECT to_regclass('public.private_objects') IS NOT NULL")
-                    )
-                    if has_private_objects:
-                        for policy_name in (
-                            "sfi_worker_active_job_object_read",
-                            "sfi_worker_expired_object_cleanup_read",
-                            "sfi_worker_expired_object_cleanup_update",
-                        ):
-                            await connection.execute(
-                                text(f"DROP POLICY IF EXISTS {policy_name} ON private_objects")
-                            )
+                    await connection.execute(text("DROP TABLE IF EXISTS pdf_extraction_results CASCADE"))
+                    await connection.execute(text("DROP TABLE IF EXISTS private_objects CASCADE"))
                     await connection.run_sync(Base.metadata.drop_all)
                     await connection.run_sync(Base.metadata.create_all)
                     await connection.execute(

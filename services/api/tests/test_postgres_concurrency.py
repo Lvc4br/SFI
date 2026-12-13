@@ -22,8 +22,8 @@ from sfi_api.models.finance import Account, CreditCard, Transaction
 from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
 from sfi_api.models.investment import InvestmentEvent, InvestmentPosition, InvestmentValuation
 from sfi_api.models.password_reset_token import PasswordResetToken
-from sfi_api.models.refresh_token import RefreshToken
 from sfi_api.models.rate_limit_bucket import RateLimitBucket
+from sfi_api.models.refresh_token import RefreshToken
 from sfi_api.models.user import User
 from sfi_api.rate_limit import enforce_rate_limit
 

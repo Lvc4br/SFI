@@ -69,8 +69,16 @@ class WorkerSettings:
             raise ValueError("Configuração de storage do worker incompleta.")
         if not 1 <= storage_max_file_bytes <= 100 * 1024 * 1024:
             raise ValueError("SFI_STORAGE_MAX_FILE_BYTES deve estar entre 1 byte e 100 MiB.")
-        if storage_endpoint_url and not storage_endpoint_url.startswith(("https://", "http://")):
-            raise ValueError("SFI_STORAGE_ENDPOINT_URL inválida.")
+        if storage_endpoint_url:
+            endpoint = urlsplit(storage_endpoint_url)
+            environment = os.environ.get("SFI_ENVIRONMENT", "development").strip().lower()
+            if (
+                endpoint.scheme not in ({"https"} if environment == "production" else {"https", "http"})
+                or not endpoint.netloc
+                or endpoint.query
+                or endpoint.fragment
+            ):
+                raise ValueError("SFI_STORAGE_ENDPOINT_URL inválida ou insegura para o ambiente.")
 
         return cls(
             database_url=database_url,

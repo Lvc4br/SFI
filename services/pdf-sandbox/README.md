@@ -7,6 +7,7 @@ This is a narrow, authenticated orchestration service for the separate parser im
 - Deploy on a dedicated, disposable Linux VM/host used only for PDF parsing.
 - The service requires access to the local Docker Engine socket. That socket is effectively host-root access. Do not run this service on the API/worker host, a developer workstation, or a host containing application credentials, databases, or unrelated workloads.
 - Expose the HTTP service only on a private network reachable by the worker. Require a random bearer token of at least 32 characters and use TLS at the private-network ingress.
+- Configure the ingress to cap request bodies at 20 MiB + 64 KiB and reject requests without a valid Content-Length; the application repeats this check before multipart parsing.
 - Do not mount cloud credentials, database credentials, application secrets, host directories, or host sockets into the parser container.
 - The parser image must be published to a private registry and configured by immutable digest, never a mutable tag. The service uses `--pull=never`; pre-load the exact image digest on the dedicated host.
 - The Docker daemon and host must have a cleanup/monitoring policy for abandoned containers and disk pressure.

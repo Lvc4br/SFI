@@ -104,7 +104,7 @@ A nova etapa de candidatos não cria transações:
 - Reconhece linhas com data no início, descrição e valor com sinal explícito (+/−) ou sufixo de direção `D/C`; valores sem direção são descartados como ambíguos.
 - Datas aceitas: ISO `YYYY-MM-DD` e formato brasileiro `DD/MM/YYYY` / `DD-MM-YYYY`.
 - Limites: 10.000 linhas de texto e até 500 candidatos por PDF; acima disso a etapa pede outro formato de importação.
-- O usuário escolhe a conta e marca individualmente as linhas que quer enviar à conciliação.
+- O usuário escolhe a conta e marca individualmente as linhas que quer enviar à conciliação; a moeda não é inferida nem convertida, então a conta/moeda precisam ser conferidas.
 - A API cria somente `bank_statement_imports` e `bank_statement_entries` em estado `unmatched`; não cria `transactions`, não altera saldo e não faz matching automático.
 - Fingerprints são compatíveis com a importação CSV/OFX existente; duplicatas são ignoradas e a mesma importação PDF pode receber seleções adicionais sem duplicar linhas.
 - Linhas ambíguas ou formatos não reconhecidos permanecem fora da importação; CSV/OFX continua sendo alternativa.

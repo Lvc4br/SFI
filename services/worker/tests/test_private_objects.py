@@ -78,12 +78,13 @@ async def test_reads_only_job_linked_private_pdf_and_verifies_checksum():
     user_id = uuid.uuid4()
     object_id = uuid.uuid4()
     job_id = uuid.uuid4()
+    lease_token = uuid.uuid4()
     content = b"%PDF-1.7\nprivate statement"
     connection = FakeConnection(make_row(user_id, content))
     s3 = FakeS3(content)
     reader = PrivateObjectReader(FakePool(connection), make_settings(), s3)
 
-    result = await reader.read_for_job(job_id=job_id, user_id=user_id, object_id=object_id)
+    result = await reader.read_for_job(job_id=job_id, user_id=user_id, object_id=object_id, lease_token=lease_token)
 
     assert result.object_id == object_id
     assert result.content == content
@@ -93,7 +94,7 @@ async def test_reads_only_job_linked_private_pdf_and_verifies_checksum():
     assert "job.status = 'processing'" in query
     assert "job.locked_until > now()" in query
     assert "job.payload ->> 'private_object_id'" in query
-    assert args == (object_id, user_id, job_id)
+    assert args == (object_id, user_id, job_id, lease_token)
     assert s3.calls == [{"Bucket": "private-documents", "Key": f"users/{user_id.hex}/" + "a" * 32}]
 
 
@@ -103,7 +104,7 @@ async def test_rejects_object_not_authorized_by_active_job():
     reader = PrivateObjectReader(FakePool(connection), make_settings(), FakeS3(b"%PDF-1.7"))
 
     with pytest.raises(PrivateObjectUnavailableError):
-        await reader.read_for_job(job_id=uuid.uuid4(), user_id=uuid.uuid4(), object_id=uuid.uuid4())
+        await reader.read_for_job(job_id=uuid.uuid4(), user_id=uuid.uuid4(), object_id=uuid.uuid4(), lease_token=uuid.uuid4())
 
 
 @pytest.mark.asyncio
@@ -114,7 +115,7 @@ async def test_rejects_checksum_mismatch():
     reader = PrivateObjectReader(FakePool(FakeConnection(row)), make_settings(), FakeS3(content))
 
     with pytest.raises(PrivateObjectIntegrityError, match="checksum"):
-        await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4())
+        await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4(), lease_token=uuid.uuid4())
 
 
 @pytest.mark.asyncio
@@ -125,7 +126,7 @@ async def test_rejects_size_mismatch_and_oversized_content():
     reader = PrivateObjectReader(FakePool(FakeConnection(row)), make_settings(), FakeS3(content))
 
     with pytest.raises(PrivateObjectIntegrityError, match="size"):
-        await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4())
+        await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4(), lease_token=uuid.uuid4())
 
 
 @pytest.mark.asyncio
@@ -139,7 +140,7 @@ async def test_rejects_non_pdf_even_when_metadata_claims_pdf():
     )
 
     with pytest.raises(PrivateObjectIntegrityError, match="not a PDF"):
-        await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4())
+        await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4(), lease_token=uuid.uuid4())
 
 
 @pytest.mark.asyncio
@@ -151,7 +152,7 @@ async def test_rejects_object_larger_than_worker_limit_before_download():
     reader = PrivateObjectReader(FakePool(FakeConnection(row)), make_settings(1024), s3)
 
     with pytest.raises(PrivateObjectIntegrityError, match="configured limit"):
-        await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4())
+        await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4(), lease_token=uuid.uuid4())
 
     assert s3.calls == []
 
@@ -166,7 +167,7 @@ async def test_rejects_object_key_outside_user_prefix_before_s3_access():
     reader = PrivateObjectReader(FakePool(FakeConnection(row)), make_settings(), s3)
 
     with pytest.raises(PrivateObjectIntegrityError, match="tenant ownership"):
-        await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4())
+        await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4(), lease_token=uuid.uuid4())
 
     assert s3.calls == []
 
@@ -200,6 +201,6 @@ async def test_closes_s3_body_after_bounded_read():
     s3 = TrackedS3(content)
     reader = PrivateObjectReader(FakePool(FakeConnection(row)), make_settings(), s3)
 
-    await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4())
+    await reader.read_for_job(job_id=uuid.uuid4(), user_id=user_id, object_id=uuid.uuid4(), lease_token=uuid.uuid4())
 
     assert s3.body.is_closed

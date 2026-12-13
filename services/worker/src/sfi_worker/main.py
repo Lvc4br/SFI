@@ -6,6 +6,9 @@ import signal
 import asyncpg
 
 from sfi_worker.config import WorkerSettings
+from sfi_worker.errors import PermanentJobError
+from sfi_worker.pdf_extraction import register_pdf_extraction_handler
+from sfi_worker.private_object_cleanup import cleanup_expired_private_objects
 from sfi_worker.queue import ClaimedJob, WorkerQueue
 from sfi_worker.registry import get_handler
 
@@ -45,6 +48,15 @@ async def process_job(queue: WorkerQueue, job: ClaimedJob) -> None:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         raise
+    except PermanentJobError as exc:
+        failed = await queue.fail_or_retry(job, exc.code, 0, permanent=True)
+        logger.error(
+            "job_failed job_id=%s code=%s lease_updated=%s",
+            job.id,
+            exc.code,
+            failed,
+        )
+        return
     except Exception:
         await queue.fail_or_retry(
             job,
@@ -72,10 +84,26 @@ async def serve(settings: WorkerSettings, stop: asyncio.Event) -> None:
         command_timeout=30,
     )
     queue = WorkerQueue(pool, settings.worker_id, settings.lease_seconds)
-    logger.info("worker_started worker_id=%s", settings.worker_id)
     try:
+        pdf_handler_registered = register_pdf_extraction_handler(pool, settings)
+        logger.info(
+            "worker_started worker_id=%s pdf_handler_registered=%s",
+            settings.worker_id,
+            pdf_handler_registered,
+        )
+        last_cleanup_at = 0.0
+        loop = asyncio.get_running_loop()
         while not stop.is_set():
             try:
+                if loop.time() - last_cleanup_at >= 3600:
+                    try:
+                        removed = await cleanup_expired_private_objects(pool, settings)
+                        if removed:
+                            logger.info("private_objects_expired_removed count=%s", removed)
+                    except Exception:
+                        logger.error("private_object_cleanup_cycle_failed")
+                    last_cleanup_at = loop.time()
+
                 job = await queue.claim_one()
                 if job is None:
                     try:

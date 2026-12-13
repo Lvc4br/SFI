@@ -82,3 +82,36 @@ def test_worker_accepts_https_storage_endpoint_in_production(monkeypatch):
 
     assert settings.storage_endpoint_url == "https://objects.example.test"
     assert settings.storage_bucket == "private-documents"
+
+
+def test_pdf_sandbox_settings_are_optional_and_bounded(monkeypatch):
+    monkeypatch.setenv("SFI_WORKER_DATABASE_URL", "postgresql://worker:secret@db/sfi")
+    settings = WorkerSettings.from_env()
+    assert settings.pdf_sandbox_endpoint_url is None
+    assert settings.pdf_sandbox_bearer_token is None
+    assert settings.pdf_sandbox_timeout_seconds == 35
+
+
+def test_pdf_sandbox_requires_endpoint_and_token_together(monkeypatch):
+    monkeypatch.setenv("SFI_WORKER_DATABASE_URL", "postgresql://worker:secret@db/sfi")
+    monkeypatch.setenv("SFI_PDF_SANDBOX_ENDPOINT_URL", "https://sandbox.example.test")
+
+    with pytest.raises(ValueError, match="incompleta"):
+        WorkerSettings.from_env()
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "http://sandbox.example.test",
+        "https://user:pass@sandbox.example.test",
+        "https://sandbox.example.test?token=secret",
+    ],
+)
+def test_pdf_sandbox_rejects_insecure_endpoint(monkeypatch, endpoint):
+    monkeypatch.setenv("SFI_WORKER_DATABASE_URL", "postgresql://worker:secret@db/sfi")
+    monkeypatch.setenv("SFI_PDF_SANDBOX_ENDPOINT_URL", endpoint)
+    monkeypatch.setenv("SFI_PDF_SANDBOX_BEARER_TOKEN", "sandbox-secret")
+
+    with pytest.raises(ValueError):
+        WorkerSettings.from_env()

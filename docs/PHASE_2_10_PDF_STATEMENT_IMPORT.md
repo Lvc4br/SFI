@@ -114,7 +114,7 @@ Esta etapa é conservadora e não substitui perfis específicos de cada banco. A
 
 ## Portabilidade de dados
 
-A exportação de privacidade inclui tarefas PDF, metadados de objetos privados, resultados extraídos, importações de extrato e linhas de conciliação. Segredos de storage, object keys, payloads internos, idempotency keys e lease tokens são omitidos. O conteúdo extraído continua disponível no export do titular.
+A exportação de privacidade inclui tarefas PDF, metadados de objetos privados, resultados extraídos, importações de extrato e linhas de conciliação. Segredos de storage, object keys, payloads internos, idempotency keys e lease tokens são omitidos. O conteúdo extraído continua disponível no export do titular. Os bytes do PDF original não são incorporados ao JSON; o objeto é temporário e expira após 30 dias.
 
 
 ## Ponto pendente de privacidade

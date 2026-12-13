@@ -89,3 +89,23 @@ def test_candidate_parser_rejects_excessive_text_or_candidate_count():
             timezone=ZoneInfo("UTC"),
             max_candidates=1,
         )
+
+
+def test_pdf_candidate_fingerprint_matches_existing_reconciliation_imports():
+    import uuid
+    from datetime import UTC, datetime
+    from decimal import Decimal
+
+    from sfi_api.routers.jobs import _pdf_candidate_fingerprint
+    from sfi_api.routers.reconciliation import _fingerprint
+
+    account_id = uuid.uuid4()
+    occurred_at = datetime(2026, 12, 10, 15, tzinfo=UTC)
+    description = "Mercado Central"
+    amount = Decimal("123.45")
+
+    assert _pdf_candidate_fingerprint(
+        account_id, occurred_at, description, "expense", amount
+    ) == _fingerprint(
+        account_id, None, occurred_at, description, "expense", amount
+    )

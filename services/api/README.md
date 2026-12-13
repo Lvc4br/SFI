@@ -70,6 +70,7 @@ A API oferece `POST /api/v1/auth/password/forgot` e `POST /api/v1/auth/password/
 O endpoint autenticado `GET /api/v1/privacy/export` gera um JSON versionado (`schema_version=1.1`) com os registros dos módulos financeiros, cartões/faturas, dívidas/metas/patrimônio, investimentos, catálogo, despensa, compras, documentos fiscais e conciliação pertencentes ao usuário autenticado. Cada coleção é filtrada por `user_id`; os campos internos de idempotência, hashes de requisição, tokens, leases, payloads de fila e chaves opacas de storage não são exportados. O arquivo usa `Content-Disposition: attachment` e a API aplica `Cache-Control: no-store`.
 
 Tokens de autenticação/recuperação e buckets de rate limit são metadados operacionais e não fazem parte da exportação. A exclusão de conta continua pendente de política de retenção e validação jurídica/operacional.
+
 ## Executar
 
 ```powershell

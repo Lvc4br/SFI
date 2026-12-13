@@ -251,3 +251,10 @@ A consulta de faturas agora usa sequência de requisição e só publica a respo
 ### Request concurrency — movement history
 
 The movement-history Web flow uses a monotonically increasing request sequence to prevent stale filter, clear-filter, and pagination responses from replacing newer results. Dashboard reloads invalidate pending movement-history requests; invalid filter input is validated before a new request sequence is issued so an older request cannot leave the loading indicator stuck. This protects client state only and does not alter API or financial data. Automated component/browser coverage remains pending.
+
+
+## Forecast totals — 30-day commitments
+
+The dashboard now aggregates every occurrence returned by the 30-day forecast by currency, separately summing expected income, expected expenses and the resulting projected net amount. The aggregate covers the complete forecast payload, while the adjacent list remains a short chronological preview (up to four items). Each card reports the number of included commitments. The UI labels these figures as estimates and keeps them separate from confirmed account balances and ledger transactions. Empty forecasts show no aggregate card. This is a presentation of existing forecast data; it does not create transactions, change balances, or infer commitments beyond active recurrence records.
+
+Validation note: this change has not yet been built or exercised in browser tests because GitHub Actions credits remain unavailable until January 2027. Verify mixed currencies, income-only/expense-only periods, empty forecasts, mobile layout and consistency against the raw forecast response when local validation is available.

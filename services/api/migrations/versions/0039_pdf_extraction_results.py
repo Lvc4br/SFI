@@ -20,6 +20,7 @@ def upgrade() -> None:
         sa.Column("job_id", postgresql.UUID(as_uuid=True), nullable=False, unique=True),
         sa.Column("user_id", postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column("private_object_id", postgresql.UUID(as_uuid=True), nullable=False),
+        sa.Column("lease_token", postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column("extracted_text", sa.Text(), nullable=False),
         sa.Column("char_count", sa.Integer(), nullable=False),
         sa.Column("page_count", sa.Integer(), nullable=False),
@@ -42,6 +43,8 @@ def upgrade() -> None:
             name="ck_pdf_extraction_results_char_count",
         ),
         sa.CheckConstraint("length(content_sha256) = 64", name="ck_pdf_extraction_results_sha256"),
+        sa.CheckConstraint("octet_length(extracted_text) <= 1600000", name="ck_pdf_extraction_results_text_bytes"),
+        sa.CheckConstraint("octet_length(parser_metadata::text) <= 65536", name="ck_pdf_extraction_results_metadata_bytes"),
         sa.CheckConstraint(
             "length(parser_version) BETWEEN 1 AND 80",
             name="ck_pdf_extraction_results_parser_version",
@@ -73,7 +76,7 @@ def upgrade() -> None:
                   AND job.user_id = pdf_extraction_results.user_id
                   AND job.status = 'processing'
                   AND job.locked_until > now()
-                  AND job.lease_token IS NOT NULL
+                  AND job.lease_token = pdf_extraction_results.lease_token
                   AND job.payload ->> 'private_object_id' = pdf_extraction_results.private_object_id::text
             )
         )
@@ -83,7 +86,8 @@ def upgrade() -> None:
         sa.text("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_runtime')")
     ).scalar()
     if runtime_exists:
-        op.execute("GRANT SELECT, UPDATE ON pdf_extraction_results TO sfi_runtime")
+        op.execute("GRANT SELECT ON pdf_extraction_results TO sfi_runtime;
+        GRANT UPDATE (status, reviewed_at) ON pdf_extraction_results TO sfi_runtime")
     worker_exists = connection.execute(
         sa.text("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_worker')")
     ).scalar()

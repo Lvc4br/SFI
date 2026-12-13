@@ -1006,3 +1006,79 @@ def test_reversal_across_months_preserves_historical_and_adjusted_period_views(c
     )
     assert balance.status_code == 200
     assert balance.json()["balance"] == "100.00"
+
+
+def test_monthly_budget_isolates_currency_and_keeps_exact_over_limit_values(client):
+    token = register(client, "budget-currency-overlimit@example.com")
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "X-Timezone": "America/Sao_Paulo",
+    }
+    category = client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Despesas internacionais", "category_type": "expense"},
+    )
+    brl_account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta BRL", "account_type": "checking", "currency": "BRL"},
+    )
+    usd_account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta USD", "account_type": "checking", "currency": "USD"},
+    )
+    assert category.status_code == brl_account.status_code == usd_account.status_code == 201
+
+    for account, amount, key in (
+        (brl_account, "90.00", "budget-currency-brl-001"),
+        (usd_account, "50.00", "budget-currency-usd-001"),
+    ):
+        transaction = client.post(
+            "/api/v1/finance/transactions",
+            headers=headers,
+            json={
+                "account_id": account.json()["id"],
+                "category_id": category.json()["id"],
+                "transaction_type": "expense",
+                "amount": amount,
+                "description": "Despesa de teste por moeda",
+                "occurred_at": "2026-11-15T15:00:00+00:00",
+                "idempotency_key": key,
+            },
+        )
+        assert transaction.status_code == 201
+
+    budget = client.post(
+        "/api/v1/finance/budgets",
+        headers=headers,
+        json={
+            "category_id": category.json()["id"],
+            "period": "2026-11",
+            "currency": "USD",
+            "limit_amount": "40.00",
+        },
+    )
+    assert budget.status_code == 201
+    assert budget.json()["currency"] == "USD"
+    assert budget.json()["spent_amount"] == "50.00"
+    assert budget.json()["remaining_amount"] == "-10.00"
+    assert budget.json()["usage_percent"] == "125.00"
+    assert budget.json()["status"] == "over_limit"
+
+    brl_budget = client.post(
+        "/api/v1/finance/budgets",
+        headers=headers,
+        json={
+            "category_id": category.json()["id"],
+            "period": "2026-11",
+            "currency": "BRL",
+            "limit_amount": "100.00",
+        },
+    )
+    assert brl_budget.status_code == 201
+    assert brl_budget.json()["spent_amount"] == "90.00"
+    assert brl_budget.json()["remaining_amount"] == "10.00"
+    assert brl_budget.json()["usage_percent"] == "90.00"
+    assert brl_budget.json()["status"] == "within_limit"

@@ -152,17 +152,18 @@ async def submit_pdf_extraction(
     normalized_key = idempotency_key.strip()
     if not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", normalized_key):
         raise HTTPException(status_code=422, detail="Idempotency-Key inválida.")
+    max_upload_bytes = min(PDF_UPLOAD_MAX_BYTES, settings.storage_max_file_bytes)
     content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if content_type != "application/pdf":
         raise HTTPException(status_code=415, detail="Envie o arquivo com Content-Type application/pdf.")
 
     declared_length = request.headers.get("content-length")
-    if declared_length and declared_length.isdigit() and int(declared_length) > PDF_UPLOAD_MAX_BYTES:
+    if declared_length and declared_length.isdigit() and int(declared_length) > max_upload_bytes:
         raise HTTPException(status_code=413, detail="O PDF deve ter até 2 MiB.")
 
     body = bytearray()
     async for chunk in request.stream():
-        if len(body) + len(chunk) > PDF_UPLOAD_MAX_BYTES:
+        if len(body) + len(chunk) > max_upload_bytes:
             raise HTTPException(status_code=413, detail="O PDF deve ter até 2 MiB.")
         body.extend(chunk)
     content = bytes(body)

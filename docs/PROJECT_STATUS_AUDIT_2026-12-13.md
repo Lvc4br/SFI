@@ -182,3 +182,15 @@ Nenhum deploy, seed, migration em produção ou operação com dados financeiros
 - Desktop: PR #25 contém snapshot pré-migration, skip quando banco já está na head e fail-closed para estados Alembic desconhecidos/múltiplos; testes de falha, retenção e decisão pré-migration foram consolidados na branch. CI Desktop Windows está em execução; instalação/restore/upgrade em máquina real continuam exigindo homologação.
 - Bloqueios não executáveis sem infraestrutura/permissão: staging real com secrets/SMTP/banco/storage isolados (#47), CIDRs oficiais do provedor, ruleset de `main` (#156) e homologação Desktop em Windows de destino (#22/#24).
 - Nenhuma alteração foi feita em produção, Neon ou secrets; nenhuma release V1.0.0 foi publicada.
+
+
+## 14. Fechamento F0 e validação Windows Desktop — 13/12/2026
+
+- Main: `c8c6b0b390f5d8b7869663dc2c1e5a802357bc3d` após PR #168.
+- PR #168 integrada com 8/8 checks: Hypothesis gera valores em centavos, cria despesa e estorno e confirma que o saldo retorna ao valor inicial. Issue #23 encerrada após revisão de testes de finanças, reconciliação CSV/OFX/XLSX/PDF, patrimônio/dívidas, investimentos/XIRR/IPCA, relatórios, timezone, RLS e concorrência.
+- Issues financeiras fechadas nesta sequência: #23, #29, #32, #33 e #35; #39 e #37 já haviam sido fechadas anteriormente.
+- Desktop: a execução Windows #49156431041 passou no build do sidecar, smoke test e suíte `test_desktop_runtime.py`, incluindo snapshot safety e skip quando banco já está na Alembic head. O build NSIS/MSI ainda estava em andamento no último acompanhamento.
+- A execução Windows anterior encontrou WinError 32 por handles SQLite abertos; correção aplicada com `contextlib.closing` e os testes subsequentes passaram.
+- PR #25 permanece draft e encadeada sobre base antiga `fix/backup-automation-dpapi-integrity`; não foi mesclada porque o runtime usa SQLite local e precisa de reconciliação arquitetural com a main online-first/PostgreSQL. Issue #27 não deve ser encerrada como funcionalidade entregue na main até essa decisão/portabilidade.
+- Staging permanece bloqueado: tentativa Vercel de criar projeto Git-linked falhou porque a integração GitHub não está instalada na equipe. Runbook `docs/STAGING_HOMOLOGATION_RUNBOOK.md` e instruções de branch ruleset foram integrados pelas PRs #166 e #169.
+- `main` ainda sem ruleset e sem staging; backup/restore operacional, SMTP sandbox, proxy/CIDRs e homologação de máquina Windows de destino não foram demonstrados. Não houve deploy ou alteração de produção.

@@ -417,6 +417,7 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
                   {eligibleAccounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
                 </select>
               </label>}
+              <p className="pdf-review-disclaimer">Confirme que o extrato pertence à conta e à moeda selecionadas. O parser não infere nem converte moedas.</p>
               <div className="pdf-candidate-list">
                 {pdfCandidates.map(candidate => <label className="pdf-candidate-row" key={candidate.candidate_id}>
                   <input type="checkbox" checked={selectedPdfCandidateIds.includes(candidate.candidate_id)} disabled={pdfBusy} onChange={event => setSelectedPdfCandidateIds(current => event.target.checked ? [...current, candidate.candidate_id] : current.filter(id => id !== candidate.candidate_id))} />

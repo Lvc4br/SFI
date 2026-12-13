@@ -104,6 +104,9 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
     if (job.status === "succeeded") {
       const result = await request<PdfExtraction>("/jobs/" + encodeURIComponent(jobId) + "/pdf-extraction");
       setPdfResult(result);
+      setPdfCandidates([]);
+      setSelectedPdfCandidateIds([]);
+      setPdfImportSummary(null);
       if (result.status === "accepted") {
         const candidates = await request<PdfCandidate[]>(
           "/jobs/" + encodeURIComponent(jobId) + "/pdf-extraction/candidates",

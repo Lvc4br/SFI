@@ -67,3 +67,160 @@ def test_pdf_candidate_import_requires_an_accepted_user_owned_result(
     )
     assert response.status_code == 404
     assert response.json()["detail"] == "Tarefa PDF não encontrada."
+
+
+def seed_accepted_pdf_result(tmp_path, user_id: str, job_id: uuid.UUID, account_id: uuid.UUID):
+    import json
+    import sqlite3
+    from datetime import UTC, datetime, timedelta
+
+    user_uuid = uuid.UUID(user_id)
+    object_id = uuid.uuid4()
+    result_id = uuid.uuid4()
+    lease_token = uuid.uuid4()
+    now = datetime.now(UTC).isoformat(sep=" ")
+    expires_at = (datetime.now(UTC) + timedelta(days=30)).isoformat(sep=" ")
+    content_hash = "a" * 64
+    extracted_text = "\n".join([
+        "10/12/2026 MERCADO CENTRAL - 123,45",
+        "11/12/2026 SALARIO ACME + 2.000,00",
+    ])
+
+    connection = sqlite3.connect(tmp_path / "sfi-test.db")
+    try:
+        connection.execute(
+            """
+            INSERT INTO accounts (id, user_id, name, account_type, currency, opening_balance, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (account_id.hex, user_uuid.hex, "Conta Corrente", "checking", "BRL", "0.00", now),
+        )
+        connection.execute(
+            """
+            INSERT INTO worker_jobs (
+                id, user_id, task_type, payload, status, attempts, max_attempts,
+                available_at, locked_by, locked_until, lease_token, idempotency_key,
+                request_hash, last_error_code, created_at, started_at, finished_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, NULL, ?, ?, ?)
+            """,
+            (
+                job_id.hex,
+                user_uuid.hex,
+                "bank_statement.pdf.extract.v1",
+                json.dumps({"private_object_id": str(object_id)}),
+                "succeeded",
+                1,
+                5,
+                now,
+                "seed-pdf-job",
+                content_hash,
+                now,
+                now,
+                now,
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO private_objects (
+                id, user_id, object_key, sha256, size_bytes, content_type,
+                created_at, expires_at, deleted_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
+            """,
+            (
+                object_id.hex,
+                user_uuid.hex,
+                f"users/{user_uuid.hex}/{object_id.hex}",
+                content_hash,
+                1024,
+                "application/pdf",
+                now,
+                expires_at,
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO pdf_extraction_results (
+                id, user_id, job_id, private_object_id, lease_token, parser_version,
+                content_sha256, extracted_text, char_count, page_count, parser_metadata,
+                status, created_at, reviewed_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                result_id.hex,
+                user_uuid.hex,
+                job_id.hex,
+                object_id.hex,
+                lease_token.hex,
+                "pdf-text-v1",
+                content_hash,
+                extracted_text,
+                len(extracted_text),
+                1,
+                "{}",
+                "accepted",
+                now,
+                now,
+            ),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    return account_id
+
+
+def test_accepted_pdf_candidates_import_incrementally_without_creating_transactions(
+    test_client: TestClient,
+    tmp_path,
+) -> None:
+    import sqlite3
+
+    headers = register(test_client, "pdf-candidates-import-flow@example.com")
+    user_id = test_client.get("/api/v1/auth/me", headers=headers).json()["id"]
+    job_id = uuid.uuid4()
+    account_id = seed_accepted_pdf_result(tmp_path, user_id, job_id, uuid.uuid4())
+    timezone_headers = {**headers, "X-Timezone": "America/Sao_Paulo"}
+
+    candidates_response = test_client.get(
+        f"/api/v1/jobs/{job_id}/pdf-extraction/candidates",
+        headers=timezone_headers,
+    )
+    assert candidates_response.status_code == 200
+    candidates = candidates_response.json()
+    assert len(candidates) == 2
+
+    first_import = test_client.post(
+        f"/api/v1/jobs/{job_id}/pdf-extraction/import",
+        headers=timezone_headers,
+        json={"account_id": str(account_id), "candidate_ids": [candidates[0]["candidate_id"]]},
+    )
+    assert first_import.status_code == 201
+    assert first_import.json()["created"] == 1
+
+    duplicate_import = test_client.post(
+        f"/api/v1/jobs/{job_id}/pdf-extraction/import",
+        headers=timezone_headers,
+        json={"account_id": str(account_id), "candidate_ids": [candidates[0]["candidate_id"]]},
+    )
+    assert duplicate_import.status_code == 200
+    assert duplicate_import.json()["created"] == 0
+    assert duplicate_import.json()["skipped"] == 1
+
+    second_import = test_client.post(
+        f"/api/v1/jobs/{job_id}/pdf-extraction/import",
+        headers=timezone_headers,
+        json={"account_id": str(account_id), "candidate_ids": [candidates[1]["candidate_id"]]},
+    )
+    assert second_import.status_code == 201
+    assert second_import.json()["created"] == 1
+
+    connection = sqlite3.connect(tmp_path / "sfi-test.db")
+    try:
+        imports = connection.execute("SELECT COUNT(*) FROM bank_statement_imports").fetchone()[0]
+        entries = connection.execute("SELECT COUNT(*) FROM bank_statement_entries").fetchone()[0]
+        transactions = connection.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
+    finally:
+        connection.close()
+
+    assert imports == 1
+    assert entries == 2
+    assert transactions == 0

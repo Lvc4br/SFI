@@ -39,6 +39,7 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 logger = logging.getLogger(__name__)
 PDF_UPLOAD_MAX_BYTES = 2 * 1024 * 1024
 PDF_TASK_TYPE = "bank_statement.pdf.extract.v1"
+PDF_MAX_IMPORT_CANDIDATES = 500
 
 
 @router.get("", response_model=list[WorkerJobStatus])
@@ -337,6 +338,7 @@ def _pdf_candidates_for_user(
             result.extracted_text,
             job_id=str(job_id),
             timezone=timezone,
+            max_candidates=PDF_MAX_IMPORT_CANDIDATES,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None

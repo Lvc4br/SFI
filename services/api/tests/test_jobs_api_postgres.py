@@ -183,3 +183,27 @@ def test_worker_can_read_only_private_object_linked_to_active_job(postgres_test_
             assert unrelated_object_id not in visible_ids
 
     postgres_test_runner(scenario)
+
+
+
+def test_pdf_import_is_disabled_by_default(postgres_test_runner):
+    async def scenario(client: httpx.AsyncClient, _session_factory):
+        registered = await client.post(
+            "/api/v1/auth/register",
+            json={"email": "pdf-import-disabled@example.com", "password": "SenhaTeste123"},
+        )
+        assert registered.status_code == 201
+        headers = {
+            "Authorization": f"Bearer {registered.json()['access_token']}",
+            "Content-Type": "application/pdf",
+            "Idempotency-Key": "pdf-import-disabled-default",
+        }
+        response = await client.post(
+            "/api/v1/jobs/pdf-extractions",
+            content=b"%PDF-1.7\\nfeature flag must block this request",
+            headers=headers,
+        )
+        assert response.status_code == 503
+        assert response.json()["detail"] == "A importação de PDF está desabilitada."
+
+    postgres_test_runner(scenario)

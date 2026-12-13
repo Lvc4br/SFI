@@ -65,7 +65,7 @@ Com base na auditoria anterior e na inspeção do código/documentação atual:
 
 A PR #154 foi integrada à main. O endpoint de upload exige SFI_PDF_IMPORT_ENABLED=true; o padrão é false. Sem habilitação, o upload responde 404. A flag não deve ser ativada antes de storage privado, lifecycle/expiração, limpeza de órfãos, worker/sandbox e revisão de segurança estarem aprovados.
 
-A PR #151 transplantou componentes de interface de revisão para a main. As PRs #144 e #146 permanecem abertas, antigas/empilhadas e não foram integradas. O fluxo de extração, revisão e importação de candidatos precisa de uma validação integrada atualizada antes de qualquer ativação.
+A PR #151 transplantou componentes de interface de revisão para a main. As PRs antigas #144 e #146 foram fechadas como supersedidas, mantendo suas branches preservadas. A implementação de upload/extração privada já está na main pelas integrações #149/#154. O recurso de extração de candidatos foi portado seletivamente para a PR #157, baseada na main atual; a primeira CI apontou falha de lint por import ausente/ordem, corrigida no head subsequente, cuja nova CI ainda precisa ser concluída. Não ativar o upload antes da homologação do storage privado, lifecycle, limpeza de órfãos e fluxo completo.
 
 ## 5. PRs antigas e arquitetura
 
@@ -79,6 +79,9 @@ Comparação atual: 855 commits exclusivos no ramo antigo, 414 commits atrás de
 
 ### PR #18
 Marcada como merged na cadeia antiga. Sua integração histórica não altera a decisão arquitetural acima.
+
+### Atualização de status — 13/12/2026
+As PRs #16 e #17 foram fechadas como supersedidas/incompatíveis, preservando as branches. A PR #155 integrou esta auditoria documental. A PR #157 porta o parser/importação assistida de candidatos PDF sobre a arquitetura atual. A PR #158 amplia os testes PostgreSQL de isolamento entre tenants e rate limit concorrente. A issue #156 registra a necessidade de proteção da branch main, atualmente sem ruleset ativo.
 
 ### PR #126 — OFX
 Integrada à main. A falha de timezone descrita em auditoria anterior foi resolvida antes do merge. A importação mantém os lançamentos pendentes para conciliação humana e não altera automaticamente o ledger/saldo.

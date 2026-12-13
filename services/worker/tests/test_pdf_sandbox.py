@@ -1,3 +1,4 @@
+import hashlib
 import json
 import uuid
 
@@ -81,5 +82,20 @@ async def test_client_rejects_bad_input_before_transport():
             user_id=uuid.uuid4(),
             object_id=uuid.uuid4(),
             content=b"not a pdf",
+            sha256="0" * 64,
+        )
+
+
+
+@pytest.mark.asyncio
+async def test_client_rejects_checksum_mismatch_before_transport():
+    client = PdfSandboxClient(endpoint_url="https://sandbox.example", bearer_token="secret")
+    content = b"%PDF-1.7\nbody"
+    with pytest.raises(ValueError, match="checksum"):
+        await client.parse(
+            job_id=uuid.uuid4(),
+            user_id=uuid.uuid4(),
+            object_id=uuid.uuid4(),
+            content=content,
             sha256="0" * 64,
         )

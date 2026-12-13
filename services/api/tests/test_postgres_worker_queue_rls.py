@@ -1,7 +1,8 @@
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import httpx
-from sqlalchemy import select, text
+from sqlalchemy import insert, select, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from sfi_api.config import get_settings
@@ -138,8 +139,7 @@ def test_worker_can_insert_only_lease_bound_pdf_extraction_result(postgres_test_
                     status="processing",
                     attempts=1,
                     locked_by="worker-test",
-                    locked_until=__import__("datetime").datetime.now(__import__("datetime").timezone.utc)
-                    + __import__("datetime").timedelta(minutes=2),
+                    locked_until=datetime.now(timezone.utc) + timedelta(minutes=2),
                     lease_token=lease_token,
                 )
             )
@@ -150,7 +150,7 @@ def test_worker_can_insert_only_lease_bound_pdf_extraction_result(postgres_test_
             async with engine.begin() as connection:
                 await connection.execute(text('SET LOCAL ROLE "sfi_worker"'))
                 await connection.execute(
-                    __import__("sqlalchemy").insert(PdfExtractionResult).values(
+                    insert(PdfExtractionResult).values(
                         id=uuid.uuid4(),
                         job_id=job_id,
                         user_id=user_id,

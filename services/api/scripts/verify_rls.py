@@ -147,6 +147,10 @@ async def main() -> None:
                                AS can_read_private_object_metadata,
                            has_table_privilege(current_user, 'public.private_objects', 'INSERT')
                                AS can_insert_private_object_metadata,
+                           (
+                               has_table_privilege(current_user, 'public.private_objects', 'UPDATE')
+                               OR has_table_privilege(current_user, 'public.private_objects', 'DELETE')
+                           ) AS can_mutate_private_object_metadata,
                            has_table_privilege(current_user, 'public.transactions', 'SELECT')
                                AS can_read_ledger,
                            EXISTS (
@@ -166,6 +170,7 @@ async def main() -> None:
                 or not worker.can_update_queue
                 or not worker.can_read_private_object_metadata
                 or worker.can_insert_private_object_metadata
+                or worker.can_mutate_private_object_metadata
                 or not worker.has_active_job_object_policy
                 or worker.can_read_ledger
             ):

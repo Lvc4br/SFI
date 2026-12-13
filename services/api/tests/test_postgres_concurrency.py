@@ -6,13 +6,14 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.exc import DBAPIError
 
 from sfi_api.config import Settings
 from sfi_api.database import (
     check_database,
     set_password_reset_context,
+    set_refresh_token_context,
     set_tenant_context,
 )
 from sfi_api.models.bank_reconciliation import BankStatementEntry, BankStatementImport
@@ -21,6 +22,7 @@ from sfi_api.models.finance import Account, CreditCard
 from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
 from sfi_api.models.investment import InvestmentEvent, InvestmentPosition, InvestmentValuation
 from sfi_api.models.password_reset_token import PasswordResetToken
+from sfi_api.models.refresh_token import RefreshToken
 from sfi_api.models.user import User
 
 
@@ -231,6 +233,29 @@ def test_postgres_concurrent_shopping_completion_creates_one_expense(postgres_te
         listing = await client.get("/api/v1/finance/transactions", headers=headers)
         assert listing.status_code == 200
         assert len(listing.json()) == 1
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_concurrent_login_rate_limit_enforces_threshold(postgres_test_runner):
+    async def scenario(client, session_factory):
+        payload = {
+            "email": "pg-rate-limit-concurrent@example.com",
+            "password": "SenhaIncorreta123",
+        }
+        responses = await asyncio.gather(
+            *[
+                client.post("/api/v1/auth/login", json=payload)
+                for _ in range(11)
+            ]
+        )
+
+        statuses = sorted(response.status_code for response in responses)
+        assert statuses == [401] * 10 + [429]
+        limited = next(response for response in responses if response.status_code == 429)
+        retry_after = limited.headers.get("Retry-After")
+        assert retry_after is not None
+        assert int(retry_after) > 0
 
     postgres_test_runner(scenario)
 
@@ -481,6 +506,55 @@ def test_postgres_rls_isolates_tenant_rows_without_api_filters(
             with pytest.raises(DBAPIError):
                 await session.commit()
             await session.rollback()
+
+        # Refresh-token RLS must expose only the exact token hash explicitly
+        # authorized for the current authentication request.
+        owner_refresh_hash = hashlib.sha256(owner["refresh_token"].encode("utf-8")).hexdigest()
+        other_refresh_hash = hashlib.sha256(other["refresh_token"].encode("utf-8")).hexdigest()
+        async with session_factory() as session:
+            await set_refresh_token_context(session, owner_refresh_hash)
+            visible_owner_tokens = (
+                await session.scalars(
+                    select(RefreshToken).where(RefreshToken.token_hash == owner_refresh_hash)
+                )
+            ).all()
+            hidden_other_tokens = (
+                await session.scalars(
+                    select(RefreshToken).where(RefreshToken.token_hash == other_refresh_hash)
+                )
+            ).all()
+            assert len(visible_owner_tokens) == 1
+            assert hidden_other_tokens == []
+            await session.commit()
+
+        # RLS must prevent cross-tenant UPDATE and DELETE, not only hide SELECTs.
+        other_account_uuid = uuid.UUID(other_account.json()["id"])
+        async with session_factory() as session:
+            await set_tenant_context(session, owner_id)
+            updated = await session.execute(
+                update(Account)
+                .where(Account.id == other_account_uuid)
+                .values(name="Tentativa de alteração cruzada")
+            )
+            assert updated.rowcount == 0
+            await session.commit()
+
+        async with session_factory() as session:
+            await set_tenant_context(session, owner_id)
+            deleted = await session.execute(
+                delete(Account).where(Account.id == other_account_uuid)
+            )
+            assert deleted.rowcount == 0
+            await session.commit()
+
+        async with session_factory() as session:
+            await set_tenant_context(session, other_id)
+            preserved = await session.scalar(
+                select(Account).where(Account.id == other_account_uuid)
+            )
+            assert preserved is not None
+            assert preserved.name == "Conta privada B"
+            await session.commit()
 
         smtp_settings = Settings(
             smtp_host="smtp.example.com",

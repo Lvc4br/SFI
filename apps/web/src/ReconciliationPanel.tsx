@@ -25,6 +25,13 @@ type PdfExtraction = {
   content_sha256: string; parser_version: string; status: "pending_review" | "accepted" | "rejected";
   created_at: string; reviewed_at: string | null;
 };
+type PdfCandidate = {
+  candidate_id: string; line_number: number; occurred_at: string; description: string;
+  transaction_type: "income" | "expense"; amount: string; raw_line: string;
+};
+type PdfImportSummary = {
+  import_id: string; rows_processed: number; created: number; skipped: number;
+};
 
 export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
   const eligibleAccounts = accounts.filter(account => account.account_type !== "credit");
@@ -50,6 +57,10 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
   const [pdfJobs, setPdfJobs] = useState<PdfJob[]>([]);
   const [pdfJob, setPdfJob] = useState<PdfJob | null>(null);
   const [pdfResult, setPdfResult] = useState<PdfExtraction | null>(null);
+  const [pdfCandidates, setPdfCandidates] = useState<PdfCandidate[]>([]);
+  const [selectedPdfCandidateIds, setSelectedPdfCandidateIds] = useState<string[]>([]);
+  const [pdfImportAccountId, setPdfImportAccountId] = useState(accountId);
+  const [pdfImportSummary, setPdfImportSummary] = useState<PdfImportSummary | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState("");
   const [pdfMessage, setPdfMessage] = useState("");
@@ -77,6 +88,10 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
     void refresh().catch(e => setError(e instanceof Error ? e.message : "Falha ao carregar conciliação."));
   }, [accountId, refresh]);
 
+  useEffect(() => {
+    if (accountId) setPdfImportAccountId(accountId);
+  }, [accountId]);
+
   const loadPdfJobs = useCallback(async () => {
     const rows = await request<PdfJob[]>("/jobs?limit=50");
     const filtered = rows.filter(job => job.task_type === "bank_statement.pdf.extract.v1");
@@ -89,8 +104,21 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
     if (job.status === "succeeded") {
       const result = await request<PdfExtraction>("/jobs/" + encodeURIComponent(jobId) + "/pdf-extraction");
       setPdfResult(result);
+      if (result.status === "accepted") {
+        const candidates = await request<PdfCandidate[]>(
+          "/jobs/" + encodeURIComponent(jobId) + "/pdf-extraction/candidates",
+        );
+        setPdfCandidates(candidates);
+      } else {
+        setPdfCandidates([]);
+      }
+      setSelectedPdfCandidateIds([]);
+      setPdfImportSummary(null);
     } else {
       setPdfResult(null);
+      setPdfCandidates([]);
+      setSelectedPdfCandidateIds([]);
+      setPdfImportSummary(null);
     }
     return job;
   }, []);
@@ -179,11 +207,47 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
         { method: "POST", body: JSON.stringify({ decision }) },
       );
       setPdfResult(result);
+      if (decision === "accepted") {
+        await loadPdfJob(pdfJob.id);
+      } else {
+        setPdfCandidates([]);
+        setSelectedPdfCandidateIds([]);
+      }
       setPdfMessage(decision === "accepted"
-        ? "Revisão marcada como aceita. O texto ainda não foi convertido em lançamentos."
+        ? "Texto aceito. Confira e selecione as linhas que deseja enviar à conciliação."
         : "Resultado rejeitado. Nenhuma movimentação foi criada.");
     } catch (reviewError) {
       setPdfError(reviewError instanceof Error ? reviewError.message : "Não foi possível salvar a revisão.");
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
+  async function importPdfCandidates() {
+    if (!pdfJob || !pdfResult || pdfResult.status !== "accepted" || !pdfImportAccountId || !selectedPdfCandidateIds.length) return;
+    setPdfBusy(true);
+    setPdfError("");
+    setPdfMessage("");
+    try {
+      const summary = await request<PdfImportSummary>(
+        "/jobs/" + encodeURIComponent(pdfJob.id) + "/pdf-extraction/import",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            account_id: pdfImportAccountId,
+            candidate_ids: selectedPdfCandidateIds,
+          }),
+        },
+      );
+      setPdfImportSummary(summary);
+      setPdfMessage(
+        summary.created + " linha(s) adicionada(s) à conciliação; " +
+        summary.skipped + " ignorada(s) por duplicidade. Nenhuma transação ou saldo foi alterado.",
+      );
+      setAccountId(pdfImportAccountId);
+      setSelectedPdfCandidateIds([]);
+    } catch (importError) {
+      setPdfError(importError instanceof Error ? importError.message : "Não foi possível importar as linhas selecionadas.");
     } finally {
       setPdfBusy(false);
     }
@@ -328,7 +392,34 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
             <button className="primary-button" disabled={pdfBusy} onClick={() => void reviewPdf("accepted")}>Aceitar revisão</button>
             <button className="secondary-button" disabled={pdfBusy} onClick={() => void reviewPdf("rejected")}>Rejeitar resultado</button>
           </div>}
-          <p className="pdf-review-disclaimer">Aceitar a revisão apenas confirma que você conferiu o texto. A conversão para lançamentos conciliáveis ainda exige uma etapa separada.</p>
+
+          <p className="pdf-review-disclaimer">Aceitar a revisão confirma que você conferiu o texto. As linhas selecionadas serão adicionadas à conciliação como itens não conciliados; nenhuma transação ou saldo será criado ou alterado.</p>
+          {pdfResult.status === "accepted" && <div className="pdf-candidate-import">
+            <div className="pdf-candidate-heading">
+              <div><strong>Linhas reconhecidas</strong><small>{pdfCandidates.length} candidata(s) identificada(s) com data, descrição, valor e direção explícita.</small></div>
+              {pdfCandidates.length > 0 && <button className="secondary-button" disabled={pdfBusy} onClick={() => setSelectedPdfCandidateIds(current => current.length === pdfCandidates.length ? [] : pdfCandidates.map(item => item.candidate_id))}>{selectedPdfCandidateIds.length === pdfCandidates.length ? "Limpar seleção" : "Selecionar todas"}</button>}
+            </div>
+            {pdfCandidates.length === 0 ? <p className="pdf-import-disabled">Nenhuma linha compatível foi identificada. O SFI só reconhece valores com sinal (+/−) ou sufixo D/C; linhas ambíguas permanecem fora da importação. Você pode usar CSV/OFX para esse extrato.</p> : <>
+              <label className="filter-field pdf-job-picker">Conta de destino
+                <select value={pdfImportAccountId} disabled={pdfBusy || eligibleAccounts.length === 0} onChange={event => setPdfImportAccountId(event.target.value)}>
+                  <option value="">Selecione uma conta</option>
+                  {eligibleAccounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
+                </select>
+              </label>
+              <div className="pdf-candidate-list">
+                {pdfCandidates.map(candidate => <label className="pdf-candidate-row" key={candidate.candidate_id}>
+                  <input type="checkbox" checked={selectedPdfCandidateIds.includes(candidate.candidate_id)} disabled={pdfBusy} onChange={event => setSelectedPdfCandidateIds(current => event.target.checked ? [...current, candidate.candidate_id] : current.filter(id => id !== candidate.candidate_id))} />
+                  <span><strong>{candidate.description}</strong><small>{dateLabel(candidate.occurred_at)} · Linha {candidate.line_number} · {candidate.transaction_type === "expense" ? "Despesa" : "Receita"}</small></span>
+                  <strong>{Number(candidate.amount).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}</strong>
+                </label>)}
+              </div>
+              <div className="pdf-candidate-footer">
+                <span>{selectedPdfCandidateIds.length} de {pdfCandidates.length} selecionada(s)</span>
+                <button className="primary-button" disabled={pdfBusy || !pdfImportAccountId || !selectedPdfCandidateIds.length} onClick={() => void importPdfCandidates()}>Enviar selecionadas à conciliação</button>
+              </div>
+            </>}
+            {pdfImportSummary && <p className="pdf-review-disclaimer">Importação {pdfImportSummary.import_id.slice(0,8)} · {pdfImportSummary.rows_processed} linha(s) processada(s) · {pdfImportSummary.created} criada(s) · {pdfImportSummary.skipped} ignorada(s).</p>}
+          </div>}
         </div>}
       </>}
       {pdfMessage && <p className="success-message" role="status">{pdfMessage}</p>}

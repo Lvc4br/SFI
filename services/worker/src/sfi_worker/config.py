@@ -19,6 +19,9 @@ class WorkerSettings:
     storage_access_key_id: str | None = None
     storage_secret_access_key: str | None = None
     storage_max_file_bytes: int = 20 * 1024 * 1024
+    pdf_sandbox_endpoint_url: str | None = None
+    pdf_sandbox_bearer_token: str | None = None
+    pdf_sandbox_timeout_seconds: float = 35.0
 
     @classmethod
     def from_env(cls) -> "WorkerSettings":
@@ -55,6 +58,9 @@ class WorkerSettings:
         storage_access_key_id = os.environ.get("SFI_STORAGE_ACCESS_KEY_ID", "").strip() or None
         storage_secret_access_key = os.environ.get("SFI_STORAGE_SECRET_ACCESS_KEY", "").strip() or None
         storage_max_file_bytes = int(os.environ.get("SFI_STORAGE_MAX_FILE_BYTES", str(20 * 1024 * 1024)))
+        pdf_sandbox_endpoint_url = os.environ.get("SFI_PDF_SANDBOX_ENDPOINT_URL", "").strip() or None
+        pdf_sandbox_bearer_token = os.environ.get("SFI_PDF_SANDBOX_BEARER_TOKEN", "").strip() or None
+        pdf_sandbox_timeout_seconds = float(os.environ.get("SFI_PDF_SANDBOX_TIMEOUT_SECONDS", "35"))
 
         if not worker_id or len(worker_id) > 120:
             raise ValueError("SFI_WORKER_ID deve conter de 1 a 120 caracteres.")
@@ -69,6 +75,22 @@ class WorkerSettings:
             raise ValueError("Configuração de storage do worker incompleta.")
         if not 1 <= storage_max_file_bytes <= 100 * 1024 * 1024:
             raise ValueError("SFI_STORAGE_MAX_FILE_BYTES deve estar entre 1 byte e 100 MiB.")
+        if not 1 <= pdf_sandbox_timeout_seconds <= 60:
+            raise ValueError("SFI_PDF_SANDBOX_TIMEOUT_SECONDS deve estar entre 1 e 60 segundos.")
+        if bool(pdf_sandbox_endpoint_url) != bool(pdf_sandbox_bearer_token):
+            raise ValueError("Configuração do sandbox PDF incompleta.")
+        if pdf_sandbox_endpoint_url:
+            sandbox_endpoint = urlsplit(pdf_sandbox_endpoint_url)
+            if (
+                sandbox_endpoint.scheme != "https"
+                or not sandbox_endpoint.netloc
+                or sandbox_endpoint.username
+                or sandbox_endpoint.password
+                or sandbox_endpoint.query
+                or sandbox_endpoint.fragment
+                or len(pdf_sandbox_bearer_token or "") > 4096
+            ):
+                raise ValueError("SFI_PDF_SANDBOX_ENDPOINT_URL ou credencial inválida/insegura.")
         if storage_endpoint_url:
             endpoint = urlsplit(storage_endpoint_url)
             environment = os.environ.get("SFI_ENVIRONMENT", "development").strip().lower()
@@ -93,4 +115,7 @@ class WorkerSettings:
             storage_access_key_id=storage_access_key_id,
             storage_secret_access_key=storage_secret_access_key,
             storage_max_file_bytes=storage_max_file_bytes,
+            pdf_sandbox_endpoint_url=pdf_sandbox_endpoint_url,
+            pdf_sandbox_bearer_token=pdf_sandbox_bearer_token,
+            pdf_sandbox_timeout_seconds=pdf_sandbox_timeout_seconds,
         )

@@ -91,8 +91,8 @@ def upgrade() -> None:
         sa.text("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_runtime')")
     ).scalar()
     if runtime_exists:
-        op.execute("GRANT SELECT ON pdf_extraction_results TO sfi_runtime;
-        GRANT UPDATE (status, reviewed_at) ON pdf_extraction_results TO sfi_runtime")
+        op.execute("GRANT SELECT ON pdf_extraction_results TO sfi_runtime")
+        op.execute("GRANT UPDATE (status, reviewed_at) ON pdf_extraction_results TO sfi_runtime")
     worker_exists = connection.execute(
         sa.text("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sfi_worker')")
     ).scalar()

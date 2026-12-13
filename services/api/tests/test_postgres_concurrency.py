@@ -18,7 +18,7 @@ from sfi_api.database import (
 )
 from sfi_api.models.bank_reconciliation import BankStatementEntry, BankStatementImport
 from sfi_api.models.debt_goal_patrimony import Debt, PatrimonyItem, SavingsGoal
-from sfi_api.models.finance import Account, CreditCard
+from sfi_api.models.finance import Account, CreditCard, Transaction
 from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
 from sfi_api.models.investment import InvestmentEvent, InvestmentPosition, InvestmentValuation
 from sfi_api.models.password_reset_token import PasswordResetToken
@@ -943,11 +943,18 @@ def test_postgres_concurrent_transfer_reversal_with_distinct_keys_conflicts(
         listing = await client.get("/api/v1/finance/transactions", headers=headers)
         assert listing.status_code == 200
         assert len(listing.json()) == 4
-        reversal_rows = [
-            row for row in listing.json() if row.get("transfer_reversal_id") is not None
-        ]
+        async with session_factory() as session:
+            await set_tenant_context(session, user["user"]["id"])
+            reversal_rows = (
+                await session.scalars(
+                    select(Transaction).where(
+                        Transaction.user_id == user["user"]["id"],
+                        Transaction.transfer_reversal_id.is_not(None),
+                    )
+                )
+            ).all()
         assert len(reversal_rows) == 2
-        assert len({row["transfer_reversal_id"] for row in reversal_rows}) == 1
+        assert len({row.transfer_reversal_id for row in reversal_rows}) == 1
 
     postgres_test_runner(scenario)
 

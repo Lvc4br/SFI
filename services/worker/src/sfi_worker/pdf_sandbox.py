@@ -8,7 +8,6 @@ non-secret correlation metadata.
 import asyncio
 import hashlib
 import json
-import urllib.error
 import urllib.request
 import uuid
 from dataclasses import dataclass

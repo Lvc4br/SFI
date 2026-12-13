@@ -8,6 +8,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    UniqueConstraint,
     Uuid,
     func,
 )
@@ -37,6 +38,7 @@ class PdfExtractionResult(Base):
             "(review_status IN ('accepted','rejected') AND reviewed_at IS NOT NULL)",
             name="ck_pdf_extraction_review_timestamp",
         ),
+        UniqueConstraint("job_id", name="uq_pdf_extraction_results_job"),
         Index("ix_pdf_extraction_results_user_created", "user_id", "created_at"),
         Index("ix_pdf_extraction_results_retention", "retention_until"),
     )
@@ -46,7 +48,7 @@ class PdfExtractionResult(Base):
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
     job_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("worker_jobs.id", ondelete="RESTRICT"), nullable=False, unique=True
+        Uuid(as_uuid=True), ForeignKey("worker_jobs.id", ondelete="RESTRICT"), nullable=False
     )
     private_object_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("private_objects.id", ondelete="RESTRICT"), nullable=False

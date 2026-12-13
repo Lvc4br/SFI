@@ -283,6 +283,49 @@ def postgres_test_runner(monkeypatch):
                                     )
                                 """)
                             )
+                            await connection.execute(
+                                text("""
+                                    CREATE POLICY sfi_worker_expired_object_cleanup_read
+                                    ON private_objects
+                                    FOR SELECT
+                                    USING (
+                                        current_user = 'sfi_worker'
+                                        AND deleted_at IS NULL
+                                        AND expires_at IS NOT NULL
+                                        AND expires_at <= now()
+                                        AND NOT EXISTS (
+                                            SELECT 1 FROM worker_jobs AS job
+                                            WHERE job.user_id = private_objects.user_id
+                                              AND job.payload ->> 'private_object_id' = private_objects.id::text
+                                              AND job.status IN ('queued', 'processing')
+                                        )
+                                    )
+                                """)
+                            )
+                            await connection.execute(
+                                text("""
+                                    CREATE POLICY sfi_worker_expired_object_cleanup_update
+                                    ON private_objects
+                                    FOR UPDATE
+                                    USING (
+                                        current_user = 'sfi_worker'
+                                        AND deleted_at IS NULL
+                                        AND expires_at IS NOT NULL
+                                        AND expires_at <= now()
+                                        AND NOT EXISTS (
+                                            SELECT 1 FROM worker_jobs AS job
+                                            WHERE job.user_id = private_objects.user_id
+                                              AND job.payload ->> 'private_object_id' = private_objects.id::text
+                                              AND job.status IN ('queued', 'processing')
+                                        )
+                                    )
+                                    WITH CHECK (
+            current_user = 'sfi_worker'
+            AND deleted_at IS NOT NULL
+            AND deleted_at <= clock_timestamp()
+        )
+                                """)
+                            )
 
             await reset_database()
             runtime_engine = create_async_engine(database_url, pool_size=5, max_overflow=5)

@@ -308,7 +308,19 @@ def test_worker_can_only_mark_expired_unreferenced_private_objects_deleted(postg
                 hidden_after_delete = (
                     await connection.scalars(select(PrivateObject.id).where(PrivateObject.id == expired_id))
                 ).all()
-                assert hidden_after_delete == []
+                assert hidden_after_delete == [expired_id]
+                await connection.execute(text('SET LOCAL ROLE "sfi_runtime"'))
+                await connection.execute(
+                    text("SELECT set_config('app.user_id', :user_id, true)"),
+                    {"user_id": str(uuid.uuid4())},
+                )
+                hidden_from_other_tenant = (
+                    await connection.scalars(
+                        select(PrivateObject.id).where(PrivateObject.id == expired_id)
+                    )
+                ).all()
+                assert hidden_from_other_tenant == []
+                await connection.execute(text('SET LOCAL ROLE "sfi_worker"'))
                 blocked = await connection.execute(
                     text("UPDATE private_objects SET deleted_at = now() WHERE id = :object_id"),
                     {"object_id": queued_id},

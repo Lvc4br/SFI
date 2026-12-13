@@ -327,3 +327,48 @@ def test_migration_snapshot_fails_closed_for_unknown_or_multiple_revisions(
     )
     with pytest.raises(RuntimeError, match="única head"):
         _migration_upgrade_pending(multiple, object())
+
+
+def test_migration_revision_inspection_closes_sqlite_connection(tmp_path: Path, monkeypatch):
+    import sqlite3
+
+    from alembic.script import ScriptDirectory
+    from sfi_api.desktop_runtime import _migration_upgrade_pending
+
+    database = tmp_path / "current.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
+        connection.execute("INSERT INTO alembic_version VALUES ('head-revision')")
+
+    class Script:
+        def get_heads(self):
+            return ["head-revision"]
+
+        def get_revision(self, revision):
+            return object() if revision == "head-revision" else None
+
+    monkeypatch.setattr(ScriptDirectory, "from_config", lambda config: Script())
+    original_connect = sqlite3.connect
+    tracked = []
+
+    class TrackedConnection:
+        def __init__(self, connection):
+            self.connection = connection
+            self.closed = False
+
+        def execute(self, *args, **kwargs):
+            return self.connection.execute(*args, **kwargs)
+
+        def close(self):
+            self.closed = True
+            self.connection.close()
+
+    def tracked_connect(*args, **kwargs):
+        connection = TrackedConnection(original_connect(*args, **kwargs))
+        tracked.append(connection)
+        return connection
+
+    monkeypatch.setattr(sqlite3, "connect", tracked_connect)
+    assert _migration_upgrade_pending(database, object()) is False
+    assert len(tracked) == 1
+    assert tracked[0].closed is True

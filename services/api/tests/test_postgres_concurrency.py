@@ -22,8 +22,10 @@ from sfi_api.models.finance import Account, CreditCard, Transaction
 from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
 from sfi_api.models.investment import InvestmentEvent, InvestmentPosition, InvestmentValuation
 from sfi_api.models.password_reset_token import PasswordResetToken
+from sfi_api.models.rate_limit_bucket import RateLimitBucket
 from sfi_api.models.refresh_token import RefreshToken
 from sfi_api.models.user import User
+from sfi_api.rate_limit import enforce_rate_limit
 
 
 async def register(client: httpx.AsyncClient, email: str) -> dict:
@@ -1078,5 +1080,44 @@ def test_postgres_concurrent_invoice_payments_cannot_overpay(postgres_test_runne
         ]
         assert len(payment_rows) == 2
         assert {row["transaction_type"] for row in payment_rows} == {"expense", "income"}
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_rate_limit_cleanup_removes_expired_buckets(
+    postgres_test_runner, monkeypatch
+):
+    monkeypatch.setattr(
+        "sfi_api.rate_limit.get_settings",
+        lambda: Settings(
+            jwt_secret_key="test-only-secret-key-with-at-least-32-bytes"
+        ),
+    )
+
+    async def scenario(client, session_factory):
+        expired_hash = "f" * 64
+        expired_at = datetime.now(UTC) - timedelta(minutes=5)
+        async with session_factory() as session:
+            session.add(
+                RateLimitBucket(
+                    key_hash=expired_hash,
+                    window_start=expired_at,
+                    hits=1,
+                    expires_at=expired_at,
+                )
+            )
+            await session.commit()
+
+            await enforce_rate_limit(
+                session,
+                scope="login",
+                identifier="postgres-cleanup-test@example.com",
+                limit=10,
+                window_seconds=60,
+            )
+
+            buckets = (await session.scalars(select(RateLimitBucket))).all()
+            assert len(buckets) == 1
+            assert buckets[0].key_hash != expired_hash
 
     postgres_test_runner(scenario)

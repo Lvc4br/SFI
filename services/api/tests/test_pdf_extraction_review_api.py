@@ -69,7 +69,8 @@ def test_pdf_candidate_import_requires_an_accepted_user_owned_result(
 
 
 def seed_accepted_pdf_result(
-    tmp_path, user_id: str, job_id: uuid.UUID, account_id: uuid.UUID, account_type: str = "checking"
+    tmp_path, user_id: str, job_id: uuid.UUID, account_id: uuid.UUID,
+    account_type: str = "checking", extracted_text: str | None = None,
 ):
     import json
     import sqlite3
@@ -82,7 +83,7 @@ def seed_accepted_pdf_result(
     now = datetime.now(UTC).isoformat(sep=" ")
     expires_at = (datetime.now(UTC) + timedelta(days=30)).isoformat(sep=" ")
     content_hash = "a" * 64
-    extracted_text = "\n".join([
+    extracted_text = extracted_text or "\n".join([
         "10/12/2026 MERCADO CENTRAL - 123,45",
         "11/12/2026 SALARIO ACME + 2.000,00",
     ])
@@ -289,3 +290,34 @@ def test_pdf_candidate_import_rejects_credit_card_accounts(test_client: TestClie
 
     assert response.status_code == 422
     assert response.json()["detail"] == "Conciliação de cartões deve usar a área de faturas."
+
+
+def test_pdf_candidate_import_rejects_empty_candidate_set(
+    test_client: TestClient, tmp_path
+) -> None:
+    headers = register(test_client, "pdf-empty-candidates@example.com")
+    user_id = test_client.get("/api/v1/auth/me", headers=headers).json()["id"]
+    job_id = uuid.uuid4()
+    account_id = seed_accepted_pdf_result(
+        tmp_path,
+        user_id,
+        job_id,
+        uuid.uuid4(),
+        extracted_text="10/12/2026 LANCAMENTO SEM DIRECAO 100,00",
+    )
+    preview = test_client.get(
+        f"/api/v1/jobs/{job_id}/pdf-extraction/candidates",
+        headers=headers,
+    )
+    assert preview.status_code == 200
+    assert preview.json() == []
+
+    response = test_client.post(
+        f"/api/v1/jobs/{job_id}/pdf-extraction/import",
+        headers=headers,
+        json={"account_id": str(account_id), "candidate_ids": ["a" * 64]},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "Nenhum lançamento identificável foi encontrado no texto extraído."
+    )

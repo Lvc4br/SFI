@@ -100,8 +100,10 @@ function App(){
     };
   },[activeModalKey]);
   const loadDataSequence=useRef(0);
+  const movementRequestSequence=useRef(0);
   const loadData=useCallback(async()=>{
     const sequence=++loadDataSequence.current;
+    movementRequestSequence.current+=1;
     setDataBusy(true);setDataError("");
     try{
       const now=new Date(),[selectedYear,selectedMonth]=dashboardPeriod.split("-").map(Number);
@@ -172,14 +174,16 @@ function App(){
   }
   async function loadMoreTransactions(){
     if(loadingMore||!hasMore)return;
+    const sequence=movementRequestSequence.current;
     setLoadingMore(true);
     try{
       const params=new URLSearchParams(activeTransactionFilters);
       params.set("limit","200");params.set("offset",String(transactions.length));
       const next=await request<TransactionPage>("/finance/transactions/page?"+params.toString());
+      if(sequence!==movementRequestSequence.current)return;
       setTransactions(current=>[...current,...next.items]);setTransactionTotal(next.total);setHasMore(next.offset+next.items.length<next.total);
-    }catch(error){setDataError(error instanceof Error?error.message:"Não foi possível carregar mais movimentações.")}
-    finally{setLoadingMore(false)}
+    }catch(error){if(sequence===movementRequestSequence.current)setDataError(error instanceof Error?error.message:"Não foi possível carregar mais movimentações.")}
+    finally{if(sequence===movementRequestSequence.current)setLoadingMore(false)}
   }
 
   async function saveManagement(event:FormEvent){
@@ -350,6 +354,7 @@ function App(){
   }
 
   async function applyMovementFilters(){
+    const sequence=++movementRequestSequence.current;
     setDataError("");
     const params=new URLSearchParams();
     if(movementSearch.trim())params.set("search",movementSearch.trim());
@@ -367,18 +372,21 @@ function App(){
     setLoadingMore(true);
     try{
       const page=await request<TransactionPage>("/finance/transactions/page?"+params.toString());
+      if(sequence!==movementRequestSequence.current)return;
       setTransactions(page.items);setTransactionTotal(page.total);setHasMore(page.offset+page.items.length<page.total);
-    }catch(error){setDataError(error instanceof Error?error.message:"Não foi possível aplicar os filtros.")}
-    finally{setLoadingMore(false)}
+    }catch(error){if(sequence===movementRequestSequence.current)setDataError(error instanceof Error?error.message:"Não foi possível aplicar os filtros.")}
+    finally{if(sequence===movementRequestSequence.current)setLoadingMore(false)}
   }
   async function clearMovementFilters(){
+    const sequence=++movementRequestSequence.current;
     setMovementSearch("");setMovementType("all");setMovementAccount("all");setMovementCategory("all");setMovementStartDate("");setMovementEndDate("");setMovementMinAmount("");setMovementMaxAmount("");
     setActiveTransactionFilters("");setLoadingMore(true);setDataError("");
     try{
       const page=await request<TransactionPage>("/finance/transactions/page?limit=200&offset=0");
+      if(sequence!==movementRequestSequence.current)return;
       setTransactions(page.items);setTransactionTotal(page.total);setHasMore(page.offset+page.items.length<page.total);
-    }catch(error){setDataError(error instanceof Error?error.message:"Não foi possível limpar os filtros.")}
-    finally{setLoadingMore(false)}
+    }catch(error){if(sequence===movementRequestSequence.current)setDataError(error instanceof Error?error.message:"Não foi possível limpar os filtros.")}
+    finally{if(sequence===movementRequestSequence.current)setLoadingMore(false)}
   }
 
   async function submitTransfer(event:FormEvent){

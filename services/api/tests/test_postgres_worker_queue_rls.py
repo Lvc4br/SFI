@@ -300,6 +300,10 @@ def test_worker_can_only_mark_expired_unreferenced_private_objects_deleted(postg
                 assert eligibility == ("sfi_worker", True, True, True), (
                     f"expired object is not eligible for cleanup: {eligibility!r}"
                 )
+                await connection.execute(
+                    text("SELECT set_config('app.user_id', :user_id, true)"),
+                    {"user_id": str(user_id)},
+                )
                 updated = await connection.execute(
                     text("UPDATE private_objects SET deleted_at = now() WHERE id = :object_id"),
                     {"object_id": expired_id},

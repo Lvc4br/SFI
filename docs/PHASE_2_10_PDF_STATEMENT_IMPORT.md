@@ -94,4 +94,29 @@ Foi implementado em uma branch empilhada sobre a PR #141 o endpoint `POST /api/v
 - repetição com mesma chave e mesmo conteúdo retorna o job existente; chave reutilizada com conteúdo diferente retorna conflito;
 - em falha de integridade concorrente, tenta remover o objeto órfão; em resultado ambíguo de commit, preserva o objeto para não quebrar uma tarefa que talvez tenha sido confirmada.
 
-O endpoint ainda não está na branch principal, não foi testado nem conectado ao frontend. A política de lifecycle do bucket deve remover o prefixo `users/` após 30 dias e ainda precisa ser configurada/validada; a expiração no banco bloqueia novas leituras depois desse prazo. A rotina de limpeza de objetos órfãos e o fluxo completo de revisão continuam pendentes. Não há deploy ou acesso a bucket real.
+O endpoint e a interface de upload/revisão estão nas PRs #144/#145; candidatos e importação assistida estão na #146. Nada disso está na `main` ou implantado. `SFI_PDF_IMPORT_ENABLED=false` e `VITE_PDF_IMPORT_ENABLED=false` por padrão; ambas as flags devem permanecer desligadas até homologação. A limpeza horária de objetos expirados está em #141/#143; objetos órfãos sem linha no banco dependem do lifecycle de 30 dias, ainda não aplicado. Não houve testes de integração, deploy ou acesso a bucket real.
+
+
+## Continuidade — candidatos de conciliação a partir do texto aceito
+
+A nova etapa de candidatos não cria transações:
+- Só fica disponível depois de o usuário aceitar a revisão do texto extraído.
+- Reconhece linhas com data no início, descrição e valor com sinal explícito (+/−) ou sufixo de direção `D/C`; valores sem direção são descartados como ambíguos.
+- Datas aceitas: ISO `YYYY-MM-DD` e formato brasileiro `DD/MM/YYYY` / `DD-MM-YYYY`.
+- Limites: 10.000 linhas de texto e até 500 candidatos por PDF; acima disso a etapa pede outro formato de importação.
+- O usuário escolhe a conta e marca individualmente as linhas que quer enviar à conciliação; a moeda não é inferida nem convertida, então a conta/moeda precisam ser conferidas.
+- A API cria somente `bank_statement_imports` e `bank_statement_entries` em estado `unmatched`; não cria `transactions`, não altera saldo e não faz matching automático.
+- Fingerprints são compatíveis com a importação CSV/OFX existente; duplicatas são ignoradas e a mesma importação PDF pode receber seleções adicionais sem duplicar linhas.
+- Linhas ambíguas ou formatos não reconhecidos permanecem fora da importação; CSV/OFX continua sendo alternativa.
+
+Esta etapa é conservadora e não substitui perfis específicos de cada banco. A homologação com extratos reais anonimizados, testes de regressão e validação visual ainda são necessários. Nenhum extrato real foi enviado.
+
+
+## Portabilidade de dados
+
+A exportação de privacidade inclui tarefas PDF, metadados de objetos privados, resultados extraídos, importações de extrato e linhas de conciliação. Segredos de storage, object keys, payloads internos, idempotency keys e lease tokens são omitidos. O conteúdo extraído continua disponível no export do titular. Os bytes do PDF original não são incorporados ao JSON; o objeto é temporário e expira após 30 dias.
+
+
+## Ponto pendente de privacidade
+
+A exportação de dados está coberta; o fluxo de solicitação e execução de exclusão integral da conta/dados e a remoção coordenada dos objetos privados ainda não estão implementados. Não anunciar conformidade completa de exclusão/retention até existir fluxo autenticado, confirmação explícita, auditoria e validação de exclusão no storage.

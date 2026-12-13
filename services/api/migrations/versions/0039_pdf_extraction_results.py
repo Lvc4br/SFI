@@ -32,6 +32,9 @@ def upgrade() -> None:
         sa.UniqueConstraint("job_id", name="uq_pdf_extraction_results_job"),
         sa.CheckConstraint("parser_schema_version = 1", name="ck_pdf_extraction_schema_version"),
         sa.CheckConstraint("jsonb_typeof(parser_output) = 'object'", name="ck_pdf_extraction_output_object"),
+        sa.CheckConstraint("parser_output ->> 'status' = 'review_required'", name="ck_pdf_extraction_review_only"),
+        sa.CheckConstraint("length(COALESCE(parser_output ->> 'text', '')) <= 400000", name="ck_pdf_extraction_text_size"),
+        sa.CheckConstraint("retention_until > created_at AND retention_until <= created_at + interval '365 days'", name="ck_pdf_extraction_retention_window"),
         sa.CheckConstraint("octet_length(parser_output::text) <= 2000000", name="ck_pdf_extraction_output_size"),
         sa.CheckConstraint("review_status IN ('pending','accepted','rejected')", name="ck_pdf_extraction_review_status"),
         sa.CheckConstraint(

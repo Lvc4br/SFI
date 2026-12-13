@@ -489,6 +489,8 @@ async def import_accepted_pdf_candidates(
             status_code=409,
             detail="A importação encontrou uma alteração concorrente. Atualize a conciliação.",
         ) from None
+    if existing_import is not None and created == 0:
+        response.status_code = status.HTTP_200_OK
     return StatementImportResponse(
         import_id=statement_import.id,
         rows_processed=len(selected_candidates),

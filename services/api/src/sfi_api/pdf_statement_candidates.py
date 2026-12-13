@@ -96,6 +96,8 @@ def extract_pdf_statement_candidates(
         if not description or len(description) > 180:
             continue
         normalized_description = description.casefold()
+        if normalized_description.startswith(("saldo", "total", "limite", "resumo", "subtotal")):
+            continue
         if any(term in normalized_description for term in SKIP_DESCRIPTION_TERMS):
             continue
 

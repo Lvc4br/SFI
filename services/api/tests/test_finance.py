@@ -896,3 +896,113 @@ def test_csv_transaction_import_rejects_oversized_payload(client):
         content=b"x" * (1_048_577),
     )
     assert imported.status_code == 413
+
+
+def test_reversal_across_months_preserves_historical_and_adjusted_period_views(client):
+    token = register(client, "reversal-cross-period@example.com")
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "X-Timezone": "America/Sao_Paulo",
+    }
+    today = datetime.now(UTC).date()
+    original_date = today - timedelta(days=65)
+
+    def month_bounds(day):
+        start = day.replace(day=1)
+        next_month = (start + timedelta(days=32)).replace(day=1)
+        return start, next_month - timedelta(days=1)
+
+    original_start, original_end = month_bounds(original_date)
+    reversal_start, reversal_end = month_bounds(today)
+    assert original_start != reversal_start
+
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={
+            "name": "Conta de estorno entre períodos",
+            "account_type": "checking",
+            "opening_balance": "100.00",
+        },
+    )
+    category = client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Compra revertida", "category_type": "expense"},
+    )
+    original = client.post(
+        "/api/v1/finance/transactions",
+        headers=headers,
+        json={
+            "account_id": account.json()["id"],
+            "category_id": category.json()["id"],
+            "transaction_type": "expense",
+            "amount": "42.90",
+            "description": "Despesa original",
+            "occurred_at": datetime.combine(
+                original_date, time(15, 0), tzinfo=UTC
+            ).isoformat(),
+            "idempotency_key": "reversal-cross-period-original-001",
+        },
+    )
+    assert original.status_code == 201
+
+    reversed_response = client.post(
+        f"/api/v1/finance/transactions/{original.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "reversal-cross-period-compensate-001"},
+    )
+    assert reversed_response.status_code == 201
+    assert datetime.fromisoformat(
+        reversed_response.json()["reversal_transaction"]["occurred_at"]
+    ).date() == today
+
+    def summary(start, end, basis):
+        return client.get(
+            "/api/v1/finance/summary",
+            headers=headers,
+            params={
+                "start_date": start.isoformat(),
+                "end_date": end.isoformat(),
+                "basis": basis,
+            },
+        )
+
+    historical_original = summary(original_start, original_end, "historical")
+    adjusted_original = summary(original_start, original_end, "adjusted")
+    historical_reversal = summary(reversal_start, reversal_end, "historical")
+    adjusted_reversal = summary(reversal_start, reversal_end, "adjusted")
+
+    assert historical_original.status_code == 200
+    assert historical_original.json()["totals_by_currency"] == [
+        {
+            "currency": "BRL",
+            "income_total": "0.00",
+            "expense_total": "42.90",
+            "net_flow": "-42.90",
+        }
+    ]
+    assert len(historical_original.json()["spending_by_category"]) == 1
+    assert historical_original.json()["spending_by_category"][0]["amount"] == "42.90"
+    assert adjusted_original.status_code == 200
+    assert adjusted_original.json()["totals_by_currency"] == []
+    assert adjusted_original.json()["spending_by_category"] == []
+
+    assert historical_reversal.status_code == 200
+    assert historical_reversal.json()["totals_by_currency"] == [
+        {
+            "currency": "BRL",
+            "income_total": "42.90",
+            "expense_total": "0.00",
+            "net_flow": "42.90",
+        }
+    ]
+    assert adjusted_reversal.status_code == 200
+    assert adjusted_reversal.json()["totals_by_currency"] == []
+
+    balance = client.get(
+        f"/api/v1/finance/accounts/{account.json()['id']}/balance",
+        headers=headers,
+    )
+    assert balance.status_code == 200
+    assert balance.json()["balance"] == "100.00"

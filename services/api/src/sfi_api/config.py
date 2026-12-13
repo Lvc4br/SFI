@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     storage_access_key_id: str | None = None
     storage_secret_access_key: str | None = None
     storage_max_file_bytes: int = 20 * 1024 * 1024
+    pdf_import_enabled: bool = False
 
     @field_validator("storage_max_file_bytes")
     @classmethod

@@ -411,12 +411,12 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
               {pdfCandidates.length > 0 && <button className="secondary-button" disabled={pdfBusy} onClick={() => setSelectedPdfCandidateIds(current => current.length === pdfCandidates.length ? [] : pdfCandidates.map(item => item.candidate_id))}>{selectedPdfCandidateIds.length === pdfCandidates.length ? "Limpar seleção" : "Selecionar todas"}</button>}
             </div>
             {pdfCandidates.length === 0 ? <p className="pdf-import-disabled">Nenhuma linha compatível foi identificada. O SFI só reconhece valores com sinal (+/−) ou sufixo D/C; linhas ambíguas permanecem fora da importação. Você pode usar CSV/OFX para esse extrato.</p> : <>
-              <label className="filter-field pdf-job-picker">Conta de destino
-                <select value={pdfImportAccountId} disabled={pdfBusy || eligibleAccounts.length === 0} onChange={event => setPdfImportAccountId(event.target.value)}>
+              {eligibleAccounts.length === 0 ? <p className="pdf-import-disabled">Cadastre uma conta bancária ou de dinheiro antes de enviar linhas à conciliação.</p> : <label className="filter-field pdf-job-picker">Conta de destino
+                <select value={pdfImportAccountId} disabled={pdfBusy} onChange={event => setPdfImportAccountId(event.target.value)}>
                   <option value="">Selecione uma conta</option>
                   {eligibleAccounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
                 </select>
-              </label>
+              </label>}
               <div className="pdf-candidate-list">
                 {pdfCandidates.map(candidate => <label className="pdf-candidate-row" key={candidate.candidate_id}>
                   <input type="checkbox" checked={selectedPdfCandidateIds.includes(candidate.candidate_id)} disabled={pdfBusy} onChange={event => setSelectedPdfCandidateIds(current => event.target.checked ? [...current, candidate.candidate_id] : current.filter(id => id !== candidate.candidate_id))} />

@@ -250,6 +250,13 @@ export function ReconciliationPanel({ accounts }: { accounts: Account[] }) {
       );
       setAccountId(pdfImportAccountId);
       setSelectedPdfCandidateIds([]);
+      if (pdfImportAccountId === accountId) {
+        try {
+          await refresh();
+        } catch {
+          setPdfError("As linhas foram importadas, mas a conciliação não pôde ser atualizada. Atualize a lista.");
+        }
+      }
     } catch (importError) {
       setPdfError(importError instanceof Error ? importError.message : "Não foi possível importar as linhas selecionadas.");
     } finally {

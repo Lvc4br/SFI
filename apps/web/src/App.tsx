@@ -104,6 +104,7 @@ function App(){
   const loadData=useCallback(async()=>{
     const sequence=++loadDataSequence.current;
     movementRequestSequence.current+=1;
+    setLoadingMore(false);
     setDataBusy(true);setDataError("");
     try{
       const now=new Date(),[selectedYear,selectedMonth]=dashboardPeriod.split("-").map(Number);
@@ -354,7 +355,6 @@ function App(){
   }
 
   async function applyMovementFilters(){
-    const sequence=++movementRequestSequence.current;
     setDataError("");
     const params=new URLSearchParams();
     if(movementSearch.trim())params.set("search",movementSearch.trim());
@@ -367,6 +367,7 @@ function App(){
     if(movementMaxAmount.trim()){const amount=parseMoney(movementMaxAmount);if(!Number.isFinite(amount)||amount<=0){setDataError("Informe um valor máximo maior que zero.");return}params.set("max_amount",amount.toFixed(2))}
     if(movementStartDate&&movementEndDate&&movementEndDate<movementStartDate){setDataError("A data final não pode ser anterior à data inicial.");return}
     if(movementMinAmount.trim()&&movementMaxAmount.trim()&&parseMoney(movementMaxAmount)<parseMoney(movementMinAmount)){setDataError("O valor máximo não pode ser menor que o mínimo.");return}
+    const sequence=++movementRequestSequence.current;
     const filters=params.toString();setActiveTransactionFilters(filters);
     params.set("limit","200");params.set("offset","0");
     setLoadingMore(true);

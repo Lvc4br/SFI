@@ -237,6 +237,29 @@ def test_postgres_concurrent_shopping_completion_creates_one_expense(postgres_te
     postgres_test_runner(scenario)
 
 
+def test_postgres_concurrent_login_rate_limit_enforces_threshold(postgres_test_runner):
+    async def scenario(client, session_factory):
+        payload = {
+            "email": "pg-rate-limit-concurrent@example.com",
+            "password": "SenhaIncorreta123",
+        }
+        responses = await asyncio.gather(
+            *[
+                client.post("/api/v1/auth/login", json=payload)
+                for _ in range(11)
+            ]
+        )
+
+        statuses = sorted(response.status_code for response in responses)
+        assert statuses == [401] * 10 + [429]
+        limited = next(response for response in responses if response.status_code == 429)
+        retry_after = limited.headers.get("Retry-After")
+        assert retry_after is not None
+        assert int(retry_after) > 0
+
+    postgres_test_runner(scenario)
+
+
 def test_postgres_rls_isolates_tenant_rows_without_api_filters(
     postgres_test_runner, monkeypatch
 ):

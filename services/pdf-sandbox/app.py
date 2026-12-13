@@ -37,6 +37,17 @@ app = FastAPI(
 _parser_slots = asyncio.Semaphore(MAX_CONCURRENT_PARSERS)
 
 
+@app.middleware("http")
+async def enforce_upload_body_limit(request, call_next):
+    if request.url.path == "/v1/parse/pdf" and request.method == "POST":
+        raw_length = request.headers.get("content-length", "")
+        if not raw_length.isdigit():
+            return JSONResponse(status_code=411, content={"detail": "content_length_required"})
+        if int(raw_length) > MAX_INPUT_BYTES + 64 * 1024:
+            return JSONResponse(status_code=413, content={"detail": "request_body_too_large"})
+    return await call_next(request)
+
+
 class ParseMetadata(BaseModel):
     schema_version: Literal[1]
     job_id: UUID
@@ -168,6 +179,8 @@ async def _run_parser(content: bytes, image: str) -> bytes:
             "--network=none", "--read-only",
             "--memory=256m", "--memory-swap=256m", "--cpus=1.0",
             "--pids-limit=32", "--cap-drop=ALL",
+            "--ulimit", "nofile=64:64", "--ulimit", "fsize=2097152:2097152",
+            "--ulimit", "core=0:0", "--shm-size=1m",
             "--security-opt=no-new-privileges",
             "--user=65532:65532",
             "--tmpfs", "/input:rw,noexec,nosuid,nodev,size=24m",
@@ -233,6 +246,8 @@ async def parse_pdf(
     if not _authorized(authorization, token):
         raise HTTPException(status_code=401, detail="unauthorized")
 
+    if len(metadata) > 4096:
+        raise HTTPException(status_code=413, detail="metadata_too_large")
     try:
         parsed_metadata = ParseMetadata.model_validate_json(metadata)
     except ValidationError:

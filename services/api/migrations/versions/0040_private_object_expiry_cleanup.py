@@ -1,12 +1,12 @@
 """Allow the worker to remove expired private PDF objects safely.
 
-Revision ID: 0040_private_object_expiry_cleanup
+Revision ID: 0040_private_obj_expiry
 Revises: 0039_pdf_extraction_results
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0040_private_object_expiry_cleanup"
+revision = "0040_private_obj_expiry"
 down_revision = "0039_pdf_extraction_results"
 branch_labels = None
 depends_on = None

@@ -1,6 +1,6 @@
 import uuid
-from typing import Any
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     CheckConstraint,
@@ -31,6 +31,10 @@ class PdfExtractionResult(Base):
             name="ck_pdf_extraction_output_object",
         ).ddl_if(dialect="postgresql"),
         CheckConstraint(
+            "parser_output ->> 'schema_version' = '1'",
+            name="ck_pdf_extraction_output_version",
+        ).ddl_if(dialect="postgresql"),
+        CheckConstraint(
             "parser_output ->> 'status' = 'review_required'",
             name="ck_pdf_extraction_review_only",
         ).ddl_if(dialect="postgresql"),
@@ -42,7 +46,10 @@ class PdfExtractionResult(Base):
             "retention_until > created_at AND retention_until <= created_at + interval '365 days'",
             name="ck_pdf_extraction_retention_window",
         ).ddl_if(dialect="postgresql"),
-        CheckConstraint("octet_length(parser_output::text) <= 2000000", name="ck_pdf_extraction_output_size"),
+        CheckConstraint(
+            "octet_length(parser_output::text) <= 2000000",
+            name="ck_pdf_extraction_output_size",
+        ).ddl_if(dialect="postgresql"),
         CheckConstraint(
             "review_status IN ('pending','accepted','rejected')",
             name="ck_pdf_extraction_review_status",

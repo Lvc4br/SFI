@@ -120,6 +120,6 @@ def extract_pdf_statement_candidates(
             "amount": amount,
             "raw_line": raw_line,
         })
-        if len(candidates) >= max_candidates:
+        if len(candidates) > max_candidates:
             raise ValueError("pdf_statement_too_many_candidates")
     return candidates

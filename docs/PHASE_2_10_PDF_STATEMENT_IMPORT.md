@@ -56,6 +56,42 @@ A primeira versão não promete compatibilidade universal. Cada banco e variante
 - Criação automática de receitas/despesas.
 - Persistência de arquivos bancários originais.
 
-## Estado
+## Estado — atualização de implementação
 
-Planejamento técnico aprovado; implementação bloqueada até a infraestrutura de execução isolada e os fixtures de layouts bancários estarem disponíveis. A API principal não deve fazer parsing de PDF não confiável diretamente.
+A persistência inicial do resultado de extração foi adicionada em uma branch de trabalho (PR empilhada sobre a PR #135):
+- migration `0039_pdf_extraction_results`, dependente de `0038_private_objects`;
+- resultado vinculado a usuário, tarefa, objeto privado e token de lease;
+- texto limitado a 400.000 caracteres e metadados JSON limitados a 64 KiB;
+- estados `pending_review`, `accepted` e `rejected`, com auditoria de criação/revisão;
+- RLS para titular e política de INSERT do worker condicionada a tarefa ativa, lease correspondente e objeto associado;
+- worker recebe somente INSERT; não recebe SELECT/UPDATE/DELETE dos resultados;
+- runtime recebe SELECT e atualização apenas dos campos `status` e `reviewed_at`;
+- testes de contrato do modelo e teste PostgreSQL/RLS para inserção vinculada ao lease adicionados, ainda não executados.
+
+Isso não habilita importação PDF. Ainda faltam o serviço sandbox executável e operacional, integração do handler com o worker, API de consulta/revisão, reconhecimento de layouts bancários e testes completos. Nenhuma migration foi executada em banco real, nenhum bucket foi acessado e nenhum deploy foi realizado.
+
+A API principal continua proibida de fazer parsing de PDF não confiável diretamente. A branch permanece não validada até que testes locais e CI estejam disponíveis.
+
+## Continuidade — expiração e limpeza de objetos privados
+
+A migration `0040_private_object_expiry_cleanup` adiciona políticas RLS específicas para o worker:
+- só permite consultar objetos com `expires_at <= now()`, ainda não marcados como excluídos e sem job `queued` ou `processing`;
+- só permite atualizar a coluna `deleted_at`; não concede UPDATE de chave, titular, hash ou tamanho;
+- o worker marca a exclusão lógica somente depois de `DeleteObject` bem-sucedido;
+- a operação é idempotente e processada em lotes limitados;
+- o bucket lifecycle de 30 dias continua necessário como backstop para objetos órfãos sem linha no banco.
+
+A limpeza foi adicionada ao worker na PR #143 e ainda depende de validação real de PostgreSQL/RLS e permissões S3. Nenhum objeto foi apagado em bucket real.
+
+
+## Continuidade — submissão privada de PDF
+
+Foi implementado em uma branch empilhada sobre a PR #141 o endpoint `POST /api/v1/jobs/pdf-extractions`:
+- recebe o corpo bruto como `application/pdf`, limitado a 2 MiB e com assinatura PDF validada;
+- exige `Idempotency-Key` e calcula SHA-256 do conteúdo;
+- grava no bucket S3 compatível com chave aleatória sob prefixo do titular, sem ACL pública e com SSE-S3 AES256;
+- cria metadados `private_objects` com expiração lógica em 30 dias e job `bank_statement.pdf.extract.v1` na fila PostgreSQL;
+- repetição com mesma chave e mesmo conteúdo retorna o job existente; chave reutilizada com conteúdo diferente retorna conflito;
+- em falha de integridade concorrente, tenta remover o objeto órfão; em resultado ambíguo de commit, preserva o objeto para não quebrar uma tarefa que talvez tenha sido confirmada.
+
+O endpoint ainda não está na branch principal, não foi testado nem conectado ao frontend. A política de lifecycle do bucket deve remover o prefixo `users/` após 30 dias e ainda precisa ser configurada/validada; a expiração no banco bloqueia novas leituras depois desse prazo. A rotina de limpeza de objetos órfãos e o fluxo completo de revisão continuam pendentes. Não há deploy ou acesso a bucket real.

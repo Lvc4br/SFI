@@ -14,6 +14,7 @@ from sfi_api.routers.finance import router as finance_router
 from sfi_api.routers.fiscal_documents import router as fiscal_documents_router
 from sfi_api.routers.investment_instrument_resolution import router as investment_instrument_resolution_router
 from sfi_api.routers.investment_portfolio import router as investment_portfolio_router
+from sfi_api.routers.jobs import router as jobs_router
 from sfi_api.routers.pantry import router as pantry_router
 from sfi_api.routers.planning import router as planning_router
 from sfi_api.routers.privacy import router as privacy_router
@@ -95,6 +96,7 @@ app.include_router(wealth_router, prefix=settings.api_prefix)
 app.include_router(investment_portfolio_router, prefix=settings.api_prefix)
 app.include_router(investment_instrument_resolution_router, prefix=settings.api_prefix)
 app.include_router(reconciliation_router, prefix=settings.api_prefix)
+app.include_router(jobs_router, prefix=settings.api_prefix)
 
 
 @app.get("/", tags=["system"])

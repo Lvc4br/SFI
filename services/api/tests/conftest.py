@@ -113,6 +113,7 @@ def postgres_test_runner(monkeypatch):
         "investment_instrument_mappings",
         "investment_quote_observations",
         "worker_jobs",
+        "private_objects",
         "bank_statement_imports",
         "bank_statement_entries",
         "credit_cards",
@@ -128,6 +129,20 @@ def postgres_test_runner(monkeypatch):
 
             async def reset_database():
                 async with admin_engine.begin() as connection:
+                    has_private_objects = await connection.scalar(
+                        text("SELECT to_regclass('public.private_objects') IS NOT NULL")
+                    )
+                    if has_private_objects:
+                        for policy_name in (
+                            "sfi_worker_active_job_object_read",
+                            "sfi_worker_expired_object_cleanup_read",
+                            "sfi_worker_expired_object_cleanup_update",
+                        ):
+                            await connection.execute(
+                                text(f"DROP POLICY IF EXISTS {policy_name} ON private_objects")
+                            )
+                    await connection.execute(text("DROP TABLE IF EXISTS pdf_extraction_results CASCADE"))
+                    await connection.execute(text("DROP TABLE IF EXISTS private_objects CASCADE"))
                     await connection.run_sync(Base.metadata.drop_all)
                     await connection.run_sync(Base.metadata.create_all)
                     await connection.execute(
@@ -166,6 +181,7 @@ def postgres_test_runner(monkeypatch):
                     await connection.execute(text("GRANT USAGE ON SCHEMA public TO sfi_runtime"))
                     await connection.execute(text("GRANT USAGE ON SCHEMA public TO sfi_worker"))
                     await connection.execute(text("GRANT SELECT, UPDATE ON worker_jobs TO sfi_worker"))
+                    await connection.execute(text("GRANT SELECT ON private_objects TO sfi_worker"))
                     await connection.execute(text(f'GRANT sfi_worker TO "{login_role}"'))
                     await connection.execute(
                         text(
@@ -223,6 +239,25 @@ def postgres_test_runner(monkeypatch):
                                     WITH CHECK (current_user = 'sfi_worker')
                                 """)
                             )
+                        if table == "private_objects":
+                            await connection.execute(
+                                text("""
+                                    CREATE POLICY sfi_worker_active_job_object_read
+                                    ON private_objects
+                                    FOR SELECT
+                                    USING (
+                                        current_user = 'sfi_worker'
+                                        AND EXISTS (
+                                            SELECT 1
+                                            FROM worker_jobs AS job
+                                            WHERE job.user_id = private_objects.user_id
+                                              AND job.status = 'processing'
+                                              AND job.locked_until > now()
+                                              AND job.payload ->> 'private_object_id' = private_objects.id::text
+                                        )
+                                    )
+                                """)
+                            )
 
             await reset_database()
             runtime_engine = create_async_engine(database_url, pool_size=5, max_overflow=5)
@@ -244,6 +279,25 @@ def postgres_test_runner(monkeypatch):
                 app.dependency_overrides.clear()
                 await runtime_engine.dispose()
                 async with admin_engine.begin() as connection:
+                    has_private_objects = await connection.scalar(
+                        text("SELECT to_regclass('public.private_objects') IS NOT NULL")
+                    )
+                    if has_private_objects:
+                        for policy_name in (
+                            "sfi_worker_active_job_object_read",
+                            "sfi_worker_expired_object_cleanup_read",
+                            "sfi_worker_expired_object_cleanup_update",
+                        ):
+                            await connection.execute(
+                                text(f"DROP POLICY IF EXISTS {policy_name} ON private_objects")
+                            )
+                    has_pdf_results = await connection.scalar(
+                        text("SELECT to_regclass('public.pdf_extraction_results') IS NOT NULL")
+                    )
+                    if has_pdf_results:
+                        await connection.execute(
+                            text("DROP POLICY IF EXISTS sfi_worker_result_insert ON pdf_extraction_results")
+                        )
                     await connection.run_sync(Base.metadata.drop_all)
                 await admin_engine.dispose()
 

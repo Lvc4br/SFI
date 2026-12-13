@@ -46,7 +46,7 @@ class FakeReader:
     def __init__(self, *_args):
         pass
 
-    async def read_for_job(self, *, job_id, user_id, object_id):
+    async def read_for_job(self, *, job_id, user_id, object_id, lease_token):
         return PrivateObjectContent(
             object_id=object_id,
             content=b"%PDF-1.7\nfixture",

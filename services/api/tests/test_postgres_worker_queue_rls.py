@@ -183,3 +183,94 @@ def test_worker_can_insert_only_lease_bound_pdf_extraction_result(postgres_test_
             await engine.dispose()
 
     postgres_test_runner(scenario)
+
+
+def test_worker_can_only_mark_expired_unreferenced_private_objects_deleted(postgres_test_runner):
+    from sfi_api.models.private_object import PrivateObject
+
+    async def scenario(client: httpx.AsyncClient, session_factory):
+        registered = await client.post(
+            "/api/v1/auth/register",
+            json={"email": "worker-expiry-cleanup@example.com", "password": "SenhaTeste123"},
+        )
+        assert registered.status_code == 201
+        user_id = uuid.UUID(registered.json()["user"]["id"])
+        expired_id = uuid.uuid4()
+        queued_id = uuid.uuid4()
+        queued_job_id = uuid.uuid4()
+        expired_at = datetime.now(timezone.utc) - timedelta(days=1)
+
+        async with session_factory() as session:
+            session.info["user_id"] = str(user_id)
+            session.add_all([
+                PrivateObject(
+                    id=expired_id,
+                    user_id=user_id,
+                    object_key=f"users/{user_id.hex}/{expired_id.hex}",
+                    sha256="a" * 64,
+                    size_bytes=1024,
+                    content_type="application/pdf",
+                    expires_at=expired_at,
+                ),
+                PrivateObject(
+                    id=queued_id,
+                    user_id=user_id,
+                    object_key=f"users/{user_id.hex}/{queued_id.hex}",
+                    sha256="b" * 64,
+                    size_bytes=1024,
+                    content_type="application/pdf",
+                    expires_at=expired_at,
+                ),
+                WorkerJob(
+                    id=queued_job_id,
+                    user_id=user_id,
+                    task_type="bank_statement.pdf.extract.v1",
+                    payload={"private_object_id": str(queued_id)},
+                    idempotency_key="queued-expired-pdf",
+                    request_hash="c" * 64,
+                    status="queued",
+                ),
+            ])
+            await session.commit()
+
+        engine = create_async_engine(_async_database_url(get_settings().database_url))
+        try:
+            async with engine.begin() as connection:
+                await connection.execute(text('SET LOCAL ROLE "sfi_worker"'))
+                visible = (
+                    await connection.scalars(select(PrivateObject.id).order_by(PrivateObject.id))
+                ).all()
+                assert visible == [expired_id]
+                privileges = (
+                    await connection.execute(
+                        text(
+                            """
+                            SELECT
+                                has_column_privilege(
+                                    current_user, 'public.private_objects', 'deleted_at', 'UPDATE'
+                                ),
+                                has_column_privilege(
+                                    current_user, 'public.private_objects', 'object_key', 'UPDATE'
+                                )
+                            """
+                        )
+                    )
+                ).one()
+                assert privileges == (True, False)
+                await connection.execute(
+                    text("UPDATE private_objects SET deleted_at = now() WHERE id = :object_id"),
+                    {"object_id": expired_id},
+                )
+                hidden_after_delete = (
+                    await connection.scalars(select(PrivateObject.id).where(PrivateObject.id == expired_id))
+                ).all()
+                assert hidden_after_delete == []
+                blocked = await connection.execute(
+                    text("UPDATE private_objects SET deleted_at = now() WHERE id = :object_id"),
+                    {"object_id": queued_id},
+                )
+                assert blocked.rowcount == 0
+        finally:
+            await engine.dispose()
+
+    postgres_test_runner(scenario)

@@ -10,7 +10,6 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sfi_api.models.debt_goal_patrimony import PatrimonyItem
 from sfi_api.models.investment import InvestmentPosition
 from sfi_api.models.investment_instrument_mapping import InvestmentInstrumentMapping
 from sfi_api.models.investment_quote_observation import InvestmentQuoteObservation
@@ -76,10 +75,11 @@ async def persist_quote_observation(
     source_url: str | None = None,
     now: datetime | None = None,
 ) -> tuple[InvestmentQuoteObservation, bool]:
-    """Persist one immutable provider observation and promote only a newer valid price.
+    """Persist one immutable provider observation without changing portfolio values.
 
-    The caller owns the transaction. Sandbox observations are deliberately rejected
-    from this production portfolio store and must remain in isolated test fixtures.
+    External observations remain informational until a separate, explicit and
+    auditable user-confirmation workflow is implemented. The caller owns the
+    transaction. Sandbox observations are deliberately rejected from this store.
     """
     current_time = _aware_utc(now or datetime.now(UTC), "now")
     market_time = _aware_utc(observation.market_timestamp, "market_timestamp")
@@ -199,26 +199,5 @@ async def persist_quote_observation(
     )
     session.add(record)
     await session.flush()
-
-    # A manual valuation remains authoritative for the same market date.
-    if quality == "valid" and market_date > position.price_date:
-        patrimony_item = await session.scalar(
-            select(PatrimonyItem)
-            .where(
-                PatrimonyItem.id == position.patrimony_item_id,
-                PatrimonyItem.user_id == user_id,
-            )
-            .with_for_update()
-        )
-        if patrimony_item is None:
-            raise QuoteObservationRejected("O vínculo patrimonial da posição não está disponível.")
-        position.current_price_unit = observation.price
-        position.price_date = market_date
-        position.price_source = f"{mapping.provider}:{observation.price_kind}"
-        position.price_source_url = source_url
-        position.updated_at = current_time
-        patrimony_item.current_value = (position.quantity * observation.price).quantize(Decimal("0.01"))
-        patrimony_item.valuation_date = market_date
-        patrimony_item.updated_at = current_time
 
     return record, True

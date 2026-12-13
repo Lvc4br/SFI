@@ -15,7 +15,6 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 
-
 MAX_SANDBOX_RESPONSE_BYTES = 2_000_000
 MAX_EXTRACTED_TEXT_CHARS = 400_000
 MAX_PAGES = 500

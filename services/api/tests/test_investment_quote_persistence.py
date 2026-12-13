@@ -1,10 +1,19 @@
-from datetime import UTC, datetime, timedelta, timezone
+import asyncio
+from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+from uuid import uuid4
 
 import pytest
 
 from sfi_api.quote_adapters import QuoteObservation, QuotePriceKind
-from sfi_api.services.investment_quotes import QuoteObservationRejected, _aware_utc, classify_quote_quality
+from sfi_api.services.investment_quotes import (
+    QuoteObservationRejected,
+    _aware_utc,
+    classify_quote_quality,
+    persist_quote_observation,
+)
 
 
 def observation(**overrides):
@@ -142,3 +151,78 @@ def test_quote_quality_does_not_apply_deviation_without_positive_baseline():
         current_price=Decimal("0"),
         now=now,
     ) == "valid"
+
+
+
+def test_persisting_valid_external_quote_never_changes_manual_portfolio_valuation():
+    user_id = uuid4()
+    position_id = uuid4()
+    mapping_id = uuid4()
+    original_price = Decimal("125.00")
+    original_price_date = date(2026, 12, 10)
+    original_source = "manual"
+    original_source_url = None
+    original_value = Decimal("250.00")
+    original_valuation_date = original_price_date
+    original_position_updated_at = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+    original_item_updated_at = original_position_updated_at
+
+    position = SimpleNamespace(
+        id=position_id,
+        user_id=user_id,
+        current_price_unit=original_price,
+        price_date=original_price_date,
+        price_source=original_source,
+        price_source_url=original_source_url,
+        updated_at=original_position_updated_at,
+        quantity=Decimal("2"),
+        asset_type="etf",
+        currency="BRL",
+        symbol="BOVA11",
+        market="B3",
+    )
+    mapping = SimpleNamespace(
+        id=mapping_id,
+        provider="approved_feed",
+        provider_instrument_id="BOVA11.B3",
+        symbol="BOVA11",
+        market="B3",
+        currency="BRL",
+        asset_type="etf",
+        status="confirmed",
+    )
+    session = MagicMock()
+    session.scalar = AsyncMock(side_effect=[position, mapping, None])
+    session.flush = AsyncMock()
+    session.add = MagicMock()
+    quote = observation(
+        market_timestamp=datetime(2026, 12, 11, 13, 0, tzinfo=UTC),
+        collected_at=datetime(2026, 12, 11, 13, 0, 2, tzinfo=UTC),
+    )
+
+    async def persist():
+        return await persist_quote_observation(
+            session,
+            user_id=user_id,
+            position_id=position_id,
+            mapping_id=mapping_id,
+            observation=quote,
+            adapter_version="1.0.0",
+            now=datetime(2026, 12, 11, 14, 0, tzinfo=UTC),
+        )
+
+    record, created = asyncio.run(persist())
+
+    assert created is True
+    assert record.quality == "valid"
+    assert session.add.call_count == 1
+    session.flush.assert_awaited_once()
+    assert session.scalar.await_count == 3
+    assert position.current_price_unit == original_price
+    assert position.price_date == original_price_date
+    assert position.price_source == original_source
+    assert position.price_source_url == original_source_url
+    assert position.updated_at == original_position_updated_at
+    assert original_value == Decimal("250.00")
+    assert original_valuation_date == original_price_date
+    assert original_item_updated_at == original_position_updated_at

@@ -30,6 +30,7 @@ DO $$
 BEGIN
     IF to_regclass('public.private_objects') IS NOT NULL THEN
         EXECUTE 'GRANT SELECT ON public.private_objects TO sfi_worker';
+        EXECUTE 'GRANT UPDATE (deleted_at) ON public.private_objects TO sfi_worker';
     END IF;
     IF to_regclass('public.pdf_extraction_results') IS NOT NULL THEN
         EXECUTE 'GRANT INSERT ON public.pdf_extraction_results TO sfi_worker';

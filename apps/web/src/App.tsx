@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { dateLabel, money, navigation, parseMoney, readTheme, request } from "./api";
 import { CatalogPanel } from "./CatalogPanel";
@@ -99,7 +99,9 @@ function App(){
       if(previousFocus?.isConnected)previousFocus.focus();
     };
   },[activeModalKey]);
+  const loadDataSequence=useRef(0);
   const loadData=useCallback(async()=>{
+    const sequence=++loadDataSequence.current;
     setDataBusy(true);setDataError("");
     try{
       const now=new Date(),[selectedYear,selectedMonth]=dashboardPeriod.split("-").map(Number);
@@ -120,9 +122,10 @@ function App(){
         request<ShoppingList[]>("/planning/shopping-lists"),
         request<CatalogProduct[]>("/catalog/products?limit=100")
       ]);
+      if(sequence!==loadDataSequence.current)return;
       setSummary(s);setPreviousSummary(ps);setTransactions(t.items);setTransactionTotal(t.total);setActiveTransactionFilters("");setHasMore(t.offset+t.items.length<t.total);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingLists(sl);setShoppingBudgetDrafts(current=>{const next={...current};for(const list of sl)if(next[list.id]===undefined)next[list.id]=list.budget_limit??"";return next});setCatalogProducts(cp);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
-    }catch(error){setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.")}
-    finally{setDataBusy(false)}
+    }catch(error){if(sequence===loadDataSequence.current)setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.")}
+    finally{if(sequence===loadDataSequence.current)setDataBusy(false)}
   },[reportingBasis,dashboardPeriod]);
   useEffect(()=>{
     request<User>("/auth/me").then(setUser).catch(()=>setUser(null)).finally(()=>setAuthReady(true));

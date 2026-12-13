@@ -83,13 +83,13 @@ async def serve(settings: WorkerSettings, stop: asyncio.Event) -> None:
         command_timeout=30,
     )
     queue = WorkerQueue(pool, settings.worker_id, settings.lease_seconds)
-    pdf_handler_registered = register_pdf_extraction_handler(pool, settings)
-    logger.info(
-        "worker_started worker_id=%s pdf_handler_registered=%s",
-        settings.worker_id,
-        pdf_handler_registered,
-    )
     try:
+        pdf_handler_registered = register_pdf_extraction_handler(pool, settings)
+        logger.info(
+            "worker_started worker_id=%s pdf_handler_registered=%s",
+            settings.worker_id,
+            pdf_handler_registered,
+        )
         while not stop.is_set():
             try:
                 job = await queue.claim_one()

@@ -7,9 +7,10 @@
 - Identidade idempotente baseada em provedor, instrumento, timestamp de mercado, tipo e moeda; conteúdo divergente para a mesma identidade é rejeitado.
 - Integridade multi-tenant com chaves estrangeiras compostas, RLS habilitado/forçado e política por usuário.
 - Serviço de aplicação exige mapeamento confirmado e valida correspondência do instrumento, moeda, timestamps, preço e metadados.
-- Observações externas só atualizam posição/item patrimonial quando a classificação é `valid` e a data UTC de mercado é posterior à avaliação vigente; a data local do mercado é preservada.
+- Observações externas são exclusivamente informativas: mesmo quando classificadas como `valid`, não alteram posição, item patrimonial ou avaliação manual. A classificação `valid` significa apenas que a observação passou pelos limites técnicos iniciais.
+- A promoção de uma cotação externa exige fluxo separado de confirmação explícita e auditável pelo usuário; esse fluxo ainda não está implementado. Até lá, a avaliação manual permanece como fonte oficial.
 - Classificação de frescor por tipo: `real_time` (30 min), `delayed` (48 h), `close` (7 dias) e `indicative` (24 h). Observações além do limite são armazenadas como `stale` e nunca promovidas à avaliação atual.
-- Desvio absoluto superior a 30% em relação ao preço atual gera `review_required`; o snapshot é preservado para auditoria, mas não altera a posição nem o patrimônio.
+- Desvio absoluto superior a 30% em relação ao preço atual gera `review_required`; o snapshot é preservado para auditoria, mas não altera a posição nem o patrimônio. Observações dentro do limite também não promovem valores automaticamente.
 - Os limites são conservadores e centralizados no serviço para futura configuração/versionamento; não são uma garantia de que o preço de mercado está correto.
 - Sandbox é rejeitado pelo armazenamento da carteira e não pode alterar valores patrimoniais.
 - Nenhum evento financeiro, ordem, compra, venda ou movimentação do ledger é criado.

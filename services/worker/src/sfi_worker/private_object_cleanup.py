@@ -84,24 +84,31 @@ async def cleanup_expired_private_objects(
 
         try:
             async with pool.acquire() as connection:
-                command = await connection.execute(
-                    """
-                    UPDATE private_objects
-                    SET deleted_at = now()
-                    WHERE id = $1
-                      AND deleted_at IS NULL
-                      AND expires_at IS NOT NULL
-                      AND expires_at <= now()
-                      AND NOT EXISTS (
-                          SELECT 1
-                          FROM worker_jobs AS job
-                          WHERE job.user_id = private_objects.user_id
-                            AND job.payload ->> 'private_object_id' = private_objects.id::text
-                            AND job.status IN ('queued', 'processing')
-                      )
-                    """,
-                    object_id,
-                )
+                async with connection.transaction():
+                    # The tenant policy remains active for the worker. Scope each
+                    # cleanup mutation to the owner of the object being processed.
+                    await connection.execute(
+                        "SELECT set_config('app.user_id', $1, true)",
+                        str(user_id),
+                    )
+                    command = await connection.execute(
+                        """
+                        UPDATE private_objects
+                        SET deleted_at = now()
+                        WHERE id = $1
+                          AND deleted_at IS NULL
+                          AND expires_at IS NOT NULL
+                          AND expires_at <= now()
+                          AND NOT EXISTS (
+                              SELECT 1
+                              FROM worker_jobs AS job
+                              WHERE job.user_id = private_objects.user_id
+                                AND job.payload ->> 'private_object_id' = private_objects.id::text
+                                AND job.status IN ('queued', 'processing')
+                          )
+                        """,
+                        object_id,
+                    )
             if command != "UPDATE 1":
                 logger.warning("private_object_cleanup_state_changed object_id=%s", object_id)
                 return False

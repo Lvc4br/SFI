@@ -56,6 +56,67 @@ A primeira versão não promete compatibilidade universal. Cada banco e variante
 - Criação automática de receitas/despesas.
 - Persistência de arquivos bancários originais.
 
-## Estado
+## Estado — atualização de implementação
 
-Planejamento técnico aprovado; implementação bloqueada até a infraestrutura de execução isolada e os fixtures de layouts bancários estarem disponíveis. A API principal não deve fazer parsing de PDF não confiável diretamente.
+A persistência inicial do resultado de extração foi adicionada em uma branch de trabalho (PR empilhada sobre a PR #135):
+- migration `0039_pdf_extraction_results`, dependente de `0038_private_objects`;
+- resultado vinculado a usuário, tarefa, objeto privado e token de lease;
+- texto limitado a 400.000 caracteres e metadados JSON limitados a 64 KiB;
+- estados `pending_review`, `accepted` e `rejected`, com auditoria de criação/revisão;
+- RLS para titular e política de INSERT do worker condicionada a tarefa ativa, lease correspondente e objeto associado;
+- worker recebe somente INSERT; não recebe SELECT/UPDATE/DELETE dos resultados;
+- runtime recebe SELECT e atualização apenas dos campos `status` e `reviewed_at`;
+- testes de contrato do modelo e teste PostgreSQL/RLS para inserção vinculada ao lease adicionados, ainda não executados.
+
+Isso não habilita importação PDF. Ainda faltam o serviço sandbox executável e operacional, integração do handler com o worker, API de consulta/revisão, reconhecimento de layouts bancários e testes completos. Nenhuma migration foi executada em banco real, nenhum bucket foi acessado e nenhum deploy foi realizado.
+
+A API principal continua proibida de fazer parsing de PDF não confiável diretamente. A branch permanece não validada até que testes locais e CI estejam disponíveis.
+
+## Continuidade — expiração e limpeza de objetos privados
+
+A migration `0040_private_object_expiry_cleanup` adiciona políticas RLS específicas para o worker:
+- só permite consultar objetos com `expires_at <= now()`, ainda não marcados como excluídos e sem job `queued` ou `processing`;
+- só permite atualizar a coluna `deleted_at`; não concede UPDATE de chave, titular, hash ou tamanho;
+- o worker marca a exclusão lógica somente depois de `DeleteObject` bem-sucedido;
+- a operação é idempotente e processada em lotes limitados;
+- o bucket lifecycle de 30 dias continua necessário como backstop para objetos órfãos sem linha no banco.
+
+A limpeza foi adicionada ao worker na PR #143 e ainda depende de validação real de PostgreSQL/RLS e permissões S3. Nenhum objeto foi apagado em bucket real.
+
+
+## Continuidade — submissão privada de PDF
+
+Foi implementado em uma branch empilhada sobre a PR #141 o endpoint `POST /api/v1/jobs/pdf-extractions`:
+- recebe o corpo bruto como `application/pdf`, limitado a 2 MiB e com assinatura PDF validada;
+- exige `Idempotency-Key` e calcula SHA-256 do conteúdo;
+- grava no bucket S3 compatível com chave aleatória sob prefixo do titular, sem ACL pública e com SSE-S3 AES256;
+- cria metadados `private_objects` com expiração lógica em 30 dias e job `bank_statement.pdf.extract.v1` na fila PostgreSQL;
+- repetição com mesma chave e mesmo conteúdo retorna o job existente; chave reutilizada com conteúdo diferente retorna conflito;
+- em falha de integridade concorrente, tenta remover o objeto órfão; em resultado ambíguo de commit, preserva o objeto para não quebrar uma tarefa que talvez tenha sido confirmada.
+
+O endpoint e a interface de upload/revisão estão nas PRs #144/#145; candidatos e importação assistida estão na #146. Nada disso está na `main` ou implantado. `SFI_PDF_IMPORT_ENABLED=false` e `VITE_PDF_IMPORT_ENABLED=false` por padrão; ambas as flags devem permanecer desligadas até homologação. A limpeza horária de objetos expirados está em #141/#143; objetos órfãos sem linha no banco dependem do lifecycle de 30 dias, ainda não aplicado. Não houve testes de integração, deploy ou acesso a bucket real.
+
+
+## Continuidade — candidatos de conciliação a partir do texto aceito
+
+A nova etapa de candidatos não cria transações:
+- Só fica disponível depois de o usuário aceitar a revisão do texto extraído.
+- Reconhece linhas com data no início, descrição e valor com sinal explícito (+/−) ou sufixo de direção `D/C`; valores sem direção são descartados como ambíguos.
+- Datas aceitas: ISO `YYYY-MM-DD` e formato brasileiro `DD/MM/YYYY` / `DD-MM-YYYY`.
+- Limites: 10.000 linhas de texto e até 500 candidatos por PDF; acima disso a etapa pede outro formato de importação.
+- O usuário escolhe a conta e marca individualmente as linhas que quer enviar à conciliação; a moeda não é inferida nem convertida, então a conta/moeda precisam ser conferidas.
+- A API cria somente `bank_statement_imports` e `bank_statement_entries` em estado `unmatched`; não cria `transactions`, não altera saldo e não faz matching automático.
+- Fingerprints são compatíveis com a importação CSV/OFX existente; duplicatas são ignoradas e a mesma importação PDF pode receber seleções adicionais sem duplicar linhas.
+- Linhas ambíguas ou formatos não reconhecidos permanecem fora da importação; CSV/OFX continua sendo alternativa.
+
+Esta etapa é conservadora e não substitui perfis específicos de cada banco. A homologação com extratos reais anonimizados, testes de regressão e validação visual ainda são necessários. Nenhum extrato real foi enviado.
+
+
+## Portabilidade de dados
+
+A exportação de privacidade inclui tarefas PDF, metadados de objetos privados, resultados extraídos, importações de extrato e linhas de conciliação. Segredos de storage, object keys, payloads internos, idempotency keys e lease tokens são omitidos. O conteúdo extraído continua disponível no export do titular. Os bytes do PDF original não são incorporados ao JSON; o objeto é temporário e expira após 30 dias.
+
+
+## Ponto pendente de privacidade
+
+A exportação de dados está coberta; o fluxo de solicitação e execução de exclusão integral da conta/dados e a remoção coordenada dos objetos privados ainda não estão implementados. Não anunciar conformidade completa de exclusão/retention até existir fluxo autenticado, confirmação explícita, auditoria e validação de exclusão no storage.

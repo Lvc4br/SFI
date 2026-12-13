@@ -56,6 +56,7 @@ RLS_REQUIRED_TABLES = (
     "investment_instrument_mappings",
     "worker_jobs",
     "private_objects",
+    "pdf_extraction_results",
 )
 
 
@@ -196,7 +197,7 @@ async def check_database() -> bool:
                                  'pantry_operations', 'pantry_movements',
                                  'fiscal_return_reviews',
                                  'investment_positions', 'investment_valuations',
-                                 'investment_events', 'investment_instrument_mappings', 'worker_jobs', 'private_objects'
+                                 'investment_events', 'investment_instrument_mappings', 'worker_jobs', 'private_objects', 'pdf_extraction_results'
                              )
                              AND c.relrowsecurity
                              AND c.relforcerowsecurity

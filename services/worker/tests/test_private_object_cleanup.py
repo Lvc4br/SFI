@@ -12,16 +12,31 @@ class FakeConnection:
         self.select_query = ""
         self.update_query = ""
         self.update_args = None
+        self.tenant_context = None
+
+    def transaction(self):
+        return FakeTransaction()
 
     async def fetch(self, query, limit):
         self.select_query = query
         assert limit == 25
         return self.rows
 
-    async def execute(self, query, object_id):
+    async def execute(self, query, *args):
+        if "set_config('app.user_id'" in query:
+            self.tenant_context = args[0]
+            return "SELECT 1"
         self.update_query = query
-        self.update_args = (object_id,)
+        self.update_args = args
         return "UPDATE 1"
+
+
+class FakeTransaction:
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_args):
+        return None
 
 
 class FakeAcquire:
@@ -87,6 +102,7 @@ async def test_cleanup_deletes_only_expired_safe_tenant_keys(monkeypatch):
     assert "expires_at <= now()" in pool.connection.select_query
     assert "job.status IN ('queued', 'processing')" in pool.connection.select_query
     assert "UPDATE private_objects" in pool.connection.update_query
+    assert pool.connection.tenant_context == str(user_id)
     assert pool.connection.update_args == (object_id,)
 
 

@@ -1,16 +1,35 @@
+import asyncio
+import hashlib
+import logging
+import re
 import uuid
+from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+import boto3
+from botocore.config import Config as BotoConfig
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from sfi_api.config import get_settings
 from sfi_api.database import get_session
 from sfi_api.dependencies import get_current_user
+from sfi_api.models.pdf_extraction_result import PdfExtractionResult
+from sfi_api.models.private_object import PrivateObject
 from sfi_api.models.user import User
 from sfi_api.models.worker_job import WorkerJob
+from sfi_api.schemas.pdf_extraction_job import PdfExtractionJobSubmissionResponse
+from sfi_api.schemas.pdf_extraction_result import (
+    PdfExtractionResultResponse,
+    PdfExtractionReviewRequest,
+)
 from sfi_api.schemas.worker_job import WorkerJobStatus
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
+logger = logging.getLogger(__name__)
+PDF_UPLOAD_MAX_BYTES = 2 * 1024 * 1024
+PDF_TASK_TYPE = "bank_statement.pdf.extract.v1"
 
 
 @router.get("", response_model=list[WorkerJobStatus])
@@ -45,3 +64,202 @@ async def get_job(
     if job is None:
         raise HTTPException(status_code=404, detail="Tarefa não encontrada.")
     return WorkerJobStatus.model_validate(job)
+
+
+
+@router.get(
+    "/{job_id}/pdf-extraction",
+    response_model=PdfExtractionResultResponse,
+)
+async def get_pdf_extraction_result(
+    job_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> PdfExtractionResultResponse:
+    result = await session.scalar(
+        select(PdfExtractionResult).where(
+            PdfExtractionResult.job_id == job_id,
+            PdfExtractionResult.user_id == user.id,
+        )
+    )
+    if result is None:
+        raise HTTPException(status_code=404, detail="Resultado de extração não encontrado.")
+    return PdfExtractionResultResponse.model_validate(result)
+
+
+@router.post(
+    "/{job_id}/pdf-extraction/review",
+    response_model=PdfExtractionResultResponse,
+)
+async def review_pdf_extraction_result(
+    job_id: uuid.UUID,
+    payload: PdfExtractionReviewRequest,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> PdfExtractionResultResponse:
+    result = await session.scalar(
+        select(PdfExtractionResult).where(
+            PdfExtractionResult.job_id == job_id,
+            PdfExtractionResult.user_id == user.id,
+        )
+    )
+    if result is None:
+        raise HTTPException(status_code=404, detail="Resultado de extração não encontrado.")
+    if result.status != "pending_review":
+        raise HTTPException(status_code=409, detail="Este resultado já foi revisado.")
+
+    reviewed_at = datetime.now(UTC)
+    updated = await session.execute(
+        update(PdfExtractionResult)
+        .where(
+            PdfExtractionResult.id == result.id,
+            PdfExtractionResult.user_id == user.id,
+            PdfExtractionResult.status == "pending_review",
+        )
+        .values(status=payload.decision, reviewed_at=reviewed_at)
+    )
+    if updated.rowcount != 1:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="O resultado foi revisado em outra sessão.")
+    await session.commit()
+    await session.refresh(result)
+    return PdfExtractionResultResponse.model_validate(result)
+
+
+@router.post(
+    "/pdf-extractions",
+    response_model=PdfExtractionJobSubmissionResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def submit_pdf_extraction(
+    request: Request,
+    response: Response,
+    idempotency_key: str = Header(
+        ..., alias="Idempotency-Key", min_length=1, max_length=128
+    ),
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> PdfExtractionJobSubmissionResponse:
+    settings = get_settings()
+    storage_values = (
+        settings.storage_endpoint_url,
+        settings.storage_bucket,
+        settings.storage_access_key_id,
+        settings.storage_secret_access_key,
+    )
+    if not all(storage_values):
+        raise HTTPException(status_code=503, detail="Armazenamento privado não configurado.")
+
+    normalized_key = idempotency_key.strip()
+    if not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", normalized_key):
+        raise HTTPException(status_code=422, detail="Idempotency-Key inválida.")
+    max_upload_bytes = min(PDF_UPLOAD_MAX_BYTES, settings.storage_max_file_bytes)
+    content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if content_type != "application/pdf":
+        raise HTTPException(status_code=415, detail="Envie o arquivo com Content-Type application/pdf.")
+
+    declared_length = request.headers.get("content-length")
+    if declared_length and declared_length.isdigit() and int(declared_length) > max_upload_bytes:
+        raise HTTPException(status_code=413, detail="O PDF deve ter até 2 MiB.")
+
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > max_upload_bytes:
+            raise HTTPException(status_code=413, detail="O PDF deve ter até 2 MiB.")
+        body.extend(chunk)
+    content = bytes(body)
+    if len(content) < 8 or not content.startswith(b"%PDF-"):
+        raise HTTPException(status_code=415, detail="O arquivo não possui uma assinatura PDF válida.")
+
+    digest = hashlib.sha256(content).hexdigest()
+    existing = await session.scalar(
+        select(WorkerJob).where(
+            WorkerJob.user_id == user.id,
+            WorkerJob.idempotency_key == normalized_key,
+        )
+    )
+    if existing is not None:
+        if existing.request_hash != digest:
+            raise HTTPException(status_code=409, detail="Idempotency-Key já utilizada com outro arquivo.")
+        response.status_code = status.HTTP_200_OK
+        return PdfExtractionJobSubmissionResponse.model_validate(existing)
+
+    object_id = uuid.uuid4()
+    object_key = f"users/{user.id.hex}/{object_id.hex}"
+    job = WorkerJob(
+        user_id=user.id,
+        task_type=PDF_TASK_TYPE,
+        payload={"private_object_id": str(object_id)},
+        idempotency_key=normalized_key,
+        request_hash=digest,
+        max_attempts=5,
+    )
+    private_object = PrivateObject(
+        id=object_id,
+        user_id=user.id,
+        object_key=object_key,
+        sha256=digest,
+        size_bytes=len(content),
+        content_type="application/pdf",
+        expires_at=datetime.now(UTC) + timedelta(days=30),
+    )
+
+    storage = boto3.client(
+        "s3",
+        config=BotoConfig(
+            connect_timeout=5,
+            read_timeout=20,
+            retries={"max_attempts": 2, "mode": "standard"},
+        ),
+        endpoint_url=settings.storage_endpoint_url,
+        region_name=settings.storage_region,
+        aws_access_key_id=settings.storage_access_key_id,
+        aws_secret_access_key=settings.storage_secret_access_key,
+    )
+    try:
+        await asyncio.to_thread(
+            storage.put_object,
+            Bucket=settings.storage_bucket,
+            Key=object_key,
+            Body=content,
+            ContentType="application/pdf",
+            ServerSideEncryption="AES256",
+            Metadata={"sha256": digest},
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="Não foi possível armazenar o PDF com segurança.") from None
+
+    session.add(private_object)
+    session.add(job)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        try:
+            await asyncio.to_thread(
+                storage.delete_object,
+                Bucket=settings.storage_bucket,
+                Key=object_key,
+            )
+        except Exception:
+            logger.error("pdf_upload_orphan_cleanup_failed object_id=%s", object_id)
+        existing = await session.scalar(
+            select(WorkerJob).where(
+                WorkerJob.user_id == user.id,
+                WorkerJob.idempotency_key == normalized_key,
+            )
+        )
+        if existing is not None and existing.request_hash == digest:
+            response.status_code = status.HTTP_200_OK
+            return PdfExtractionJobSubmissionResponse.model_validate(existing)
+        if existing is not None:
+            raise HTTPException(status_code=409, detail="Idempotency-Key já utilizada com outro arquivo.") from None
+        raise HTTPException(status_code=503, detail="Não foi possível registrar a tarefa de extração.") from None
+    except Exception:
+        await session.rollback()
+        # Commit outcome may be ambiguous after a network failure. Keep the object rather
+        # than risk deleting a file referenced by a committed job; an orphan sweeper is required.
+        logger.error("pdf_upload_commit_outcome_uncertain object_id=%s", object_id)
+        raise HTTPException(status_code=503, detail="Não foi possível confirmar a tarefa de extração.") from None
+
+    return PdfExtractionJobSubmissionResponse.model_validate(job)

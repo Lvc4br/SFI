@@ -1,0 +1,20 @@
+{
+  "Rules": [
+    {
+      "ID": "expire-sfi-private-pdf-objects-after-30-days",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "users/"
+      },
+      "Expiration": {
+        "Days": 30
+      },
+      "NoncurrentVersionExpiration": {
+        "NoncurrentDays": 30
+      },
+      "AbortIncompleteMultipartUpload": {
+        "DaysAfterInitiation": 1
+      }
+    }
+  ]
+}

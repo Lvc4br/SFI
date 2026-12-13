@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 from sqlalchemy import insert, select, text
@@ -139,7 +139,7 @@ def test_worker_can_insert_only_lease_bound_pdf_extraction_result(postgres_test_
                     status="processing",
                     attempts=1,
                     locked_by="worker-test",
-                    locked_until=datetime.now(timezone.utc) + timedelta(minutes=2),
+                    locked_until=datetime.now(UTC) + timedelta(minutes=2),
                     lease_token=lease_token,
                 )
             )
@@ -198,7 +198,7 @@ def test_worker_can_only_mark_expired_unreferenced_private_objects_deleted(postg
         expired_id = uuid.uuid4()
         queued_id = uuid.uuid4()
         queued_job_id = uuid.uuid4()
-        expired_at = datetime.now(timezone.utc) - timedelta(days=1)
+        expired_at = datetime.now(UTC) - timedelta(days=1)
 
         async with session_factory() as session:
             session.info["user_id"] = str(user_id)

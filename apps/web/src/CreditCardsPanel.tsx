@@ -62,8 +62,9 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
         closing_day:Number(closingDay),due_day:Number(dueDay),
         timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"America/Sao_Paulo",
       })});
-      setName("");setLimit("");setMessage("Cartão cadastrado.");
-      await loadCards();setSelectedId(created.id);
+      setName("");setLimit("");setMessage("Cartão cadastrado.");setSelectedId(created.id);
+      try{await loadCards();setSelectedId(created.id);}
+      catch{setError("O cartão foi cadastrado, mas a lista não pôde ser atualizada. Atualize a área de cartões.");}
     }catch(e){setError(e instanceof Error?e.message:"Não foi possível cadastrar o cartão.");}
     finally{setBusy(false);}
   }
@@ -79,7 +80,8 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
       })});
       setPurchaseDescription("");setPurchaseAmount("");setInstallments("1");
       setMessage("Compra registrada e distribuída nas faturas.");
-      await loadInvoices(selectedId);await onRefresh();
+      try{await loadInvoices(selectedId);await onRefresh();}
+      catch{setError("A compra foi registrada, mas a atualização das faturas ou do saldo não terminou. Atualize os dados para conferir.");}
     }catch(e){setError(e instanceof Error?e.message:"Não foi possível registrar a compra.");}
     finally{setBusy(false);}
   }
@@ -93,7 +95,9 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
         source_account_id:source,amount:amount.replace(",","."),
         paid_at:new Date().toISOString(),idempotency_key:crypto.randomUUID(),
       })});
-      setMessage("Pagamento registrado.");await loadInvoices(selectedId);await onRefresh();
+      setMessage("Pagamento registrado.");
+      try{await loadInvoices(selectedId);await onRefresh();}
+      catch{setError("O pagamento foi registrado, mas a atualização das faturas ou do saldo não terminou. Atualize os dados para conferir.");}
     }catch(e){setError(e instanceof Error?e.message:"Não foi possível pagar a fatura.");}
     finally{setBusy(false);}
   }

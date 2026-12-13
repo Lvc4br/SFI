@@ -1,5 +1,6 @@
 import hashlib
 import re
+import unicodedata
 from datetime import UTC, date, datetime, time
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
@@ -94,6 +95,8 @@ def extract_pdf_statement_candidates(
 
         description = " ".join(match.group("description").split())
         if not description or len(description) > 180:
+            continue
+        if any(unicodedata.category(char) in {"Cc", "Cs"} for char in description):
             continue
         normalized_description = description.casefold()
         if re.match(r"^(?:saldo|total|limite|resumo|subtotal)\b", normalized_description):

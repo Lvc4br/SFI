@@ -13,6 +13,12 @@ class WorkerSettings:
     lease_seconds: int = 60
     pool_min_size: int = 1
     pool_max_size: int = 5
+    storage_endpoint_url: str | None = None
+    storage_bucket: str | None = None
+    storage_region: str = "us-east-1"
+    storage_access_key_id: str | None = None
+    storage_secret_access_key: str | None = None
+    storage_max_file_bytes: int = 20 * 1024 * 1024
 
     @classmethod
     def from_env(cls) -> "WorkerSettings":
@@ -43,6 +49,12 @@ class WorkerSettings:
         lease_seconds = int(os.environ.get("SFI_WORKER_LEASE_SECONDS", "60"))
         pool_min_size = int(os.environ.get("SFI_WORKER_POOL_MIN_SIZE", "1"))
         pool_max_size = int(os.environ.get("SFI_WORKER_POOL_MAX_SIZE", "5"))
+        storage_endpoint_url = os.environ.get("SFI_STORAGE_ENDPOINT_URL", "").strip() or None
+        storage_bucket = os.environ.get("SFI_STORAGE_BUCKET", "").strip() or None
+        storage_region = os.environ.get("SFI_STORAGE_REGION", "us-east-1").strip()
+        storage_access_key_id = os.environ.get("SFI_STORAGE_ACCESS_KEY_ID", "").strip() or None
+        storage_secret_access_key = os.environ.get("SFI_STORAGE_SECRET_ACCESS_KEY", "").strip() or None
+        storage_max_file_bytes = int(os.environ.get("SFI_STORAGE_MAX_FILE_BYTES", str(20 * 1024 * 1024)))
 
         if not worker_id or len(worker_id) > 120:
             raise ValueError("SFI_WORKER_ID deve conter de 1 a 120 caracteres.")
@@ -52,6 +64,13 @@ class WorkerSettings:
             raise ValueError("SFI_WORKER_LEASE_SECONDS deve estar entre 10 e 3600 segundos.")
         if not 1 <= pool_min_size <= pool_max_size <= 20:
             raise ValueError("Tamanho do pool inválido.")
+        storage_values = (storage_endpoint_url, storage_bucket, storage_access_key_id, storage_secret_access_key)
+        if any(storage_values) and not all(storage_values):
+            raise ValueError("Configuração de storage do worker incompleta.")
+        if not 1 <= storage_max_file_bytes <= 100 * 1024 * 1024:
+            raise ValueError("SFI_STORAGE_MAX_FILE_BYTES deve estar entre 1 byte e 100 MiB.")
+        if storage_endpoint_url and not storage_endpoint_url.startswith(("https://", "http://")):
+            raise ValueError("SFI_STORAGE_ENDPOINT_URL inválida.")
 
         return cls(
             database_url=database_url,
@@ -60,4 +79,10 @@ class WorkerSettings:
             lease_seconds=lease_seconds,
             pool_min_size=pool_min_size,
             pool_max_size=pool_max_size,
+            storage_endpoint_url=storage_endpoint_url,
+            storage_bucket=storage_bucket,
+            storage_region=storage_region,
+            storage_access_key_id=storage_access_key_id,
+            storage_secret_access_key=storage_secret_access_key,
+            storage_max_file_bytes=storage_max_file_bytes,
         )

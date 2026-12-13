@@ -4,6 +4,7 @@ import logging
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import boto3
@@ -278,7 +279,7 @@ def _pdf_candidate_fingerprint(
     occurred_at: datetime,
     description: str,
     transaction_type: str,
-    amount,
+    amount: Decimal,
 ) -> str:
     identity = "|".join((
         occurred_at.isoformat(),
@@ -312,6 +313,8 @@ async def _accepted_pdf_result(
     )
     if result is None:
         raise HTTPException(status_code=404, detail="Resultado de extração não encontrado.")
+    if job.status != "succeeded":
+        raise HTTPException(status_code=409, detail="O processamento PDF ainda não foi concluído.")
     if result.status != "accepted":
         raise HTTPException(
             status_code=409,
@@ -416,66 +419,80 @@ async def import_accepted_pdf_candidates(
         row_count=len(selected_candidates),
     )
     session.add(statement_import)
-    await session.flush()
-
-    prepared: list[dict] = []
-    seen: set[str] = set()
-    for candidate in selected_candidates:
-        fingerprint = _pdf_candidate_fingerprint(
-            account.id,
-            candidate["occurred_at"],
-            candidate["description"],
-            candidate["transaction_type"],
-            candidate["amount"],
-        )
-        if fingerprint in seen:
-            continue
-        seen.add(fingerprint)
-        prepared.append({**candidate, "fingerprint": fingerprint})
-
-    existing_fingerprints = set(
-        (
-            await session.scalars(
-                select(BankStatementEntry.fingerprint).where(
-                    BankStatementEntry.user_id == user.id,
-                    BankStatementEntry.account_id == account.id,
-                    BankStatementEntry.fingerprint.in_(
-                        [item["fingerprint"] for item in prepared]
-                    ),
-                )
-            )
-        ).all()
-    ) if prepared else set()
-
-    created = 0
-    skipped = 0
-    for item in prepared:
-        if item["fingerprint"] in existing_fingerprints:
-            skipped += 1
-            continue
-        session.add(
-            BankStatementEntry(
-                user_id=user.id,
-                import_id=statement_import.id,
-                account_id=account.id,
-                external_id=None,
-                fingerprint=item["fingerprint"],
-                occurred_at=item["occurred_at"],
-                description=item["description"],
-                transaction_type=item["transaction_type"],
-                amount=item["amount"],
-            )
-        )
-        created += 1
-    skipped += len(selected_candidates) - len(prepared)
 
     try:
+        await session.flush()
+        prepared: list[dict] = []
+        seen: set[str] = set()
+        for candidate in selected_candidates:
+            fingerprint = _pdf_candidate_fingerprint(
+                account.id,
+                candidate["occurred_at"],
+                candidate["description"],
+                candidate["transaction_type"],
+                candidate["amount"],
+            )
+            if fingerprint in seen:
+                continue
+            seen.add(fingerprint)
+            prepared.append({**candidate, "fingerprint": fingerprint})
+
+        existing_fingerprints = set(
+            (
+                await session.scalars(
+                    select(BankStatementEntry.fingerprint).where(
+                        BankStatementEntry.user_id == user.id,
+                        BankStatementEntry.account_id == account.id,
+                        BankStatementEntry.fingerprint.in_(
+                            [item["fingerprint"] for item in prepared]
+                        ),
+                    )
+                )
+            ).all()
+        ) if prepared else set()
+
+        created = 0
+        skipped = 0
+        for item in prepared:
+            if item["fingerprint"] in existing_fingerprints:
+                skipped += 1
+                continue
+            session.add(
+                BankStatementEntry(
+                    user_id=user.id,
+                    import_id=statement_import.id,
+                    account_id=account.id,
+                    external_id=None,
+                    fingerprint=item["fingerprint"],
+                    occurred_at=item["occurred_at"],
+                    description=item["description"],
+                    transaction_type=item["transaction_type"],
+                    amount=item["amount"],
+                )
+            )
+            created += 1
+        skipped += len(selected_candidates) - len(prepared)
         await session.commit()
     except IntegrityError:
         await session.rollback()
+        existing_import = await session.scalar(
+            select(BankStatementImport).where(
+                BankStatementImport.user_id == user.id,
+                BankStatementImport.account_id == account.id,
+                BankStatementImport.file_sha256 == result.content_sha256,
+            )
+        )
+        if existing_import is not None:
+            response.status_code = status.HTTP_200_OK
+            return StatementImportResponse(
+                import_id=existing_import.id,
+                rows_processed=existing_import.row_count,
+                created=0,
+                skipped=existing_import.row_count,
+            )
         raise HTTPException(
             status_code=409,
-            detail="Este extrato foi importado em paralelo. Atualize a conciliação.",
+            detail="A importação encontrou uma alteração concorrente. Atualize a conciliação.",
         ) from None
     return StatementImportResponse(
         import_id=statement_import.id,

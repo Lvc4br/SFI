@@ -649,3 +649,42 @@ def test_password_forgot_ip_rate_limit_aggregates_distinct_emails(client):
     )
     assert blocked.status_code == 429
     assert int(blocked.headers["retry-after"]) > 0
+
+
+
+def test_register_ip_rate_limit_aggregates_distinct_emails(client):
+    for index in range(20):
+        response = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": f"register-ip-limit-{index}@example.com",
+                "password": "SenhaForte123",
+            },
+        )
+        assert response.status_code == 201
+
+    blocked = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "register-ip-limit-final@example.com",
+            "password": "SenhaForte123",
+        },
+    )
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0
+
+
+def test_refresh_ip_rate_limit_aggregates_distinct_tokens(client):
+    for index in range(60):
+        response = client.post(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": f"invalid-refresh-ip-{index}-" + "x" * 48},
+        )
+        assert response.status_code == 401
+
+    blocked = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": "invalid-refresh-ip-final-" + "x" * 48},
+    )
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0

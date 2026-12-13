@@ -224,3 +224,18 @@ def test_accepted_pdf_candidates_import_incrementally_without_creating_transacti
     assert imports == 1
     assert entries == 2
     assert transactions == 0
+
+
+def test_pdf_candidate_preview_cannot_cross_user_scope(test_client: TestClient, tmp_path) -> None:
+    owner_headers = register(test_client, "pdf-candidate-real-owner@example.com")
+    owner_id = test_client.get("/api/v1/auth/me", headers=owner_headers).json()["id"]
+    job_id = uuid.uuid4()
+    seed_accepted_pdf_result(tmp_path, owner_id, job_id, uuid.uuid4())
+
+    other_headers = register(test_client, "pdf-candidate-other-user@example.com")
+    response = test_client.get(
+        f"/api/v1/jobs/{job_id}/pdf-extraction/candidates",
+        headers=other_headers,
+    )
+
+    assert response.status_code == 404

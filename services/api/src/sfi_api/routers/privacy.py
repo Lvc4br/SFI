@@ -15,13 +15,36 @@ from sfi_api.models import (
     BankStatementEntry,
     BankStatementImport,
     Budget,
+    CatalogPriceObservation,
+    CatalogProduct,
+    CatalogProductVariant,
     Category,
+    CreditCard,
+    CreditCardInstallment,
+    CreditCardInvoice,
+    CreditCardInvoicePayment,
+    CreditCardPurchase,
+    Debt,
+    DebtPayment,
     FiscalDocument,
     FiscalDocumentItem,
     FiscalReturnReview,
+    GoalContribution,
+    InvestmentEvent,
+    InvestmentInstrumentMapping,
+    InvestmentPosition,
+    InvestmentQuoteObservation,
+    InvestmentValuation,
+    PantryLot,
+    PantryMovement,
+    PantryNotificationPreference,
+    PantryOperation,
+    PantryProduct,
+    PatrimonyItem,
     PdfExtractionResult,
     PrivateObject,
     Recurrence,
+    SavingsGoal,
     ShoppingList,
     ShoppingListItem,
     Transaction,
@@ -60,8 +83,11 @@ def _serialize_rows(rows) -> list[dict]:
 
 
 async def _user_rows(session: AsyncSession, model, user_id: uuid.UUID) -> list:
+    primary_key_columns = tuple(model.__table__.primary_key.columns)
     result = await session.scalars(
-        select(model).where(model.user_id == user_id).order_by(model.id)
+        select(model)
+        .where(model.user_id == user_id)
+        .order_by(*primary_key_columns)
     )
     return result.all()
 
@@ -73,7 +99,7 @@ async def export_user_data(
 ) -> JSONResponse:
     exported_at = datetime.now(UTC)
     data = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "exported_at": exported_at,
         "user": {
             "id": user.id,
@@ -90,6 +116,65 @@ async def export_user_data(
         ),
         "budgets": _serialize_rows(await _user_rows(session, Budget, user.id)),
         "recurrences": _serialize_rows(await _user_rows(session, Recurrence, user.id)),
+        "credit_cards": _serialize_rows(await _user_rows(session, CreditCard, user.id)),
+        "credit_card_invoices": _serialize_rows(
+            await _user_rows(session, CreditCardInvoice, user.id)
+        ),
+        "credit_card_purchases": _serialize_rows(
+            await _user_rows(session, CreditCardPurchase, user.id)
+        ),
+        "credit_card_installments": _serialize_rows(
+            await _user_rows(session, CreditCardInstallment, user.id)
+        ),
+        "credit_card_invoice_payments": _serialize_rows(
+            await _user_rows(session, CreditCardInvoicePayment, user.id)
+        ),
+        "debts": _serialize_rows(await _user_rows(session, Debt, user.id)),
+        "debt_payments": _serialize_rows(await _user_rows(session, DebtPayment, user.id)),
+        "savings_goals": _serialize_rows(await _user_rows(session, SavingsGoal, user.id)),
+        "goal_contributions": _serialize_rows(
+            await _user_rows(session, GoalContribution, user.id)
+        ),
+        "patrimony_items": _serialize_rows(
+            await _user_rows(session, PatrimonyItem, user.id)
+        ),
+        "investment_positions": _serialize_rows(
+            await _user_rows(session, InvestmentPosition, user.id)
+        ),
+        "investment_events": _serialize_rows(
+            await _user_rows(session, InvestmentEvent, user.id)
+        ),
+        "investment_valuations": _serialize_rows(
+            await _user_rows(session, InvestmentValuation, user.id)
+        ),
+        "investment_instrument_mappings": _serialize_rows(
+            await _user_rows(session, InvestmentInstrumentMapping, user.id)
+        ),
+        "investment_quote_observations": _serialize_rows(
+            await _user_rows(session, InvestmentQuoteObservation, user.id)
+        ),
+        "catalog_products": _serialize_rows(
+            await _user_rows(session, CatalogProduct, user.id)
+        ),
+        "catalog_product_variants": _serialize_rows(
+            await _user_rows(session, CatalogProductVariant, user.id)
+        ),
+        "catalog_price_observations": _serialize_rows(
+            await _user_rows(session, CatalogPriceObservation, user.id)
+        ),
+        "pantry_products": _serialize_rows(
+            await _user_rows(session, PantryProduct, user.id)
+        ),
+        "pantry_lots": _serialize_rows(await _user_rows(session, PantryLot, user.id)),
+        "pantry_operations": _serialize_rows(
+            await _user_rows(session, PantryOperation, user.id)
+        ),
+        "pantry_movements": _serialize_rows(
+            await _user_rows(session, PantryMovement, user.id)
+        ),
+        "pantry_notification_preferences": _serialize_rows(
+            await _user_rows(session, PantryNotificationPreference, user.id)
+        ),
         "shopping_lists": _serialize_rows(await _user_rows(session, ShoppingList, user.id)),
         "shopping_list_items": _serialize_rows(
             await _user_rows(session, ShoppingListItem, user.id)

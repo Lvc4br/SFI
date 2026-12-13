@@ -278,10 +278,35 @@ def test_worker_can_only_mark_expired_unreferenced_private_objects_deleted(postg
                     and "deleted_at IS NOT NULL" in row.with_check
                     for row in policy_rows
                 ), f"worker cleanup policy missing or unexpected: {policy_rows!r}"
-                await connection.execute(
-                    text("UPDATE private_objects SET deleted_at = now() WHERE id = :object_id"),
-                    {"object_id": expired_id},
+                eligibility = (
+                    await connection.execute(
+                        text("""
+                            SELECT
+                                current_user,
+                                deleted_at IS NULL,
+                                expires_at <= now(),
+                                NOT EXISTS (
+                                    SELECT 1 FROM worker_jobs AS job
+                                    WHERE job.user_id = private_objects.user_id
+                                      AND job.payload ->> 'private_object_id' = private_objects.id::text
+                                      AND job.status IN ('queued', 'processing')
+                                )
+                            FROM private_objects
+                            WHERE id = :object_id
+                        """),
+                        {"object_id": expired_id},
+                    )
+                ).one()
+                assert eligibility == ("sfi_worker", True, True, True), (
+                    f"expired object is not eligible for cleanup: {eligibility!r}"
                 )
+                updated_deleted_at = (
+                    await connection.execute(
+                        text("UPDATE private_objects SET deleted_at = now() WHERE id = :object_id RETURNING deleted_at"),
+                        {"object_id": expired_id},
+                    )
+                ).scalar_one_or_none()
+                assert updated_deleted_at is not None, "worker cleanup UPDATE was blocked by RLS"
                 hidden_after_delete = (
                     await connection.scalars(select(PrivateObject.id).where(PrivateObject.id == expired_id))
                 ).all()

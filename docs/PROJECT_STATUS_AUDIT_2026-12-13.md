@@ -337,3 +337,35 @@ As execuções pós-merge do commit `4cfdad42acc67fcf22b641a1f825ef16074f374c` f
 A única PR aberta identificada continua sendo #25, Draft e baseada em branch experimental SQLite, não em `main`. As issues externas #22, #24, #27, #47 e #156 permanecem abertas. Não houve deploy, alteração de Neon/produção, alteração de secrets ou publicação de release.
 
 A V1.0.0 continua bloqueada pela ausência de staging e homologação operacional, proteção administrativa de `main`, validação de proxy/edge, SMTP real e testes reais de backup/restore/instalação Desktop.
+
+
+## 20. Verificação pós-PRs #181 e #182 — 13/12/2026
+
+**Commit de referência:** `d0c5268bd86e4cd039a24c2b6d778b436d6bb40b`  
+**Branch:** `main`
+
+### Exportação e privacidade — PR #181
+
+- Atualiza a auditoria e a matriz de prontidão para o schema de exportação 1.1.
+- O perfil exportado inclui `created_at` e `updated_at`, mas não expõe `password_hash` ou `token_version`.
+- A serialização exclui payloads de fila, chaves de idempotência, leases, hashes internos de requisição/arquivos e chaves opacas de armazenamento.
+- Testes verificam exclusão desses campos, `Cache-Control: no-store`, versão do schema e isolamento por usuário.
+- CI, Browser Session E2E e CodeQL passaram no head final da PR #181 antes do merge.
+
+### Rate limiting — PR #182
+
+- Adiciona teste de regressão para a limpeza de buckets expirados.
+- O teste executa a função real `enforce_rate_limit` contra SQLite em memória, verifica remoção do bucket expirado e preservação da janela atual.
+- CI (incluindo API, migrações PostgreSQL, papéis de menor privilégio e RLS), Browser Session E2E e CodeQL passaram antes do merge.
+- No PostgreSQL, a limpeza continua protegida por advisory transaction lock e usa o índice de `expires_at`.
+- O teste automatizado não substitui métricas/custo e validação de proxy/edge em staging.
+
+### Checks pós-merge e estado operacional
+
+Execuções pós-merge do commit de referência:
+- CI: https://github.com/Lvc4br/SFI/actions/runs/49173284659.
+- CodeQL: https://github.com/Lvc4br/SFI/actions/runs/49173284677.
+
+A única PR aberta identificada continua sendo #25, Draft, na cadeia experimental SQLite e fora da base `main`. Issues abertas: #22, #24, #27, #47 e #156.
+
+A V1.0.0 permanece bloqueada por staging e hospedagem não homologados, CIDRs/proxy oficiais, SMTP real, proteção administrativa da branch principal e homologação Desktop/backup/restore em Windows real. Nenhum ambiente de produção ou dado financeiro real foi alterado.

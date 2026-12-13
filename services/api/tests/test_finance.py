@@ -2,7 +2,7 @@ from datetime import UTC, datetime, time, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from hypothesis import given, settings
+from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 
@@ -1086,7 +1086,11 @@ def test_monthly_budget_isolates_currency_and_keeps_exact_over_limit_values(clie
     assert brl_budget.json()["status"] == "within_limit"
 
 
-@settings(max_examples=8, deadline=None)
+@settings(
+    max_examples=8,
+    deadline=None,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
 @given(cents=st.integers(min_value=1, max_value=50_000), nonce=st.uuids())
 def test_property_transaction_reversal_preserves_account_balance(client, cents, nonce):
     token = register(client, f"finance-property-{nonce.hex}@example.com")

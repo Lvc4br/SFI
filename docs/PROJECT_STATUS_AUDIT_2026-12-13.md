@@ -156,3 +156,16 @@ Nenhum deploy, seed, migration em produção ou operação com dados financeiros
 - Vercel: foi localizado `sfi-dashboard-preview`, mas o projeto não tem repositório Git associado e seu último deployment está marcado como `production`; não foi encontrado preview deployment. Portanto, não é staging homologável. Nenhuma configuração foi alterada.
 - `main` segue sem proteção (`protected=false`); o conector disponível não tem permissão administrativa para criar ruleset/branch protection (issue #156).
 - Não foi executado deploy, nem criada branch Neon, nem aplicado migration em produção.
+
+
+## 12. Atualização de execução contínua — 13/12/2026
+
+- Main no início desta etapa: `86411d9cd4c1681425e0b0b109b4b923a360a2b3`.
+- PR #164 integrada com 8/8 checks aprovados: cobertura de orçamentos separa BRL/USD e valida over-limit com Decimal (125.00%, remaining negativo). Issue #33 encerrada. Limites timezone e exclusão de despesas revertidas já tinham regressões.
+- PR #163 aberta para testes PostgreSQL concorrentes de transfer reversal com chaves diferentes, criação idempotente de recorrência e pagamento de fatura sem overpayment. Primeira execução encontrou apenas erros de asserção nos testes (as pernas compensatórias têm descrições/foreign keys distintas); asserções corrigidas no commit `c52405501df114fd33fd457bfa0bfface939cb51`. A nova execução da CI está em andamento; issues #29/#32/#35 permanecem abertas até resultado verde e merge.
+- A lógica de produção correspondente já está presente na main: reversão captura `IntegrityError` e retorna conflito; recorrência trata chave concorrente (payload igual retorna 200 idempotente); pagamento de fatura adquire `SELECT FOR UPDATE` antes de recalcular o saldo.
+- PRs antigas #28, #31 e #36 foram encerradas como supersedidas pela implementação já existente na main; branches preservadas. As provas de concorrência continuam pendentes na PR #163.
+- Desktop: PR #25 recebeu correção para evitar snapshot pré-migration redundante quando o banco já está na head Alembic. Estados desconhecidos, múltiplas revisões ou múltiplas heads bloqueiam o startup. PR #26 recebeu testes para essas condições; ainda aguardam CI integrada/homologação da cadeia Desktop. Issue #24 permanece aberta para instalação, restore e upgrade reais em Windows.
+- PR #164 cobre currency isolation e over-limit. Categoria não tem arquivamento no modelo atual e sua exclusão é restrita por FK enquanto referenciada.
+- A auditoria F0 (#23) permanece aberta: reconciliação/importação, dívidas/investimentos, property-based e consistência integral de relatórios ainda precisam de revisão dirigida.
+- Pendências externas sem acesso suficiente nesta sessão: criar ruleset de proteção em `main` (issue #156), conectar/configurar staging real com variáveis e SMTP aprovados, definir CIDRs reais do edge/proxy e executar backup/restore em ambiente homologável. Não foi feita alteração de produção, Neon ou secrets.

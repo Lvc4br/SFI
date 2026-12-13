@@ -78,6 +78,7 @@ async def test_reads_only_job_linked_private_pdf_and_verifies_checksum():
     user_id = uuid.uuid4()
     object_id = uuid.uuid4()
     job_id = uuid.uuid4()
+    lease_token = uuid.uuid4()
     content = b"%PDF-1.7\nprivate statement"
     connection = FakeConnection(make_row(user_id, content))
     s3 = FakeS3(content)

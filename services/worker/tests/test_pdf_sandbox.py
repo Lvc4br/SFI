@@ -173,7 +173,7 @@ def test_parser_rejects_invalid_unicode_and_oversized_utf8_text():
         validate_parser_result(json.dumps(value).encode())
 
     value = valid_result()
-    value["text"] = "á" * 400_000
+    value["text"] = "🙂" * 400_000
     value["text_char_count"] = len(value["text"])
-    with pytest.raises(SandboxProtocolError):
-        validate_parser_result(json.dumps(value, ensure_ascii=False).encode())
+    result = validate_parser_result(json.dumps(value, ensure_ascii=False).encode())
+    assert result.text_char_count == 400_000

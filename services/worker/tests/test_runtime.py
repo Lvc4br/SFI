@@ -22,12 +22,12 @@ async def test_handler_registry_requires_explicit_versioned_registration():
     async def handler(job):
         return None
 
-    assert get_handler("bank.statement.pdf.extract.v1") is None
-    register_handler("bank.statement.pdf.extract.v1", handler)
-    assert get_handler("bank.statement.pdf.extract.v1") is handler
+    assert get_handler("bank_statement.pdf.extract.v1") is None
+    register_handler("bank_statement.pdf.extract.v1", handler)
+    assert get_handler("bank_statement.pdf.extract.v1") is handler
 
     with pytest.raises(ValueError, match="já registrado"):
-        register_handler("bank.statement.pdf.extract.v1", handler)
+        register_handler("bank_statement.pdf.extract.v1", handler)
 
 
 def test_retry_delay_applies_jitter_without_exceeding_cap(monkeypatch):

@@ -1,8 +1,14 @@
+import asyncio
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from fastapi import Request
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from sfi_api.config import Settings
-from sfi_api.rate_limit import request_client_identifier
+from sfi_api.models.rate_limit_bucket import RateLimitBucket
+from sfi_api.rate_limit import enforce_rate_limit, request_client_identifier
 
 
 def make_request(peer: str, forwarded_for: str | None = None) -> Request:
@@ -134,3 +140,45 @@ def test_mixed_forwarded_chain_skips_trusted_ipv4_and_ipv6_hops(monkeypatch):
         "2001:db8:ffff::7, 10.0.0.20",
     )
     assert request_client_identifier(request) == "2001:db8:ffff::7"
+
+
+
+def test_rate_limit_cleanup_removes_expired_buckets(monkeypatch):
+    monkeypatch.setattr(
+        "sfi_api.rate_limit.get_settings",
+        lambda: Settings(jwt_secret_key="test-only-secret-key-with-at-least-32-bytes"),
+    )
+
+    async def scenario():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with engine.begin() as connection:
+            await connection.run_sync(RateLimitBucket.__table__.create)
+
+        factory = async_sessionmaker(engine, expire_on_commit=False)
+        expired_at = datetime.now(UTC) - timedelta(minutes=5)
+        async with factory() as session:
+            session.add(
+                RateLimitBucket(
+                    key_hash="f" * 64,
+                    window_start=expired_at,
+                    hits=1,
+                    expires_at=expired_at,
+                )
+            )
+            await session.commit()
+
+            await enforce_rate_limit(
+                session,
+                scope="login",
+                identifier="cleanup-test@example.com",
+                limit=10,
+                window_seconds=60,
+            )
+
+            buckets = (await session.scalars(select(RateLimitBucket))).all()
+            assert len(buckets) == 1
+            assert buckets[0].key_hash != "f" * 64
+
+        await engine.dispose()
+
+    asyncio.run(scenario())

@@ -2,7 +2,7 @@
 
 **Data:** 13/12/2026  
 **Branch de referência:** main  
-**Commit de referência:** 016ffe47c23622620054d71d482e1ae29f296196  
+**Commit de referência:** 91206b6408449e8ca8bbb99e70c56b60c5385e07  
 **Escopo:** estado integrado, PRs antigas, arquitetura, segurança, operação e critérios da V1.0.0.
 
 > Esta auditoria distingue código presente na main, código apenas em PR e validação automatizada. CI verde não comprova, sozinha, operação real, segurança operacional ou homologação de usuário.
@@ -25,7 +25,7 @@ Principais bloqueios:
 
 ## 2. Main e CI
 
-Commit atual auditado: 016ffe47c23622620054d71d482e1ae29f296196.
+Commit atual auditado: 91206b6408449e8ca8bbb99e70c56b60c5385e07.
 
 Os oito check-runs da integração mais recente (#157) terminaram com sucesso:
 - API;
@@ -81,7 +81,7 @@ Comparação atual: 855 commits exclusivos no ramo antigo, 414 commits atrás de
 Marcada como merged na cadeia antiga. Sua integração histórica não altera a decisão arquitetural acima.
 
 ### Atualização de status — 13/12/2026
-As PRs #16 e #17 foram fechadas como supersedidas/incompatíveis, preservando as branches. A PR #155 integrou esta auditoria documental e #159 atualizou o status. A PR #157 foi integrada após CI completa. A PR #158 integrou testes PostgreSQL de isolamento entre tenants e rate limit concorrente. As issues #21 (reconciliação da cadeia antiga) e #37 (visão ajustada de estornos) foram encerradas com justificativas registradas. A issue #39 permanece aberta para ampliar testes de estornos entre períodos/timezones. A issue #156 registra a necessidade de proteção da branch main, ainda sem ruleset ativo.
+As PRs #16 e #17 foram fechadas como supersedidas/incompatíveis, preservando as branches. A PR #155 integrou esta auditoria documental e #159 atualizou o status. A PR #157 foi integrada após CI completa. A PR #158 integrou testes PostgreSQL de isolamento entre tenants e rate limit concorrente. As issues #21 (reconciliação da cadeia antiga), #30 (arquivamento de conta não existente no modelo atual), #37 (visão ajustada de estornos) e #39 (semântica histórica/ajustada e testes entre meses) foram encerradas com justificativas registradas. A issue #35 permanece aberta: pagamento de fatura usa `FOR UPDATE`, mas falta teste concorrente PostgreSQL com chaves distintas. A issue #156 registra a necessidade de proteção da branch main, ainda sem ruleset ativo.
 
 ### PR #126 — OFX
 Integrada à main. A falha de timezone descrita em auditoria anterior foi resolvida antes do merge. A importação mantém os lançamentos pendentes para conciliação humana e não altera automaticamente o ledger/saldo.
@@ -145,3 +145,14 @@ Nenhum deploy, seed, migration em produção ou operação com dados financeiros
 - Importação PDF permanece dependente de revisão humana e da flag `SFI_PDF_IMPORT_ENABLED`, desabilitada por padrão.
 - Issues #21 e #37 encerradas; #39, #47 e #156 continuam abertas por validação temporal/operacional e proteção administrativa.
 - A release V1.0.0 continua bloqueada por staging/homologação, backup/restore demonstrados, SMTP/observabilidade, validação de proxy/CIDRs e decisão/homologação de Desktop/Mobile. A CI verde não substitui esses gates.
+
+
+## 11. Atualização de homologação e auditoria complementar — 13/12/2026
+
+- Main: `91206b6408449e8ca8bbb99e70c56b60c5385e07` (PR #161 integrada).
+- PR #161 adicionou teste PostgreSQL/SQLite da semântica de estornos entre meses: histórico por data de ocorrência e visão ajustada, incluindo categorias, timezone America/Sao_Paulo e saldo da conta. CI: 8/8 checks aprovados.
+- Issue #39 encerrada após cobertura entre períodos; issue #30 encerrada como não aplicável porque o modelo atual não tem arquivamento de contas (há exclusão protegida por FKs e validação de histórico).
+- Issue #35: o pagamento de fatura já bloqueia a linha da fatura com `FOR UPDATE`; continua pendente teste com duas sessões PostgreSQL e chaves de idempotência distintas.
+- Vercel: foi localizado `sfi-dashboard-preview`, mas o projeto não tem repositório Git associado e seu último deployment está marcado como `production`; não foi encontrado preview deployment. Portanto, não é staging homologável. Nenhuma configuração foi alterada.
+- `main` segue sem proteção (`protected=false`); o conector disponível não tem permissão administrativa para criar ruleset/branch protection (issue #156).
+- Não foi executado deploy, nem criada branch Neon, nem aplicado migration em produção.

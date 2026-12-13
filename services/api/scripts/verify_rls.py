@@ -48,6 +48,7 @@ TENANT_TABLES = (
     "investment_events",
     "worker_jobs",
     "private_objects",
+    "pdf_extraction_results",
 )
 
 
@@ -159,7 +160,22 @@ async def main() -> None:
                                WHERE schemaname = 'public'
                                  AND tablename = 'private_objects'
                                  AND policyname = 'sfi_worker_active_job_object_read'
-                           ) AS has_active_job_object_policy
+                           ) AS has_active_job_object_policy,
+                           has_table_privilege(current_user, 'public.pdf_extraction_results', 'INSERT')
+                               AS can_insert_pdf_results,
+                           has_table_privilege(current_user, 'public.pdf_extraction_results', 'SELECT')
+                               AS can_read_pdf_results,
+                           (
+                               has_table_privilege(current_user, 'public.pdf_extraction_results', 'UPDATE')
+                               OR has_table_privilege(current_user, 'public.pdf_extraction_results', 'DELETE')
+                           ) AS can_mutate_pdf_results,
+                           EXISTS (
+                               SELECT 1
+                               FROM pg_policies
+                               WHERE schemaname = 'public'
+                                 AND tablename = 'pdf_extraction_results'
+                                 AND policyname = 'sfi_worker_active_job_insert'
+                           ) AS has_pdf_active_job_insert_policy
                 """)
             )
             worker = worker_result.one()
@@ -173,9 +189,13 @@ async def main() -> None:
                 or worker.can_mutate_private_object_metadata
                 or not worker.has_active_job_object_policy
                 or worker.can_read_ledger
+                or not worker.can_insert_pdf_results
+                or worker.can_read_pdf_results
+                or worker.can_mutate_pdf_results
+                or not worker.has_pdf_active_job_insert_policy
             ):
                 raise RuntimeError("O papel sfi_worker não respeita o privilégio mínimo esperado.")
-        print(f"RLS verificado em {len(TENANT_TABLES)} tabelas multiusuário; papel worker isolado.")
+        print(f"RLS verificado em {len(TENANT_TABLES)} tabelas multiusuário; worker isolado e inserção de resultados condicionada a job ativo.")
     finally:
         await engine.dispose()
 

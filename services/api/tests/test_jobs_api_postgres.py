@@ -107,3 +107,66 @@ def test_private_object_metadata_is_enforced_by_tenant_rls(postgres_test_runner)
             assert foreign_object is None
 
     postgres_test_runner(scenario)
+
+
+
+def test_worker_can_read_only_private_object_linked_to_active_job(postgres_test_runner):
+    async def scenario(client: httpx.AsyncClient, session_factory):
+        registered = await client.post(
+            "/api/v1/auth/register",
+            json={"email": "worker-private-read@example.com", "password": "SenhaTeste123"},
+        )
+        assert registered.status_code == 201
+        user_id = uuid.UUID(registered.json()["user"]["id"])
+        active_object_id = uuid.uuid4()
+        unrelated_object_id = uuid.uuid4()
+        job_id = uuid.uuid4()
+
+        async with session_factory() as session:
+            session.info["user_id"] = str(user_id)
+            session.add_all(
+                [
+                    PrivateObject(
+                        id=active_object_id,
+                        user_id=user_id,
+                        object_key=f"users/{user_id.hex}/" + "a" * 32,
+                        sha256="a" * 64,
+                        size_bytes=100,
+                        content_type="application/pdf",
+                    ),
+                    PrivateObject(
+                        id=unrelated_object_id,
+                        user_id=user_id,
+                        object_key=f"users/{user_id.hex}/" + "b" * 32,
+                        sha256="b" * 64,
+                        size_bytes=200,
+                        content_type="application/pdf",
+                    ),
+                    WorkerJob(
+                        id=job_id,
+                        user_id=user_id,
+                        task_type="bank_statement.pdf.extract.v1",
+                        payload={"private_object_id": str(active_object_id)},
+                        idempotency_key="worker-private-object-active-job",
+                        request_hash="e" * 64,
+                        status="processing",
+                        attempts=1,
+                        max_attempts=5,
+                        locked_by="test-worker",
+                        locked_until=__import__("datetime").datetime.now(
+                            __import__("datetime").timezone.utc
+                        ) + __import__("datetime").timedelta(minutes=5),
+                        lease_token=uuid.uuid4(),
+                    ),
+                ]
+            )
+            await session.commit()
+
+        async with session_factory() as session:
+            await session.execute(__import__("sqlalchemy").text('SET LOCAL ROLE "sfi_worker"'))
+            visible = await session.scalars(select(PrivateObject.id))
+            visible_ids = set(visible.all())
+            assert active_object_id in visible_ids
+            assert unrelated_object_id not in visible_ids
+
+    postgres_test_runner(scenario)

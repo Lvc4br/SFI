@@ -37,6 +37,11 @@ def upgrade() -> None:
             "status IN ('pending_review', 'accepted', 'rejected')",
             name="ck_pdf_extraction_results_status",
         ),
+        sa.CheckConstraint(
+            "(status = 'pending_review' AND reviewed_at IS NULL) OR "
+            "(status IN ('accepted', 'rejected') AND reviewed_at IS NOT NULL)",
+            name="ck_pdf_extraction_results_review_state",
+        ),
         sa.CheckConstraint("page_count BETWEEN 1 AND 500", name="ck_pdf_extraction_results_page_count"),
         sa.CheckConstraint(
             "char_count BETWEEN 0 AND 400000 AND char_count = length(extracted_text)",

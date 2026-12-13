@@ -9,6 +9,7 @@ import asyncio
 import hashlib
 import json
 import urllib.request
+from urllib.error import HTTPError, URLError
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -47,7 +48,12 @@ def validate_parser_result(raw: bytes) -> PdfParseResult:
         value = json.loads(raw)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise SandboxProtocolError("sandbox_response_invalid_json") from exc
-    if not isinstance(value, dict) or value.get("schema_version") != 1:
+    if (
+        not isinstance(value, dict)
+        or isinstance(value.get("schema_version"), bool)
+        or not isinstance(value.get("schema_version"), int)
+        or value["schema_version"] != 1
+    ):
         raise SandboxProtocolError("sandbox_schema_version_unsupported")
 
     status = value.get("status")
@@ -77,6 +83,7 @@ def validate_parser_result(raw: bytes) -> PdfParseResult:
         or isinstance(extracted_page_count, bool) or not isinstance(extracted_page_count, int)
         or not 0 <= extracted_page_count <= page_count
         or not isinstance(text, str) or len(text) > MAX_EXTRACTED_TEXT_CHARS
+        or len(text.encode("utf-8")) > 1_600_000
         or isinstance(text_char_count, bool) or not isinstance(text_char_count, int)
         or text_char_count != len(text)
         or not isinstance(truncated, bool)
@@ -188,9 +195,9 @@ class PdfSandboxClient:
                 if response.status != 200:
                     raise SandboxUnavailableError("sandbox_http_status_invalid")
                 raw = response.read(MAX_SANDBOX_RESPONSE_BYTES + 1)
-        except urllib.error.HTTPError as exc:
+        except HTTPError as exc:
             # Do not include response body, headers, URL or credentials in logs/errors.
             raise SandboxUnavailableError(f"sandbox_http_{exc.code}") from None
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except (URLError, TimeoutError, OSError) as exc:
             raise SandboxUnavailableError("sandbox_transport_failed") from exc
         return validate_parser_result(raw)

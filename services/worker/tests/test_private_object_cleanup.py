@@ -1,6 +1,4 @@
 import uuid
-from datetime import UTC, datetime, timedelta
-
 import pytest
 
 from sfi_worker.config import WorkerSettings

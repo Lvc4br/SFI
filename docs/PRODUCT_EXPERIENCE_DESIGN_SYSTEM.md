@@ -244,3 +244,6 @@ A carga agregada do dashboard agora usa um contador monotônico de requisições
 
 ### Cartões e patrimônio — confirmação de gravação independente da atualização visual
 Os fluxos de cadastro de cartão, compra, pagamento de fatura e operações patrimoniais agora separam a confirmação da gravação na API da atualização posterior das listas/saldos. Se a API confirmar a operação e uma consulta de atualização falhar, a interface preserva a mensagem de sucesso e apresenta um aviso específico para atualizar os dados; não informa incorretamente que a operação financeira falhou. Se a própria gravação falhar, continua apresentando o erro original. Não há alteração dos cálculos, contratos ou registros financeiros. Testes automatizados de falha de refresh e validação de interface ainda pendentes.
+
+### Cartões — proteção ao alternar entre cartões
+A consulta de faturas agora usa sequência de requisição e só publica a resposta correspondente à seleção mais recente. Ao alternar rapidamente entre cartões, uma resposta atrasada do cartão anterior não pode substituir a lista do cartão atualmente selecionado; a lista também é limpa durante a nova consulta para não misturar ciclos. A validação com respostas fora de ordem ainda precisa ser automatizada e executada no navegador.

@@ -2,6 +2,7 @@ import hashlib
 import json
 import uuid
 
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 import app as sandbox_app
@@ -94,7 +95,7 @@ def test_parser_output_rejects_extra_fields():
     }
     try:
         sandbox_app._validate_parser_output(json.dumps(payload).encode())
-    except Exception as error:
+    except HTTPException as error:
         assert getattr(error, "status_code", None) == 502
     else:
         raise AssertionError("Unexpected parser fields must be rejected")

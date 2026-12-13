@@ -82,3 +82,16 @@ A migration `0040_private_object_expiry_cleanup` adiciona políticas RLS especí
 - o bucket lifecycle de 30 dias continua necessário como backstop para objetos órfãos sem linha no banco.
 
 A limpeza foi adicionada ao worker na PR #143 e ainda depende de validação real de PostgreSQL/RLS e permissões S3. Nenhum objeto foi apagado em bucket real.
+
+
+## Continuidade — submissão privada de PDF
+
+Foi implementado em uma branch empilhada sobre a PR #141 o endpoint `POST /api/v1/jobs/pdf-extractions`:
+- recebe o corpo bruto como `application/pdf`, limitado a 2 MiB e com assinatura PDF validada;
+- exige `Idempotency-Key` e calcula SHA-256 do conteúdo;
+- grava no bucket S3 compatível com chave aleatória sob prefixo do titular, sem ACL pública e com SSE-S3 AES256;
+- cria metadados `private_objects` com expiração lógica em 30 dias e job `bank_statement.pdf.extract.v1` na fila PostgreSQL;
+- repetição com mesma chave e mesmo conteúdo retorna o job existente; chave reutilizada com conteúdo diferente retorna conflito;
+- em falha de integridade concorrente, tenta remover o objeto órfão; em resultado ambíguo de commit, preserva o objeto para não quebrar uma tarefa que talvez tenha sido confirmada.
+
+O endpoint ainda não está na branch principal, não foi testado nem conectado ao frontend. A política de lifecycle do bucket deve remover o prefixo `users/` após 30 dias e ainda precisa ser configurada/validada; a expiração no banco bloqueia novas leituras depois desse prazo. A rotina de limpeza de objetos órfãos e o fluxo completo de revisão continuam pendentes. Não há deploy ou acesso a bucket real.

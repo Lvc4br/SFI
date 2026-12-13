@@ -9,6 +9,7 @@ import boto3
 from botocore.config import Config as BotoConfig
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sfi_api.config import get_settings
@@ -24,7 +25,6 @@ from sfi_api.schemas.pdf_extraction_result import (
     PdfExtractionResultResponse,
 )
 from sfi_api.schemas.worker_job import WorkerJobStatus
-
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 logger = logging.getLogger(__name__)
 PDF_UPLOAD_MAX_BYTES = 2 * 1024 * 1024
@@ -63,6 +63,7 @@ async def get_job(
     if job is None:
         raise HTTPException(status_code=404, detail="Tarefa não encontrada.")
     return WorkerJobStatus.model_validate(job)
+
 
 
 @router.get(

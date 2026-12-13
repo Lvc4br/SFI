@@ -267,3 +267,8 @@ As PRs continuam abertas e empilhadas; nenhuma foi integrada à `main` nesta atu
 6. Fechar retenção/exclusão de dados, SMTP e os fluxos de UX/mobile/desktop que ainda não estejam homologados.
 
 **Conclusão:** o núcleo financeiro já é amplo e o fluxo PDF avançou de arquitetura para upload, extração, revisão e importação selecionada à conciliação. Ainda não é uma release v1.0.0 pronta para produção: integração, testes executados, infraestrutura real e homologação continuam bloqueando a declaração de conclusão.
+
+
+### Privacidade — complemento
+
+A exportação agora inclui tarefas PDF, metadados dos objetos privados, resultados extraídos, importações e linhas de extrato. Payloads internos, object keys, idempotency keys, lease tokens e dados de lock são omitidos. O JSON não inclui os bytes do PDF original. A exclusão integral de conta/dados e a remoção coordenada dos objetos continuam pendentes.

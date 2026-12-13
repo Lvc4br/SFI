@@ -6,7 +6,7 @@ This image is a deliberately separate parser process. It is **not** a worker han
 
 - Input is mounted read-only at `/input/statement.pdf`.
 - Accepts textual PDFs only; encrypted files, invalid signatures, zero-page files and files above 20 MiB are rejected.
-- Maximum 500 pages, 80,000 extracted characters per page and 1,500,000 total characters.
+- Maximum 500 pages, 40,000 extracted characters per page and 700,000 total characters.
 - Emits one bounded JSON object on stdout. The result is marked `review_required`; it is never a transaction and must never update account balances.
 - Scanned-image PDFs are not OCR'd. Empty extracted text must remain a human-review outcome, not a successful bank statement import.
 - Parser exceptions and document contents are not written to stderr or application logs.

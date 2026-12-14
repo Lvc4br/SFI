@@ -15,11 +15,11 @@ const [html, tauriConfig] = await Promise.all([
 ]);
 
 if (
-  /<script\\b(?![^>]*\\bsrc\\s*=)[^>]*>/i.test(html)
-  || /<style\\b/i.test(html)
-  || /\\son[a-z]+\\s*=/i.test(html)
-  || /\\sstyle\\s*=/i.test(html)
-  || /(?:src|href)\\s*=\\s*["']https?:\\/\\//i.test(html)
+  /<script\b(?![^>]*\bsrc\s*=)[^>]*>/i.test(html)
+  || /<style\b/i.test(html)
+  || /\son[a-z]+\s*=/i.test(html)
+  || /\sstyle\s*=/i.test(html)
+  || /(?:src|href)\s*=\s*["']https?:\/\//i.test(html)
 ) {
   throw new Error("The Desktop setup HTML must use local external assets without inline code or remote resources.");
 }
@@ -27,7 +27,7 @@ if (
 const csp = tauriConfig.app?.security?.csp;
 if (
   typeof csp !== "string"
-  || /(?:^|;)\\s*(?:script-src|style-src)\\b[^;]*'unsafe-inline'/i.test(csp)
+  || /(?:^|;)\s*(?:script-src|style-src)\b[^;]*'unsafe-inline'/i.test(csp)
 ) {
   throw new Error("The Desktop setup CSP must not allow inline scripts or styles.");
 }

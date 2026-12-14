@@ -193,3 +193,11 @@ As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao 
 - **Bloqueios mantidos:** issue #22 (homologação manual Windows/WebView2), #47 (CIDRs/proxy/rate limit e staging), #156 (ruleset administrativo da `main`), ambiente Neon hospedado atualizado, SMTP e ensaio operacional de backup/restore. Não houve deploy, migration em banco real, alteração de secrets ou release.
 
 **Decisão:** desenvolvimento continua avançado, mas não liberar V1.0.0, beta público ou produção até cumprir os gates operacionais e de homologação.
+
+
+## Addendum — revisão da CSP Tauri e correção de IPC (14/12/2026)
+
+- A PR #209 removeu permissões inline da CSP e separou os assets locais. CI e CodeQL pós-merge passaram nos seis jobs e no CodeQL.
+- A leitura da [documentação oficial Tauri v2 sobre CSP](https://v2.tauri.app/security/csp/) revelou que `connect-src` deve incluir `ipc:` e `http://ipc.localhost` para chamadas `invoke()` alcançarem o processo Rust. A CSP integrada pela #209 ainda não incluía essas fontes.
+- A PR #211 (`fix/desktop-csp-tauri-ipc`) adiciona os dois endpoints IPC e amplia o build guard para exigir sua presença, sem reintroduzir `'unsafe-inline'` ou permitir origens remotas. A PR está aberta e aguarda CI, Browser Session E2E e CodeQL.
+- Até a integração e validação da #211, a tela local não deve ser considerada operacionalmente homologada; o risco é a ponte `invoke()` ser bloqueada pela CSP. Nenhuma homologação manual WebView2 foi executada.

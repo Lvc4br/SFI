@@ -33,7 +33,7 @@ const directives = new Map();
 for (const directive of csp.split(";")) {
   const trimmed = directive.trim();
   if (!trimmed) continue;
-  const [rawName, ...sources] = trimmed.split(/\\s+/);
+  const [rawName, ...sources] = trimmed.split(/\s+/);
   const name = rawName.toLowerCase();
   if (directives.has(name)) {
     throw new Error(`The Desktop setup CSP must not repeat the ${name} directive.`);

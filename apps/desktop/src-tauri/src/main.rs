@@ -59,7 +59,7 @@ fn is_allowed_navigation(url: &Url, allowed_host: &RwLock<Option<String>>) -> bo
     }
 
     if url.scheme() != "https"
-        || url.username().len() > 0
+        || !url.username().is_empty()
         || url.password().is_some()
         || url.port_or_known_default() != Some(443)
     {

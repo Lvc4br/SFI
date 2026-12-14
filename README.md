@@ -86,11 +86,13 @@ O script confirma o host de destino e pede que você digite `APLICAR`; depois ex
 
 ## Estado de entrega
 
-- `main` auditada nesta atualização: `08b2519d70da58bb6756109279d2c83bb98c4b4d` (PRs #195, #196, #198, #199 e #200 integradas; checks das PRs aprovados).
-- PR #198 integrou o hardening de navegação Desktop; PRs #199 e #200 reconciliaram a documentação de segurança, Neon e staging. CI e CodeQL pós-merge do SHA atual estavam em execução na última consulta.
-- O instalador NSIS gerado pelo CI pós-merge da PR #194 é artefato de build, não instalador homologado ou release.
-- `main` permanece sem proteção/ruleset confirmado; issue #156 aberta.
-- Nenhuma alteração foi feita em produção, Neon, secrets ou contas externas.
+- Main atual: `1e1986fe34c08d2f8d0d293f3c104bffd9e6af73` (14/12/2026).
+- PR #203 integrada por squash: a tela local de configuração usa a API oficial `@tauri-apps/api` 2.13.0 empacotada localmente; `withGlobalTauri` está desabilitado e não há dependência de CDN.
+- CI da PR #203 passou em 9 checks, incluindo Desktop Windows/NSIS, Browser Session E2E e CodeQL. O artefato NSIS é evidência de build, não de instalação manual, assinatura ou homologação.
+- CI pós-merge da PR #203 concluída com sucesso: API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows e análise Python/TypeScript passaram. O Desktop concluiu `cargo check`, testes de validação de endpoint e build NSIS. Artefato: SHA-256 `4096cfb6e716bf3e3d52335c39035b570bf7f13703423e02b99934e63b0dd634`. Isso não substitui homologação manual.
+- Desktop continua online-first, sem banco financeiro SQLite local e sem operação offline. Instalação real Windows 10/11, WebView2, sessão/cookies, downloads, links externos/OAuth, upgrade/uninstall e assinatura permanecem pendentes na issue #22.
+- `main` permanece sem proteção/ruleset confirmado; issue #156 aberta. Staging, Neon hospedado atualizado, proxy/rate limit operacional e backup/restore continuam bloqueios; issues #47 e #156 e runbook de staging registram as dependências.
+- Não há release V1.0.0 nem autorização para beta público/produção. Nenhuma alteração foi feita em produção, Neon, secrets ou contas externas nesta atualização.
 
 ## Documentação
 

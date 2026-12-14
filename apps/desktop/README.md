@@ -116,3 +116,8 @@ A PR #207 passou nos nove checks: API (`ruff`, `pytest -q`, smoke de migrações
 A PR #209 foi integrada por squash em `f5d1e3033209e7b5329858cbdd32bbf0e13ffb9e`. A tela local de configuração carrega JavaScript de `ui/app.js` e estilos de `ui/styles.css`, ambos empacotados localmente em `ui-dist`; não há scripts, estilos ou recursos remotos no HTML. A CSP não permite `'unsafe-inline'` em `script-src` nem em `style-src` e acrescenta `object-src 'none'`, `base-uri 'self'` e `form-action 'self'`. O script de build verifica essas condições antes de copiar os assets e falha se encontrar código/estilo inline, handlers inline ou recursos HTTP(S) remotos.
 
 Os nove checks da PR #209 passaram: API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows (`npm ci`, build dos assets, `cargo check`, testes Rust e NSIS), Browser Session E2E, CodeQL e análise Python/TypeScript. A CI pós-merge e o CodeQL do commit integrado ainda precisam ser confirmados separadamente. Esta CSP é da tela local de setup; não substitui a CSP que o site remoto deve servir. Homologação real WebView2, sessão/cookies, links externos, downloads, assinatura e instalação permanecem pendentes na issue #22.
+
+
+## Compatibilidade da CSP com IPC Tauri — correção em andamento
+
+A revisão pós-PR #209 identificou que a diretiva `connect-src` precisa permitir `ipc:` e `http://ipc.localhost` para a ponte `invoke()` do Tauri 2, conforme a [documentação oficial de CSP do Tauri](https://v2.tauri.app/security/csp/). A configuração atual da main após a #209 ainda permitia apenas `'self'`; a correção está isolada na PR #211 e o build passou a exigir ambas as fontes. Não considerar o setup homologado até que a PR seja integrada e o Browser Session E2E valide a comunicação IPC.

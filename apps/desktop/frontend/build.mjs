@@ -38,8 +38,8 @@ const directives = Object.fromEntries(
     return [name, sources];
   }),
 );
-const connectSources = directives["connect-src"] ?? [];
-if (!connectSources.includes("ipc:") || !connectSources.includes("http://ipc.localhost")) {
+const connectSources = new Set(directives["connect-src"] ?? []);
+if (!connectSources.has("ipc:") || !connectSources.has("http://ipc.localhost")) {
   throw new Error("The Desktop setup CSP must allow Tauri IPC through ipc: and http://ipc.localhost.");
 }
 

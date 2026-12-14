@@ -22,7 +22,9 @@ test("requires explicit script-src and style-src directives", () => {
 
 for (const directive of ["script-src", "script-src-elem", "script-src-attr", "style-src", "style-src-elem", "style-src-attr"]) {
   test(`rejects unsafe-inline in ${directive}`, () => {
-    const policy = valid.replace("script-src 'self'", `script-src 'self'; ${directive} 'unsafe-inline'`);
+    const policy = directive === "script-src"
+      ? valid.replace("script-src 'self'", "script-src 'unsafe-inline'")
+      : valid.replace("style-src 'self'", `style-src 'self'; ${directive} 'unsafe-inline'`);
     assert.throws(() => validateDesktopCsp(policy), /must not allow inline content/);
   });
 }

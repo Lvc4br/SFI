@@ -72,7 +72,7 @@ Nenhum deploy de produção, migration em banco real, alteração de secrets, op
 
 ---
 
-## Addendum de atualização — 14/12/2026 (após PRs #193–#195)
+## Addendum de atualização — 14/12/2026 (após PRs #193–#196)
 
 Este addendum prevalece sobre qualquer afirmação conflitante nas seções históricas acima. A auditoria original foi escrita antes da integração do shell Desktop e precisa ser lida com esta correção.
 

@@ -2,7 +2,7 @@
 
 **Data:** 14/12/2026  
 **Branch:** `main`  
-**Commit:** `34f9b90b5a4cfc63cbd28f07f6595549e23dc3d7`
+**Commit:** `5eadc0a4a205f84cfe8cabdae17da9a3a30d096d`
 
 > Esta auditoria distingue código integrado, checks automatizados e homologação operacional. CI verde não comprova, por si só, operação em staging, isolamento no provedor hospedado ou restauração de backup.
 
@@ -19,7 +19,7 @@ Desde a auditoria anterior, foram integradas as PRs #178–#188. Destaques:
 
 A PR #187 foi integrada em 14/12. CI, Browser Session E2E e CodeQL passaram antes do merge. As execuções pós-merge de CI (cinco jobs, incluindo API/PostgreSQL/RLS) e CodeQL da PR #187 foram confirmadas como sucesso. Para a PR #188, CI/E2E/CodeQL pré-merge e CI/CodeQL pós-merge foram confirmados como sucesso.
 
-A PR #189 atualizou a documentação de prontidão e a auditoria do projeto; foi integrada após CI, Browser Session E2E e CodeQL aprovados.
+A PR #189 atualizou a documentação de prontidão e a auditoria do projeto; foi integrada após CI, Browser Session E2E e CodeQL aprovados. A PR #191 corrigiu a validação de configuração para staging, exigindo PostgreSQL com TLS, papel `sfi_runtime`, cookies Secure, JWT forte com HS256, origens CORS/frontend HTTPS e adaptadores de cotação desativados. CI (cinco jobs), Browser Session E2E e CodeQL passaram antes do merge; os checks pós-merge estavam em execução no momento desta auditoria.
 
 ## 2. Controles e limites
 
@@ -60,7 +60,7 @@ A PR #25 permanece Draft e isolada da arquitetura online-first. Ainda falta prov
 
 ## 5. PRs abertas na revisão
 
-- **#189:** atualização documental de prontidão e auditoria, integrada em 14/12 após checks verdes.
+- **#191:** validação segura de configurações de staging; integrada em 14/12 após CI, Browser Session E2E e CodeQL aprovados. Checks pós-merge ainda em execução na atualização.
 - **#25 (Draft):** backup SQLite experimental; não integrar sem revisão arquitetural e homologação.
 
 ## 6. Decisão

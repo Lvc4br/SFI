@@ -46,8 +46,11 @@ fn validate_endpoint(value: &str) -> Result<Url, String> {
 }
 
 fn is_setup_origin(url: &Url) -> bool {
-    url.scheme() == "tauri"
-        && url.host_str() == Some("localhost")
+    // Tauri uses tauri://localhost on platforms with a custom scheme and
+    // http://tauri.localhost on Windows WebView2 unless HTTPS scheme is enabled.
+    let local_origin = (url.scheme() == "tauri" && url.host_str() == Some("localhost"))
+        || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost"));
+    local_origin
         && url.port().is_none()
         && url.username().is_empty()
         && url.password().is_none()
@@ -238,6 +241,8 @@ mod tests {
     fn allows_only_the_exact_local_setup_authority() {
         assert!(is_setup_origin(&Url::parse("tauri://localhost").unwrap()));
         assert!(!is_setup_origin(&Url::parse("https://sfi.example.com").unwrap()));
+        assert!(is_setup_origin(&Url::parse("http://tauri.localhost").unwrap()));
+        assert!(!is_setup_origin(&Url::parse("http://tauri.localhost:1234").unwrap()));
         assert!(!is_setup_origin(&Url::parse("tauri://other-host").unwrap()));
         assert!(!is_setup_origin(&Url::parse("tauri://localhost:1234").unwrap()));
         assert!(!is_setup_origin(&Url::parse("tauri://user@localhost").unwrap()));
@@ -248,6 +253,10 @@ mod tests {
         let allowed = RwLock::new(Some("sfi.example.com".to_string()));
         assert!(is_allowed_navigation(
             &Url::parse("tauri://localhost").unwrap(),
+            &allowed
+        ));
+        assert!(is_allowed_navigation(
+            &Url::parse("http://tauri.localhost").unwrap(),
             &allowed
         ));
         assert!(is_allowed_navigation(

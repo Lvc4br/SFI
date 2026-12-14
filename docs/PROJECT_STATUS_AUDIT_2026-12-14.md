@@ -2,7 +2,7 @@
 
 **Data:** 14/12/2026  
 **Branch:** `main`  
-**Commit:** `978a274fa0a4d30a9f4b40841c1d24e4d96b8b16`
+**Commit:** `f5d1e3033209e7b5329858cbdd32bbf0e13ffb9e`
 
 > Esta auditoria distingue código integrado, checks automatizados e homologação operacional. CI verde não comprova, por si só, operação em staging, isolamento no provedor hospedado ou restauração de backup.
 
@@ -177,3 +177,19 @@ As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao 
 - Os nove checks da PR passaram: API (`ruff`, `pytest -q`, smoke de migrações PostgreSQL, papéis PostgreSQL/worker de menor privilégio, RLS e revisão da migration), Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows (`cargo check`, testes Rust e NSIS), Browser Session E2E, CodeQL e análise Python/TypeScript.
 - CI pós-merge e CodeQL para o commit `9cf8a09af75bc851ce49c4a3ef26d3c2ba54dd3e` estão em execução e ainda não devem ser declarados aprovados.
 - **Decisão mantida:** Desktop online-first e não homologado. Issue #22, staging, validação operacional de proxy/rate limit, proteção administrativa da `main`, backup/restore operacional e release continuam pendentes. Não liberar V1.0.0, beta público ou produção.
+
+
+---
+
+## Addendum — PRs #207–#209 e estado da main (14/12/2026)
+
+- Main atual: `f5d1e3033209e7b5329858cbdd32bbf0e13ffb9e`.
+- **PR #207** (`fix/desktop-clear-config-transaction-artifacts`) integrada por squash em `9cf8a09af75bc851ce49c4a3ef26d3c2ba54dd3e`. A ação nativa de limpar servidor remove backup `.json.bak`, temporário `.json.tmp` e `server.json`, nessa ordem; se a remoção de artefato de recuperação falhar, preserva o arquivo principal. Testes cobrem remoção dos três arquivos e idempotência.
+- CI pós-merge da #207 [49347052533](https://github.com/Lvc4br/SFI/actions/runs/49347052533) e CodeQL [49347052579](https://github.com/Lvc4br/SFI/actions/runs/49347052579) concluíram com sucesso.
+- **PR #208** (`docs/record-desktop-config-clear-pr207`) integrada por squash em `ff511b6452ff03fd5b75060f9beb77c66fd1aa8e`. Atualizou README, guia Desktop e auditoria. A CI pós-merge [49347831258](https://github.com/Lvc4br/SFI/actions/runs/49347831258) concluiu com sucesso nos seis jobs (API, Web, Worker, PDF Parser, PDF Sandbox e Desktop Windows); CodeQL [49347831536](https://github.com/Lvc4br/SFI/actions/runs/49347831536) também passou.
+- **PR #209** (`security/desktop-remove-inline-csp`) integrada por squash em `f5d1e3033209e7b5329858cbdd32bbf0e13ffb9e`. A tela local de configuração foi separada em `index.html`, `app.js` e `styles.css`, todos assets locais; CSP remove `'unsafe-inline'` de `script-src` e `style-src` e acrescenta `object-src 'none'`, `base-uri 'self'` e `form-action 'self'`. O build verifica que o HTML não contenha scripts/estilos/handlers inline nem recursos HTTP(S) remotos e rejeita CSP com permissões inline para scripts/estilos.
+- Os nove checks pré-merge da #209 passaram, incluindo `npm ci`, build dos assets, `cargo check`, testes Rust, build NSIS, Browser Session E2E, CodeQL e análise Python/TypeScript. CI pós-merge [49348627382](https://github.com/Lvc4br/SFI/actions/runs/49348627382) e CodeQL [49348627285](https://github.com/Lvc4br/SFI/actions/runs/49348627285) estavam em execução no momento desta atualização; não registrar sucesso antes do encerramento.
+- **Limite de CSP:** a política configurada no Tauri protege a tela local de setup; não substitui nem altera a política enviada pelo site remoto. A página remota continua sujeita à sua própria CSP e à homologação de WebView2.
+- **Bloqueios mantidos:** issue #22 (homologação manual Windows/WebView2), #47 (CIDRs/proxy/rate limit e staging), #156 (ruleset administrativo da `main`), ambiente Neon hospedado atualizado, SMTP e ensaio operacional de backup/restore. Não houve deploy, migration em banco real, alteração de secrets ou release.
+
+**Decisão:** desenvolvimento continua avançado, mas não liberar V1.0.0, beta público ou produção até cumprir os gates operacionais e de homologação.

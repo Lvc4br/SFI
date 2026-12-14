@@ -185,5 +185,5 @@ As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao 
 - `connect-src` agora contém `'self'`, `ipc:` e `http://ipc.localhost`, sem relaxar `script-src`/`style-src` e sem reintroduzir `'unsafe-inline'`.
 - Build guard faz tokenização de diretivas e correspondência exata das fontes IPC. A primeira revisão do CodeQL identificou comparação parcial; foi corrigida para `Set.has` antes da aprovação final.
 - Os nove checks da PR #211 passaram: API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows/NSIS, Browser Session E2E, análise Python/TypeScript e CodeQL.
-- Ainda pendente: CI e CodeQL pós-merge da #211, além de homologação manual Windows 10/11, WebView2, instalação, sessão, navegação, downloads, OAuth/links externos e upgrade/uninstall.
-- PR #210 de documentação foi fechada por ter ficado baseada no snapshot anterior; este addendum será submetido em uma branch atualizada a partir da nova main.
+- CI pós-merge [49350251223](https://github.com/Lvc4br/SFI/actions/runs/49350251223) e CodeQL [49350251310](https://github.com/Lvc4br/SFI/actions/runs/49350251310) concluíram com sucesso. Continua pendente a homologação manual Windows 10/11, WebView2, instalação, sessão, navegação, downloads, OAuth/links externos e upgrade/uninstall.
+- PR #210 de documentação foi fechada por ter ficado baseada no snapshot anterior; a atualização documental está na PR #212.

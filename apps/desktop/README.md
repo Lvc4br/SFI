@@ -114,3 +114,8 @@ A PR #207 passou nos nove checks: API (`ruff`, `pytest -q`, smoke de migrações
 ## CSP e canal IPC do Tauri 2
 
 A PR #211 corrigiu `connect-src` para incluir `ipc:` e `http://ipc.localhost`, conforme a [documentação oficial de CSP do Tauri](https://v2.tauri.app/security/csp/). O build guard tokeniza a CSP e exige correspondência exata das duas fontes com `Set.has`, além de continuar rejeitando permissões inline para scripts e estilos. Os nove checks da PR #211 passaram (CI Windows/NSIS, Browser Session E2E, CodeQL e demais serviços). CI pós-merge [49350251223](https://github.com/Lvc4br/SFI/actions/runs/49350251223) e CodeQL [49350251310](https://github.com/Lvc4br/SFI/actions/runs/49350251310) também concluíram com sucesso. A ponte IPC ainda requer homologação funcional no WebView2 instalado; checks automatizados não comprovam comportamento de instalação e uso real.
+
+
+## Hardening do build guard CSP — PR #213
+
+A PR #213 reforçou a validação estática da CSP durante o build: diretivas repetidas são rejeitadas (comparação case-insensitive do nome), `script-src` e `style-src` precisam estar declaradas explicitamente, e `'unsafe-inline'` é bloqueado nas diretivas de script e estilo, incluindo variantes `-elem` e `-attr`. A checagem das fontes Tauri IPC permanece por tokens exatos em `connect-src`; a política runtime não foi ampliada por essa PR. Os nove checks passaram, incluindo `desktop-windows`/NSIS, Browser Session E2E e CodeQL. Isso não substitui homologação em Windows/WebView2 instalado.

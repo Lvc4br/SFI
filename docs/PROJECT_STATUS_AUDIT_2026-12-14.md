@@ -187,3 +187,17 @@ As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao 
 - Os nove checks da PR #211 passaram: API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows/NSIS, Browser Session E2E, análise Python/TypeScript e CodeQL.
 - CI pós-merge [49350251223](https://github.com/Lvc4br/SFI/actions/runs/49350251223) e CodeQL [49350251310](https://github.com/Lvc4br/SFI/actions/runs/49350251310) concluíram com sucesso. Continua pendente a homologação manual Windows 10/11, WebView2, instalação, sessão, navegação, downloads, OAuth/links externos e upgrade/uninstall.
 - PR #210 de documentação foi fechada por ter ficado baseada no snapshot anterior; a atualização documental está na PR #212.
+
+
+---
+
+## Addendum — hardening do build guard CSP (PR #213, 14/12/2026)
+
+- PR #213 integrada por squash em `2bcca5e472727faa782f95b5181bf680467a6384`.
+- O build guard agora rejeita diretivas CSP duplicadas, exige `script-src` e `style-src` explícitas e bloqueia `'unsafe-inline'` em diretivas de script/estilo, incluindo variantes `-elem` e `-attr`.
+- As fontes IPC continuam verificadas por correspondência exata; a PR não altera a CSP runtime nem amplia origens permitidas.
+- Os nove checks da PR passaram: CodeQL, Browser Session E2E, Web, análise Python/TypeScript, PDF Parser, API, Desktop Windows/NSIS, Worker e PDF Sandbox.
+- CI pós-merge foi iniciada para o SHA `2bcca5e472727faa782f95b5181bf680467a6384`; resultados finais devem ser confirmados antes de registrar sucesso.
+- A PR #212 atualizou README, guia Desktop e esta auditoria para registrar a correção IPC/CSP da #211 e evidências históricas. A atualização específica da #213 está nesta revisão documental.
+
+**Limites mantidos:** homologação manual Windows 10/11 e WebView2, instalação limpa, sessão/cookies, CORS/CSRF, IPC, redirects, downloads, OAuth/links externos, upgrade/uninstall e assinatura continuam pendentes na issue #22. Staging, Neon hospedado/migrations, proxy/rate limit operacional, backup/restore e proteção administrativa da `main` continuam gates separados. Não liberar V1.0.0, beta público ou produção.

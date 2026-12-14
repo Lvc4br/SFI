@@ -86,7 +86,7 @@ O script confirma o host de destino e pede que você digite `APLICAR`; depois ex
 
 ## Estado de entrega
 
-- Main atual: `9cf8a09af75bc851ce49c4a3ef26d3c2ba54dd3e` (14/12/2026).
+- Main atual: `ed9531c5c8f87af9004775f56eb340ee499625dc` (14/12/2026, após PRs #211–#213 e documentação #212).
 - PR #203 integrada por squash: a tela local de configuração usa a API oficial `@tauri-apps/api` 2.13.0 empacotada localmente; `withGlobalTauri` está desabilitado e não há dependência de CDN.
 - PR #205 integrada por squash (`0bd40969`): a persistência de `server.json` no Desktop usa arquivo temporário e backup, com rollback e recuperação na inicialização; testes cobrem criação, substituição, arquivo corrompido e interrupção.
 - PR #207 integrada por squash (`9cf8a09a`): a ação nativa de limpar servidor remove também os artefatos `.json.bak` e `.json.tmp` antes de apagar a configuração principal, impedindo a restauração acidental de endpoint antigo. Foram adicionados testes para limpeza completa e idempotência.
@@ -191,7 +191,7 @@ As migrations PostgreSQL são verificadas na CI com um banco efêmero; não exec
 
 ## Status
 
-**Snapshot de engenharia — 14/12/2026 (main `9cf8a09af75bc851ce49c4a3ef26d3c2ba54dd3e`):** consulte [auditoria atual](docs/PROJECT_STATUS_AUDIT_2026-12-14.md), [baseline V1.0.0](docs/RELEASE_V1_EXECUTABLE_BASELINE.md) e [runbook de staging](docs/STAGING_HOMOLOGATION_RUNBOOK.md). A `main` contém Web React, API FastAPI, Worker, parser/sandbox PDF e shell Desktop Windows Tauri 2. O shell Desktop é online-first e ainda depende de homologação Windows/WebView2 e ambiente HTTPS. Mobile não está integrado. A PR #25 continua experimental e não define o cliente oficial. Não há staging homologado nem release V1.0.0.
+**Snapshot de engenharia — 14/12/2026 (main `ed9531c5c8f87af9004775f56eb340ee499625dc`):** consulte [auditoria atual](docs/PROJECT_STATUS_AUDIT_2026-12-14.md), [baseline V1.0.0](docs/RELEASE_V1_EXECUTABLE_BASELINE.md) e [runbook de staging](docs/STAGING_HOMOLOGATION_RUNBOOK.md). A `main` contém Web React, API FastAPI, Worker, parser/sandbox PDF e shell Desktop Windows Tauri 2. O shell Desktop é online-first e ainda depende de homologação Windows/WebView2 e ambiente HTTPS. Mobile não está integrado. A PR #25 continua experimental e não define o cliente oficial. Não há staging homologado nem release V1.0.0.
 
 **Fase 2 — núcleo financeiro integrado; preparação operacional ainda pendente.** A `main` contém o núcleo Web/API, autenticação com sessões HttpOnly, proteção de IP atrás de proxies configurados, contas, categorias, movimentações, saldos, resumo, orçamentos, transferências, estornos, recorrências, previsão de fluxo de caixa, listas de compras e filtros do histórico. O dashboard inclui indicadores visuais de gastos e contas. A fundação de segurança inclui RLS, papel de runtime `sfi_runtime`, rate limiting compartilhado, recuperação de senha, exportação de dados e testes de isolamento entre tenants/sessões. A CI valida a cadeia de migrations PostgreSQL até `0040_private_object_expiry_cleanup` e a cobertura RLS ampliada; o estado do Neon de desenvolvimento deve ser lido separadamente.
 
@@ -222,3 +222,6 @@ A PR #207 integrou a limpeza dos artefatos de recuperação junto à ação nati
 
 
 **Compatibilidade Tauri IPC:** a PR #211 integrou `ipc:` e `http://ipc.localhost` em `connect-src` e adicionou validação por tokens exatos no build. A CI da PR passou em todos os nove checks, incluindo CodeQL, Browser Session E2E, testes Rust e instalador NSIS. Isso não substitui a homologação em WebView2/Windows real.
+
+
+**Hardening adicional do build guard CSP — PR #213:** rejeita diretivas duplicadas (inclusive diferenças de caixa no nome), exige `script-src` e `style-src` explícitas e bloqueia `'unsafe-inline'` nas diretivas de script/estilo, mantendo as fontes IPC verificadas por correspondência exata. Os nove checks da PR passaram, incluindo Desktop Windows/NSIS e CodeQL. CI pós-merge está em validação; homologação real Windows/WebView2 continua pendente.

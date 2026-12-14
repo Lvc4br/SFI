@@ -44,7 +44,7 @@ P0: autenticação, isolamento, transações, backup, cálculos e integridade. P
 ## Atualização transversal — 14/12/2026
 
 - **Plataformas:** Web/API integrados; shell Windows Tauri 2 integrado (online-first, não autônomo e não homologado); Mobile Expo ainda planejado.
-- **Entrega:** PR #194 integrou o shell; PR #195 integrou restrição de IPC; PR #196 está aberta para endurecer a autoridade da tela local e aguarda conclusão de CI.
+- **Entrega:** PR #194 integrou o shell; PR #195 integrou restrição de IPC; PR #196 integrou endurecimento da autoridade da tela local após CI, Browser Session E2E e CodeQL aprovados.
 - **Operação:** sem staging homologado, sem instalação Windows real documentada e sem restore operacional demonstrado.
 - **Segurança:** ruleset de `main` ainda não confirmado; proxy/CIDRs finais e navegação WebView2 ainda pendentes.
 - **Release:** V1.0.0 não liberada. Use os gates A–E do baseline como critérios de saída, não a contagem de fases como indicador de conclusão.

@@ -86,8 +86,8 @@ O script confirma o host de destino e pede que você digite `APLICAR`; depois ex
 
 ## Estado de entrega
 
-- `main` auditada nesta atualização: `8c15b6a0ad3e2e51c44d754b466f14ccf99fe659` (PR #195 integrada; CI e CodeQL pós-merge aprovados).
-- PR #196 endurece a origem do comando IPC Desktop; no momento desta atualização, CI API, Desktop Windows e Browser Session E2E ainda estavam em execução. Não tratar como integrada.
+- `main` auditada nesta atualização: `2eadeca08fae9f8225f623b5c21340cfe748ffc7` (PRs #195 e #196 integradas; CI, Browser Session E2E e CodeQL aprovados).
+- PR #196 endureceu a autoridade local do comando IPC Desktop e foi integrada após CI, Browser Session E2E e CodeQL aprovados.
 - O instalador NSIS gerado pelo CI pós-merge da PR #194 é artefato de build, não instalador homologado ou release.
 - `main` permanece sem proteção/ruleset confirmado; issue #156 aberta.
 - Nenhuma alteração foi feita em produção, Neon, secrets ou contas externas.

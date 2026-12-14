@@ -129,6 +129,25 @@ fn recover_config_transaction(path: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
+fn remove_config_artifact(path: &std::path::Path) -> Result<(), String> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(format!("Não foi possível remover um arquivo de configuração: {error}")),
+    }
+}
+
+fn clear_server_config(path: &std::path::Path) -> Result<(), String> {
+    let backup_path = path.with_extension("json.bak");
+    let temporary_path = path.with_extension("json.tmp");
+
+    // Remove recovery artifacts first. If any cleanup fails, leave the primary
+    // config untouched rather than allowing a stale backup to resurrect it.
+    remove_config_artifact(&backup_path)?;
+    remove_config_artifact(&temporary_path)?;
+    remove_config_artifact(path)
+}
+
 fn write_server_config(path: &std::path::Path, contents: &[u8]) -> Result<(), String> {
     let temporary_path = path.with_extension("json.tmp");
     let backup_path = path.with_extension("json.bak");
@@ -201,10 +220,7 @@ fn setup_url() -> Result<Url, String> {
 
 fn clear_server(app: &AppHandle) -> Result<(), String> {
     let path = config_path(app)?;
-    if path.exists() {
-        fs::remove_file(path)
-            .map_err(|error| format!("Não foi possível remover a configuração: {error}"))?;
-    }
+    clear_server_config(&path)?;
 
     let allowed_host = app.state::<AllowedRemoteHost>();
     set_allowed_host(&allowed_host, None)?;
@@ -304,6 +320,33 @@ mod tests {
         std::fs::write(&path, b"not-json").unwrap();
         super::write_server_config(&path, br#"{"endpoint":"https://recovered.example.com"}"#).unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), br#"{"endpoint":"https://recovered.example.com"}"#);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn clearing_config_removes_primary_backup_and_temporary_files() {
+        let path = test_config_path("clear");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let backup = path.with_extension("json.bak");
+        let temporary = path.with_extension("json.tmp");
+        std::fs::write(&path, b"current-config").unwrap();
+        std::fs::write(&backup, b"stale-backup").unwrap();
+        std::fs::write(&temporary, b"stale-temporary").unwrap();
+
+        super::clear_server_config(&path).unwrap();
+
+        assert!(!path.exists());
+        assert!(!backup.exists());
+        assert!(!temporary.exists());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn clearing_config_succeeds_when_no_files_exist() {
+        let path = test_config_path("clear-empty");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+        super::clear_server_config(&path).unwrap();
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

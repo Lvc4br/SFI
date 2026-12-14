@@ -157,6 +157,17 @@ fn configure_server(
     navigate(&window, endpoint)
 }
 
+fn setup_url() -> Result<Url, String> {
+    // Tauri's default Windows WebView2 origin uses the http://tauri.localhost
+    // scheme. Other platforms use the registered tauri://localhost scheme.
+    #[cfg(target_os = "windows")]
+    let origin = "http://tauri.localhost";
+    #[cfg(not(target_os = "windows"))]
+    let origin = "tauri://localhost";
+
+    Url::parse(origin).map_err(|error| format!("Endereço local inválido: {error}"))
+}
+
 fn clear_server(app: &AppHandle) -> Result<(), String> {
     let path = config_path(app)?;
     if path.exists() {
@@ -170,9 +181,7 @@ fn clear_server(app: &AppHandle) -> Result<(), String> {
     let window = app
         .get_webview_window("main")
         .ok_or_else(|| "Janela principal não encontrada.".to_string())?;
-    let setup_url = Url::parse("tauri://localhost")
-        .map_err(|error| format!("Endereço local inválido: {error}"))?;
-    navigate(&window, setup_url)
+    navigate(&window, setup_url()?)
 }
 
 fn read_saved_endpoint(app: &tauri::App) -> Option<Url> {
@@ -235,7 +244,7 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_allowed_navigation, is_setup_origin, validate_endpoint};
+    use super::{is_allowed_navigation, is_setup_origin, setup_url, validate_endpoint};
     use std::sync::RwLock;
     use url::Url;
 
@@ -276,6 +285,15 @@ mod tests {
         assert!(!is_setup_origin(&Url::parse("tauri://other-host").unwrap()));
         assert!(!is_setup_origin(&Url::parse("tauri://localhost:1234").unwrap()));
         assert!(!is_setup_origin(&Url::parse("tauri://user@localhost").unwrap()));
+    }
+
+    #[test]
+    fn setup_url_matches_the_platform_webview_origin() {
+        let origin = setup_url().unwrap();
+        #[cfg(target_os = "windows")]
+        assert!(is_setup_origin(&origin) && origin.as_str() == "http://tauri.localhost/");
+        #[cfg(not(target_os = "windows"))]
+        assert!(is_setup_origin(&origin) && origin.as_str() == "tauri://localhost");
     }
 
     #[test]

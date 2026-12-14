@@ -109,3 +109,8 @@ A execução [49345416673](https://github.com/Lvc4br/SFI/actions/runs/4934541667
 A ação nativa de limpar o servidor agora remove `.json.bak` e `.json.tmp` antes de remover `server.json`. Isso impede que um backup residual seja restaurado na inicialização depois que o usuário escolheu limpar a configuração. Se a remoção de backup ou temporário falhar, a função retorna erro e mantém o arquivo principal. A operação trata arquivos ausentes como sucesso. Testes cobrem remoção dos três arquivos e limpeza quando nenhum arquivo existe.
 
 A PR #207 passou nos nove checks: API (`ruff`, `pytest -q`, smoke de migrações PostgreSQL, provisionamento de papéis com menor privilégio, RLS e revisão de migration), Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows (`cargo check`, testes Rust e NSIS), Browser Session E2E, CodeQL e análise Python/TypeScript. CI pós-merge está em execução; homologação manual permanece pendente.
+
+
+## CSP e canal IPC do Tauri 2
+
+A PR #211 corrigiu `connect-src` para incluir `ipc:` e `http://ipc.localhost`, conforme a [documentação oficial de CSP do Tauri](https://v2.tauri.app/security/csp/). O build guard tokeniza a CSP e exige correspondência exata das duas fontes com `Set.has`, além de continuar rejeitando permissões inline para scripts e estilos. Os nove checks da PR #211 passaram (CI Windows/NSIS, Browser Session E2E, CodeQL e demais serviços). A ponte IPC ainda requer homologação funcional no WebView2 instalado; checks automatizados não comprovam comportamento de instalação e uso real.

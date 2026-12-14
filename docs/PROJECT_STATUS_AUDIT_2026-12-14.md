@@ -2,7 +2,7 @@
 
 **Data:** 14/12/2026  
 **Branch:** `main`  
-**Commit:** `2eadeca08fae9f8225f623b5c21340cfe748ffc7`
+**Commit:** `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`
 
 > Esta auditoria distingue código integrado, checks automatizados e homologação operacional. CI verde não comprova, por si só, operação em staging, isolamento no provedor hospedado ou restauração de backup.
 
@@ -45,8 +45,8 @@ A implementação e testes avançaram, inclusive pela PR #187. Ainda falta autor
 ### #22 — Desktop Windows
 Falta homologação real de instalação, sidecar/WebView, offline, operações sintéticas, backup/restore criptografado, upgrade, uninstall e DPAPI. Build de CI não substitui ensaio real.
 
-### #24 e #27 — backup pré-migration SQLite
-A PR #25 permanece Draft e isolada da arquitetura online-first. Ainda falta provar restore, tolerância a falhas e upgrade em Windows. Não integrar a cadeia experimental em bloco.
+### #24 e #27 — encerradas como obsoletas
+As issues #24 e #27 foram encerradas como não planejadas em 14/12: o runtime legado `services/api/src/sfi_api/desktop_runtime.py` não existe na `main`, e o Desktop oficial é Tauri online-first sem banco SQLite financeiro local. A PR #25 foi fechada sem merge por pertencer à arquitetura antiga. Se armazenamento local/offline voltar ao escopo, será necessário novo desenho e novos critérios de backup/restore.
 
 ## 4. Outras pendências para V1.0.0
 
@@ -58,10 +58,11 @@ A PR #25 permanece Draft e isolada da arquitetura online-first. Ainda falta prov
 - Executar backup e restauração isolada com integridade e tempos registrados.
 - Validar CSP/HSTS, CORS, cookies, storage privado e lifecycle no host final.
 
-## 5. PRs abertas na revisão
+## 5. PRs revisadas em 14/12
 
-- **#191:** validação segura de configurações de staging; integrada em 14/12 após CI, Browser Session E2E e CodeQL aprovados. Checks pós-merge ainda em execução na atualização.
-- **#25 (Draft):** backup SQLite experimental; não integrar sem revisão arquitetural e homologação.
+- **#197:** atualização documental integrada após CI, Browser Session E2E e CodeQL aprovados.
+- **#198:** hardening de navegação Desktop integrado em `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`; CI, Desktop Windows/NSIS, Browser Session E2E e CodeQL passaram.
+- **#25:** fechada sem merge por pertencer à arquitetura antiga baseada em SQLite local.
 
 ## 6. Decisão
 
@@ -98,3 +99,18 @@ Este addendum prevalece sobre qualquer afirmação conflitante nas seções hist
 As PRs #195 e #196 reduziram o acesso IPC, mas `withGlobalTauri: true` ainda está configurado e a janela navega para conteúdo remoto. A origem oficial de staging/produção não foi definida. Portanto, ainda faltam decisão e testes de allowlist de navegação, popups, downloads, esquemas externos e exposição da ponte Tauri no WebView2. A PR #196 endurece apenas a autoridade da origem local; não resolve esses itens.
 
 **Conclusão:** desenvolvimento avançado, shell Desktop integrado, mas não liberado como beta público, produção ou V1.0.0. Os gates de staging, homologação operacional, recuperação, segurança e release permanecem abertos.
+
+
+---
+
+## Addendum — estado após PR #198 (14/12/2026)
+
+- Main: `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`.
+- PR #197 integrada: auditoria documental e baseline reconciliados.
+- PR #198 integrada: navegação Desktop fail-closed. A origem local Tauri só é aceita sem endpoint configurado; após configurar, apenas o host HTTPS exato é permitido. O Windows WebView2 usa `http://tauri.localhost`; outras plataformas usam `tauri://localhost`. Portas não padrão, userinfo, HTTP, hosts externos e novas janelas são bloqueados.
+- CI da PR #198: API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows (`cargo check`, testes Rust e NSIS), Browser Session E2E e CodeQL passaram. O instalador de CI não é release nem prova de instalação manual.
+- #24/#27 encerradas como obsoletas e PR #25 fechada sem merge: a implementação de SQLite local não pertence à arquitetura atual.
+- Permanecem bloqueios: #22 (homologação real Windows/WebView2), #47 (proxy/edge e staging), #156 (ruleset administrativo), além de SMTP, Neon hospedado, restore operacional, retenção e exclusão de conta.
+- `withGlobalTauri: true` permanece habilitado; links externos/OAuth com popup, downloads, assinatura e homologação manual continuam pendentes.
+
+**Decisão mantida:** não liberar beta público, produção ou V1.0.0 antes de staging e homologação operacional.

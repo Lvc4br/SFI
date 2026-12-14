@@ -69,7 +69,7 @@ A execução Web local documentada no README é ambiente de desenvolvimento: exi
 |---|---|
 | Ruleset de `main` (#156) | Requer administrador; conexão atual não tem permissão de escrita administrativa. |
 | Staging/proxy/rate limit (#47) | Integração GitHub do Vercel e recursos exclusivos de staging ainda não autorizados/configurados. |
-| Desktop Windows (#22) | Shell Tauri 2 integrado; instalação/upgrade/backup/restore e WebView2 ainda não homologados em Windows real. |
+| Desktop Windows (#22) | Shell Tauri 2 e hardening de navegação integrados; instalação/upgrade/uninstall, login/sessão, WebView2, downloads, links externos e assinatura ainda não homologados em Windows real. Backup/restore do PostgreSQL central é Gate D separado. |
 | Backup pré-migration SQLite (#24/#27) | Issues encerradas como obsoletas; PR #25 fechada sem merge. Não há banco financeiro SQLite local na arquitetura atual. |
 | SMTP/storage/Neon hospedado | Não há evidência de configuração/homologação em staging. |
 

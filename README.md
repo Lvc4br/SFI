@@ -226,3 +226,6 @@ A PR #207 integrou a limpeza dos artefatos de recuperação junto à ação nati
 ### Atualização pós-PR #209 — 14/12/2026
 
 A PR #209 foi integrada por squash em `f5d1e3033209e7b5329858cbdd32bbf0e13ffb9e`. A tela local de setup deixou de usar `<script>` e `<style>` inline e passou a carregar `app.js` e `styles.css` locais. O build de frontend valida que o HTML não introduza scripts/estilos inline, handlers inline ou recursos HTTP(S) remotos e que a CSP não permita `'unsafe-inline'` para scripts/estilos. A CSP acrescenta `object-src 'none'`, `base-uri 'self'` e `form-action 'self'`. Os nove checks da PR passaram, incluindo Desktop Windows/NSIS, Browser Session E2E e CodeQL. A CI pós-merge e o CodeQL para o SHA integrado estão em execução; registrar o resultado após o encerramento.
+
+
+**Ajuste de compatibilidade Tauri em andamento:** a revisão da CSP pós-merge da #209 identificou que `connect-src` também precisa permitir `ipc:` e `http://ipc.localhost` para a API `invoke()` do Tauri 2. A main ainda não contém essas fontes; a correção está na PR #211. Não considerar a tela local pronta para homologação até a integração e o Browser Session E2E confirmarem o IPC.

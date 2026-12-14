@@ -17,7 +17,7 @@ export function validateDesktopCsp(csp) {
     const trimmed = directive.trim();
     if (!trimmed) continue;
 
-    const [rawName, ...sources] = trimmed.split(/\\s+/);
+    const [rawName, ...sources] = trimmed.split(/\s+/);
     if (!/^[a-z][a-z0-9-]*$/i.test(rawName)) {
       throw new Error("The Desktop setup CSP contains an invalid directive name.");
     }

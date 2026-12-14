@@ -90,3 +90,10 @@ Downloads, abertura de links externos, OAuth com popup, esquemas externos, assin
 ## API JavaScript local do Tauri
 
 A tela de configuração usa a API oficial `@tauri-apps/api` como dependência npm fixada em versão e lockfile. O build dos assets é uma etapa explícita e reproduzível: em `apps/desktop/frontend`, execute `npm ci` e `npm run build` antes de chamar o Tauri. O workflow Windows executa as mesmas etapas antes de `cargo tauri build`. Isso evita depender do diretório de trabalho interno escolhido pelo Tauri para `beforeBuildCommand`. O bundle não usa CDN, não expõe `window.__TAURI__` e mantém `withGlobalTauri` desabilitado.
+
+
+## Persistência recuperável da configuração — PR #205
+
+A PR #205 foi integrada à `main` por squash no commit `0bd40969c162ba76fcb39cbdb3b8778cb1093c57`. A gravação de `server.json` passa por um arquivo temporário e preserva a configuração anterior em backup antes da promoção do novo arquivo. Se a promoção falhar, o código tenta restaurar o backup; na inicialização, uma interrupção entre etapas é recuperada antes da leitura da configuração. Temporários órfãos são descartados. Os testes automatizados cobrem criação/substituição, substituição de conteúdo corrompido e recuperação após interrupção.
+
+Os nove checks da PR #205 passaram, incluindo `cargo test`/build Windows, Browser Session E2E e CodeQL. A CI e o CodeQL pós-merge foram iniciados, mas seus resultados não devem ser considerados aprovados até o encerramento dos workflows. A mudança reduz risco de perda da configuração, mas não substitui homologação real em Windows 10/11 e WebView2.

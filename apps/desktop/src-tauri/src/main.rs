@@ -34,6 +34,10 @@ fn validate_endpoint(value: &str) -> Result<Url, String> {
     Ok(endpoint)
 }
 
+fn is_setup_origin(url: &Url) -> bool {
+    url.scheme() == "tauri" && url.host_str() == Some("localhost")
+}
+
 fn navigate(window: &WebviewWindow, endpoint: Url) -> Result<(), String> {
     window
         .navigate(endpoint)
@@ -41,7 +45,20 @@ fn navigate(window: &WebviewWindow, endpoint: Url) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn configure_server(app: AppHandle, endpoint: String) -> Result<(), String> {
+fn configure_server(
+    app: AppHandle,
+    window: WebviewWindow,
+    endpoint: String,
+) -> Result<(), String> {
+    // The setup screen is the only trusted caller. The remote SFI page shares
+    // this WebView, so never let it rewrite the persisted server endpoint.
+    let current_url = window
+        .url()
+        .map_err(|error| format!("Não foi possível verificar a origem da janela: {error}"))?;
+    if !is_setup_origin(&current_url) {
+        return Err("A configuração do servidor só pode ser alterada pela tela local de configuração.".to_string());
+    }
+
     let endpoint = validate_endpoint(&endpoint)?;
     let path = config_path(&app)?;
     let directory = path
@@ -60,15 +77,11 @@ fn configure_server(app: AppHandle, endpoint: String) -> Result<(), String> {
     fs::rename(&temporary_path, &path)
         .map_err(|error| format!("Não foi possível concluir a configuração: {error}"))?;
 
-    let window = app
-        .get_webview_window("main")
-        .ok_or_else(|| "Janela principal não encontrada.".to_string())?;
     navigate(&window, endpoint)
 }
 
-#[tauri::command]
-fn clear_server(app: AppHandle) -> Result<(), String> {
-    let path = config_path(&app)?;
+fn clear_server(app: &AppHandle) -> Result<(), String> {
+    let path = config_path(app)?;
     if path.exists() {
         fs::remove_file(path)
             .map_err(|error| format!("Não foi possível remover a configuração: {error}"))?;
@@ -108,20 +121,21 @@ fn main() {
             app.set_menu(menu)?;
             app.on_menu_event(|app, event| {
                 if event.id() == "settings" {
-                    let _ = clear_server(app.clone());
+                    let _ = clear_server(app);
                 }
             });
             load_saved_endpoint(app)?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![configure_server, clear_server])
+        .invoke_handler(tauri::generate_handler![configure_server])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o SFI Desktop");
 }
 
 #[cfg(test)]
 mod tests {
-    use super::validate_endpoint;
+    use super::{is_setup_origin, validate_endpoint};
+    use url::Url;
 
     #[test]
     fn accepts_https_server_root() {
@@ -147,5 +161,12 @@ mod tests {
     fn rejects_query_and_fragment() {
         assert!(validate_endpoint("https://sfi.example.com/?token=secret").is_err());
         assert!(validate_endpoint("https://sfi.example.com/#session").is_err());
+    }
+
+    #[test]
+    fn allows_only_the_local_setup_origin_to_configure_server() {
+        assert!(is_setup_origin(&Url::parse("tauri://localhost").unwrap()));
+        assert!(!is_setup_origin(&Url::parse("https://sfi.example.com").unwrap()));
+        assert!(!is_setup_origin(&Url::parse("tauri://other-host").unwrap()));
     }
 }

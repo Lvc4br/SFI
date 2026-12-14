@@ -1,0 +1,70 @@
+# Auditoria de estado e prontidão de release — SFI
+
+**Data:** 14/12/2026  
+**Branch:** `main`  
+**Commit:** `c5724d438f9dae0a5f60c9b8728405f0b78a6cb0`
+
+> Esta auditoria distingue código integrado, checks automatizados e homologação operacional. CI verde não comprova, por si só, operação em staging, isolamento no provedor hospedado ou restauração de backup.
+
+## 1. Resumo executivo
+
+**Estado: desenvolvimento avançado; não liberado como V1.0.0, beta público ou produção.**
+
+Desde a auditoria anterior, foram integradas as PRs #178–#188. Destaques:
+- #178: observações externas de cotação não sobrescrevem avaliações manuais.
+- #180/#181/#188: exportação JSON 1.1 ampliada, filtrada por usuário e com referências relacionais de extração PDF preservadas sem expor chaves internas de storage, tokens de lease ou hashes internos.
+- #182/#184: testes de limpeza de buckets expirados em SQLite/PostgreSQL.
+- #185/#186: runbook de staging/Vercel e auditoria de infraestrutura atualizados.
+- #187: cobertura de rate limiting por IP agregado e identidade para cadastro, login, refresh e recuperação/reset de senha.
+
+A PR #187 foi integrada em 14/12. CI, Browser Session E2E e CodeQL passaram antes do merge. As execuções pós-merge de CI e CodeQL estavam em andamento na última consulta e precisam ser confirmadas. Para a PR #188, CI/E2E/CodeQL pré-merge e CI/CodeQL pós-merge foram confirmados como sucesso.
+
+A PR #189 atualiza a documentação de prontidão e aguarda checks.
+
+## 2. Controles e limites
+
+| Área | Estado comprovado | Pendência |
+|---|---|---|
+| Autenticação/sessões | Cookies HttpOnly, CSRF, refresh/revogação e E2E integrados | Validar domínios, HTTPS, CORS e cookies no host final |
+| Rate limiting | Buckets PostgreSQL e testes por IP/identidade | Proxy/edge, IP real e métricas em staging |
+| RLS | Testes PostgreSQL e papel runtime em CI; Neon de desenvolvimento previamente auditado | API hospedada usando `sfi_runtime` e isolamento em staging |
+| Exportação | JSON 1.1 filtrado por usuário e referências relacionais PDF | Testar exportação, exclusão e retenção em staging |
+| Cotações | Avaliações manuais oficiais; observações externas não sobrescrevem valores | Provedor/licença/cobertura/cache e confirmação explícita |
+| Recuperação de senha | Token hash, uso único e expiração | SMTP sandbox/real, SPF/DKIM/DMARC e monitoramento |
+| Backup/restore | Runbook e testes parciais | Restauração isolada documentada e medida |
+| Proteção da main | Procedimento documentado | Ruleset ainda não ativo; issue #156 aberta |
+
+## 3. Bloqueios ativos
+
+### #156 — proteção da main
+Última verificação: `protected=false`. A conexão GitHub disponível não tem permissão administrativa para configurar ruleset. Administrador precisa exigir PR, bloquear force-push/exclusão e configurar checks obrigatórios.
+
+### #47 — proxy, rate limit e staging
+A implementação e testes avançaram, inclusive pela PR #187. Ainda falta autorização da integração GitHub no Vercel, Preview Git-linked, API/Neon/storage/SMTP exclusivos de staging, CIDRs oficiais e validação real da cadeia de proxy. O projeto Vercel encontrado anteriormente não constituía staging homologável. Não foram criados deployments manuais para contornar o bloqueio.
+
+### #22 — Desktop Windows
+Falta homologação real de instalação, sidecar/WebView, offline, operações sintéticas, backup/restore criptografado, upgrade, uninstall e DPAPI. Build de CI não substitui ensaio real.
+
+### #24 e #27 — backup pré-migration SQLite
+A PR #25 permanece Draft e isolada da arquitetura online-first. Ainda falta provar restore, tolerância a falhas e upgrade em Windows. Não integrar a cadeia experimental em bloco.
+
+## 4. Outras pendências para V1.0.0
+
+- Definir escopo por plataforma e homologar Desktop/Mobile se anunciados.
+- Confirmar concorrência/idempotência financeira, inclusive pagamentos de fatura com sessões PostgreSQL distintas.
+- Validar relatórios, estornos, timezone, moedas e precisão Decimal.
+- Implementar/testar exclusão de conta, retenção e auditoria.
+- Configurar observabilidade, alertas, logs redigidos, incidentes e rollback.
+- Executar backup e restauração isolada com integridade e tempos registrados.
+- Validar CSP/HSTS, CORS, cookies, storage privado e lifecycle no host final.
+
+## 5. PRs abertas na revisão
+
+- **#189:** atualização documental de prontidão, aguardando checks.
+- **#25 (Draft):** backup SQLite experimental; não integrar sem revisão arquitetural e homologação.
+
+## 6. Decisão
+
+**Não liberar V1.0.0 ainda.** Permanecem bloqueios de staging/hospedagem, proteção administrativa da branch, validação do runtime no Neon hospedado, SMTP, proxy/edge e homologação Windows/backup/restore.
+
+Nenhum deploy de produção, migration em banco real, alteração de secrets, operação financeira real ou release pública foi executado nesta auditoria.

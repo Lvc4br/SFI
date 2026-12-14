@@ -2,7 +2,7 @@
 
 **Data:** 14/12/2026  
 **Branch:** `main`  
-**Commit:** `8c15b6a0ad3e2e51c44d754b466f14ccf99fe659`
+**Commit:** `2eadeca08fae9f8225f623b5c21340cfe748ffc7`
 
 > Esta auditoria distingue código integrado, checks automatizados e homologação operacional. CI verde não comprova, por si só, operação em staging, isolamento no provedor hospedado ou restauração de backup.
 
@@ -81,7 +81,7 @@ Este addendum prevalece sobre qualquer afirmação conflitante nas seções hist
 - PR #193 estabeleceu o baseline executável e corrigiu a documentação de plataformas.
 - PR #194 integrou o shell Windows Tauri 2 + WebView2. O shell recebe endpoint HTTPS, persiste somente a URL e carrega a aplicação Web remota. Não é cliente autônomo, não possui banco financeiro local e não oferece operação financeira offline.
 - CI pós-merge da PR #194 (run [49313820894](https://github.com/Lvc4br/SFI/actions/runs/49313820894)) gerou NSIS para o commit `999bfe42876d33ff56f2c80354774d0f5786a35d`, SHA-256 `4f861f5380cf69ad48fa6cfd1717bdad53b502d6a682bf9cd92fead3e0187a11`. É artefato de build; não há evidência de instalação/homologação em Windows real.
-- PR #195 restringiu `configure_server` à origem local `tauri://localhost`, removeu `clear_server` do handler IPC e atualizou o checklist Desktop. Foi integrada por squash em `8c15b6a0ad3e2e51c44d754b466f14ccf99fe659`.
+- PR #195 restringiu `configure_server` à origem local `tauri://localhost`, removeu `clear_server` do handler IPC e atualizou o checklist Desktop. Foi integrada por squash em `2eadeca08fae9f8225f623b5c21340cfe748ffc7`.
 - CI da PR #195: seis jobs consultados — Web, API, Worker, PDF Parser, PDF Sandbox e Desktop Windows — concluíram com sucesso. CI e CodeQL pós-merge da PR #195 também concluíram com sucesso (runs [49318985720](https://github.com/Lvc4br/SFI/actions/runs/49318985720) e [49318985685](https://github.com/Lvc4br/SFI/actions/runs/49318985685)).
 - PR #196 (`fix/desktop-strict-setup-origin`) acrescentou rejeição de autoridade local com porta explícita ou userinfo. Foi integrada por squash em `2eadeca08fae9f8225f623b5c21340cfe748ffc7`; CI (API, Web, Worker, PDF Parser, PDF Sandbox e Desktop Windows), Browser Session E2E e CodeQL concluíram com sucesso.
 
@@ -95,6 +95,6 @@ Este addendum prevalece sobre qualquer afirmação conflitante nas seções hist
 
 ### Segurança Desktop ainda não encerrada
 
-A PR #195 reduz o acesso IPC, mas `withGlobalTauri: true` ainda está configurado e a janela navega para conteúdo remoto. A origem oficial de staging/produção não foi definida. Portanto, ainda faltam decisão e testes de allowlist de navegação, popups, downloads, esquemas externos e exposição da ponte Tauri no WebView2. A PR #196 endurece apenas a autoridade da origem local; não resolve esses itens.
+As PRs #195 e #196 reduziram o acesso IPC, mas `withGlobalTauri: true` ainda está configurado e a janela navega para conteúdo remoto. A origem oficial de staging/produção não foi definida. Portanto, ainda faltam decisão e testes de allowlist de navegação, popups, downloads, esquemas externos e exposição da ponte Tauri no WebView2. A PR #196 endurece apenas a autoridade da origem local; não resolve esses itens.
 
 **Conclusão:** desenvolvimento avançado, shell Desktop integrado, mas não liberado como beta público, produção ou V1.0.0. Os gates de staging, homologação operacional, recuperação, segurança e release permanecem abertos.

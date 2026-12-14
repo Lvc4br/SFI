@@ -31,8 +31,8 @@ fn write_default_icon() {
         [0, 0, 0, 0, 1],
         [0, 1, 1, 1, 0],
     ];
-    for y in (0..32).rev() {
-        for x in 0..32 {
+    for y in (0usize..32).rev() {
+        for x in 0usize..32 {
             let gx = x.saturating_sub(8) / 3;
             let gy = y.saturating_sub(5) / 3;
             let white = x >= 8 && x < 23 && y >= 5 && y < 26

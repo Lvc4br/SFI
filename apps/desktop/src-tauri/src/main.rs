@@ -27,12 +27,34 @@ fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(directory.join("server.json"))
 }
 
+fn raw_authority(value: &str) -> Option<&str> {
+    let (_, remainder) = value.trim().split_once("://")?;
+    remainder.split(['/', '?', '#']).next()
+}
+
+fn has_explicit_port(value: &str) -> bool {
+    let Some(authority) = raw_authority(value) else {
+        return false;
+    };
+    let host = authority.rsplit_once('@').map_or(authority, |(_, host)| host);
+    if host.starts_with('[') {
+        return host
+            .find(']')
+            .and_then(|end| host.get(end + 1..))
+            .is_some_and(|suffix| suffix.starts_with(':'));
+    }
+    host.contains(':')
+}
+
 fn validate_endpoint(value: &str) -> Result<Url, String> {
     let endpoint = Url::parse(value.trim())
         .map_err(|_| "Informe um endereço HTTPS válido do SFI.".to_string())?;
+    let authority = raw_authority(value).unwrap_or_default();
 
     if endpoint.scheme() != "https"
         || endpoint.host_str().is_none()
+        || authority.contains('@')
+        || has_explicit_port(value)
         || !endpoint.username().is_empty()
         || endpoint.password().is_some()
         || endpoint.query().is_some()
@@ -231,6 +253,7 @@ mod tests {
     #[test]
     fn rejects_embedded_credentials() {
         assert!(validate_endpoint("https://user:password@sfi.example.com").is_err());
+        assert!(validate_endpoint("https://@sfi.example.com").is_err());
     }
 
     #[test]
@@ -286,7 +309,9 @@ mod tests {
             &Url::parse("https://sfi.example.com:8443").unwrap(),
             &allowed
         ));
-        assert!(!is_allowed_navigation(
+        // url::Url normalizes an explicit default HTTPS port to the same
+        // origin; navigation remains same-origin and cannot change authority.
+        assert!(is_allowed_navigation(
             &Url::parse("https://sfi.example.com:443").unwrap(),
             &allowed
         ));

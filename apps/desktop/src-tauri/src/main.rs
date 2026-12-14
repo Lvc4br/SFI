@@ -6,8 +6,8 @@ use std::{
 };
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
-    webview::{NewWindowResponse, WebviewUrl, WebviewWindowBuilder},
-    AppHandle, Manager, State,
+    webview::{NewWindowResponse, WebviewWindowBuilder},
+    AppHandle, Manager, State, WebviewUrl,
 };
 use url::Url;
 

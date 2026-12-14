@@ -95,6 +95,6 @@ A execução Web local documentada no README é ambiente de desenvolvimento: exi
 
 - Main: `8c15b6a0ad3e2e51c44d754b466f14ccf99fe659`.
 - Desktop: shell Tauri 2 integrado pela PR #194; restrição de IPC integrada pela PR #195. O artefato NSIS da CI não é release nem evidência de instalação real.
-- PR #196: endurece a origem `tauri://localhost`; CodeQL e análise Python/TypeScript passaram, enquanto API, Desktop Windows e Browser Session E2E ainda estavam em execução no instante do snapshot. Não integrada.
+- PR #196: endureceu a autoridade `tauri://localhost` contra porta explícita e userinfo; integrada em `2eadeca08fae9f8225f623b5c21340cfe748ffc7` após CI (seis jobs), Browser Session E2E e CodeQL aprovados.
 - Homologação real segue issue #22; staging segue bloqueado pela configuração de hospedagem e integração GitHub.
 - A release só poderá avançar após evidências para todos os gates A–E. Não existe data garantida de lançamento.

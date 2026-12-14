@@ -2,7 +2,7 @@
 
 **Data:** 14/12/2026  
 **Branch:** `main`  
-**Commit:** `c5724d438f9dae0a5f60c9b8728405f0b78a6cb0`
+**Commit:** `34f9b90b5a4cfc63cbd28f07f6595549e23dc3d7`
 
 > Esta auditoria distingue código integrado, checks automatizados e homologação operacional. CI verde não comprova, por si só, operação em staging, isolamento no provedor hospedado ou restauração de backup.
 
@@ -17,9 +17,9 @@ Desde a auditoria anterior, foram integradas as PRs #178–#188. Destaques:
 - #185/#186: runbook de staging/Vercel e auditoria de infraestrutura atualizados.
 - #187: cobertura de rate limiting por IP agregado e identidade para cadastro, login, refresh e recuperação/reset de senha.
 
-A PR #187 foi integrada em 14/12. CI, Browser Session E2E e CodeQL passaram antes do merge. As execuções pós-merge de CI e CodeQL estavam em andamento na última consulta e precisam ser confirmadas. Para a PR #188, CI/E2E/CodeQL pré-merge e CI/CodeQL pós-merge foram confirmados como sucesso.
+A PR #187 foi integrada em 14/12. CI, Browser Session E2E e CodeQL passaram antes do merge. As execuções pós-merge de CI (cinco jobs, incluindo API/PostgreSQL/RLS) e CodeQL da PR #187 foram confirmadas como sucesso. Para a PR #188, CI/E2E/CodeQL pré-merge e CI/CodeQL pós-merge foram confirmados como sucesso.
 
-A PR #189 atualiza a documentação de prontidão e aguarda checks.
+A PR #189 atualizou a documentação de prontidão e a auditoria do projeto; foi integrada após CI, Browser Session E2E e CodeQL aprovados.
 
 ## 2. Controles e limites
 
@@ -60,7 +60,7 @@ A PR #25 permanece Draft e isolada da arquitetura online-first. Ainda falta prov
 
 ## 5. PRs abertas na revisão
 
-- **#189:** atualização documental de prontidão, aguardando checks.
+- **#189:** atualização documental de prontidão e auditoria, integrada em 14/12 após checks verdes.
 - **#25 (Draft):** backup SQLite experimental; não integrar sem revisão arquitetural e homologação.
 
 ## 6. Decisão

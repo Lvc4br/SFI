@@ -35,7 +35,11 @@ fn validate_endpoint(value: &str) -> Result<Url, String> {
 }
 
 fn is_setup_origin(url: &Url) -> bool {
-    url.scheme() == "tauri" && url.host_str() == Some("localhost")
+    url.scheme() == "tauri"
+        && url.host_str() == Some("localhost")
+        && url.port().is_none()
+        && url.username().is_empty()
+        && url.password().is_none()
 }
 
 fn navigate(window: &WebviewWindow, endpoint: Url) -> Result<(), String> {
@@ -164,9 +168,11 @@ mod tests {
     }
 
     #[test]
-    fn allows_only_the_local_setup_origin_to_configure_server() {
+    fn allows_only_the_exact_local_setup_authority() {
         assert!(is_setup_origin(&Url::parse("tauri://localhost").unwrap()));
         assert!(!is_setup_origin(&Url::parse("https://sfi.example.com").unwrap()));
         assert!(!is_setup_origin(&Url::parse("tauri://other-host").unwrap()));
+        assert!(!is_setup_origin(&Url::parse("tauri://localhost:1234").unwrap()));
+        assert!(!is_setup_origin(&Url::parse("tauri://user@localhost").unwrap()));
     }
 }

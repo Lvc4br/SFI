@@ -68,6 +68,6 @@ Nenhuma dessas etapas pode ser marcada como concluída apenas porque o executáv
 
 - PR #194 integrou o shell Tauri 2 à `main`.
 - PR #195 integrou restrição do IPC de configuração à origem local e remoção de `clear_server` do handler IPC.
-- PR #196 propõe rejeitar autoridades locais com porta explícita ou userinfo; consultar o status atual da CI na PR antes de integrar.
+- PR #196 integrou rejeição de autoridades locais com porta explícita ou userinfo após CI, Browser Session E2E e CodeQL aprovados.
 - O instalador NSIS de CI é artefato de build, não release homologada. A instalação real e o teste WebView2 continuam pendentes na issue #22.
 - A origem oficial de staging/produção ainda não foi definida. Não inventar allowlist nem liberar navegação remota irrestrita.

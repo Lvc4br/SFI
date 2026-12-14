@@ -2,7 +2,7 @@
 
 **Data:** 14/12/2026  
 **Branch:** `main`  
-**Commit:** `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`
+**Commit:** `978a274fa0a4d30a9f4b40841c1d24e4d96b8b16`
 
 > Esta auditoria distingue código integrado, checks automatizados e homologação operacional. CI verde não comprova, por si só, operação em staging, isolamento no provedor hospedado ou restauração de backup.
 
@@ -61,7 +61,7 @@ As issues #24 e #27 foram encerradas como não planejadas em 14/12: o runtime le
 ## 5. PRs revisadas em 14/12
 
 - **#197:** atualização documental integrada após CI, Browser Session E2E e CodeQL aprovados.
-- **#198:** hardening de navegação Desktop integrado em `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`; CI, Desktop Windows/NSIS, Browser Session E2E e CodeQL passaram.
+- **#198:** hardening de navegação Desktop integrado em `978a274fa0a4d30a9f4b40841c1d24e4d96b8b16`; CI, Desktop Windows/NSIS, Browser Session E2E e CodeQL passaram.
 - **#25:** fechada sem merge por pertencer à arquitetura antiga baseada em SQLite local.
 
 ## 6. Decisão
@@ -105,7 +105,7 @@ As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao 
 
 ## Addendum — estado após PR #198 (14/12/2026)
 
-- Main: `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`.
+- Main: `978a274fa0a4d30a9f4b40841c1d24e4d96b8b16`.
 - PR #197 integrada: auditoria documental e baseline reconciliados.
 - PR #198 integrada: navegação Desktop fail-closed. A origem local Tauri só é aceita sem endpoint configurado; após configurar, apenas o host HTTPS exato é permitido. O Windows WebView2 usa `http://tauri.localhost`; outras plataformas usam `tauri://localhost`. Portas não padrão, userinfo, HTTP, hosts externos e novas janelas são bloqueados.
 - CI da PR #198: API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows (`cargo check`, testes Rust e NSIS), Browser Session E2E e CodeQL passaram. O instalador de CI não é release nem prova de instalação manual.
@@ -114,3 +114,14 @@ As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao 
 - `withGlobalTauri: true` permanece habilitado; links externos/OAuth com popup, downloads, assinatura e homologação manual continuam pendentes.
 
 **Decisão mantida:** não liberar beta público, produção ou V1.0.0 antes de staging e homologação operacional.
+
+
+## Addendum — pós-PR #199 e verificação Neon (14/12/2026)
+
+- PR #199 foi integrada por squash em `978a274fa0a4d30a9f4b40841c1d24e4d96b8b16`; seus checks próprios de API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows/NSIS, Browser Session E2E e CodeQL passaram.
+- A CI e o CodeQL pós-merge desta revisão estavam em execução na última consulta; não considerar a validação pós-merge concluída até os dois workflows encerrarem com sucesso.
+- A leitura do Neon encontrou o projeto `sfi-development` (`green-river-86855647`) com branch `development` (`br-noisy-sky-b6dls6yv`) em estado `archived`. A revisão Alembic observada nessa branch é `0013_rate_limit_buckets`, não a revisão `0040` presente na árvore atual do repositório.
+- Na mesma branch arquivada, consultas somente leitura confirmaram 13 tabelas públicas com RLS habilitado e forçado e o papel `sfi_runtime` sem login, sem privilégios de criação e sem `BYPASSRLS`. Esses resultados são evidência histórica/estrutural da branch consultada, não prova de staging ativo, API hospedada usando esse papel, nem isolamento operacional atualizado.
+- O projeto Neon chamado `sfi` também consta com branch `production` arquivada. Nenhuma branch foi reativada, criada ou modificada; nenhuma migration, secret ou dado foi alterado.
+
+**Decisão:** manter staging, atualização/migração do Neon e homologação hospedada como bloqueios. Não executar migrations em branches de produção nem reativar ambientes sem definição e autorização explícitas.

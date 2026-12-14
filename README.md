@@ -86,8 +86,9 @@ O script confirma o host de destino e pede que você digite `APLICAR`; depois ex
 
 ## Estado de entrega
 
-- Main atual: `1e1986fe34c08d2f8d0d293f3c104bffd9e6af73` (14/12/2026).
+- Main atual: `0bd40969c162ba76fcb39cbdb3b8778cb1093c57` (14/12/2026).
 - PR #203 integrada por squash: a tela local de configuração usa a API oficial `@tauri-apps/api` 2.13.0 empacotada localmente; `withGlobalTauri` está desabilitado e não há dependência de CDN.
+- PR #205 integrada por squash (`0bd40969`): a persistência de `server.json` no Desktop usa arquivo temporário e backup, com rollback e recuperação na inicialização; testes cobrem criação, substituição, arquivo corrompido e interrupção.
 - CI da PR #203 passou em 9 checks, incluindo Desktop Windows/NSIS, Browser Session E2E e CodeQL. O artefato NSIS é evidência de build, não de instalação manual, assinatura ou homologação.
 - CI pós-merge da PR #203 concluída com sucesso: API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows e análise Python/TypeScript passaram. O Desktop concluiu `cargo check`, testes de validação de endpoint e build NSIS. Artefato: SHA-256 `4096cfb6e716bf3e3d52335c39035b570bf7f13703423e02b99934e63b0dd634`. Isso não substitui homologação manual.
 - Desktop continua online-first, sem banco financeiro SQLite local e sem operação offline. Instalação real Windows 10/11, WebView2, sessão/cookies, downloads, links externos/OAuth, upgrade/uninstall e assinatura permanecem pendentes na issue #22.
@@ -189,7 +190,7 @@ As migrations PostgreSQL são verificadas na CI com um banco efêmero; não exec
 
 ## Status
 
-**Snapshot de engenharia — 14/12/2026 (main `08b2519d70da58bb6756109279d2c83bb98c4b4d`):** consulte [auditoria atual](docs/PROJECT_STATUS_AUDIT_2026-12-14.md), [baseline V1.0.0](docs/RELEASE_V1_EXECUTABLE_BASELINE.md) e [runbook de staging](docs/STAGING_HOMOLOGATION_RUNBOOK.md). A `main` contém Web React, API FastAPI, Worker, parser/sandbox PDF e shell Desktop Windows Tauri 2. O shell Desktop é online-first e ainda depende de homologação Windows/WebView2 e ambiente HTTPS. Mobile não está integrado. A PR #25 continua experimental e não define o cliente oficial. Não há staging homologado nem release V1.0.0.
+**Snapshot de engenharia — 14/12/2026 (main `0bd40969c162ba76fcb39cbdb3b8778cb1093c57`):** consulte [auditoria atual](docs/PROJECT_STATUS_AUDIT_2026-12-14.md), [baseline V1.0.0](docs/RELEASE_V1_EXECUTABLE_BASELINE.md) e [runbook de staging](docs/STAGING_HOMOLOGATION_RUNBOOK.md). A `main` contém Web React, API FastAPI, Worker, parser/sandbox PDF e shell Desktop Windows Tauri 2. O shell Desktop é online-first e ainda depende de homologação Windows/WebView2 e ambiente HTTPS. Mobile não está integrado. A PR #25 continua experimental e não define o cliente oficial. Não há staging homologado nem release V1.0.0.
 
 **Fase 2 — núcleo financeiro integrado; preparação operacional ainda pendente.** A `main` contém o núcleo Web/API, autenticação com sessões HttpOnly, proteção de IP atrás de proxies configurados, contas, categorias, movimentações, saldos, resumo, orçamentos, transferências, estornos, recorrências, previsão de fluxo de caixa, listas de compras e filtros do histórico. O dashboard inclui indicadores visuais de gastos e contas. A fundação de segurança inclui RLS, papel de runtime `sfi_runtime`, rate limiting compartilhado, recuperação de senha, exportação de dados e testes de isolamento entre tenants/sessões. A CI valida a cadeia de migrations PostgreSQL até `0040_private_object_expiry_cleanup` e a cobertura RLS ampliada; o estado do Neon de desenvolvimento deve ser lido separadamente.
 
@@ -207,3 +208,8 @@ O dashboard já recebe totais por moeda e despesas por categoria; gráficos de e
 ## Atualização de infraestrutura — 14/12/2026
 
 O contexto Vercel consultado continua sem integração GitHub para `Lvc4br/SFI`: os projetos conectados pertencem a `LV_Portfolio` e `nexo-analytics`, e não há `originConnections`. O Neon de desenvolvimento foi encontrado arquivado em `0013_rate_limit_buckets`, enquanto a main contém migrations até `0040`; a branch Neon de produção também aparece arquivada. Não foram criados deployments, reativadas branches ou executadas migrations. A autorização GitHub↔Vercel e o provisionamento de staging isolado permanecem dependências externas.
+
+
+### Atualização pós-PR #205 — 14/12/2026
+
+A PR #205 integrou a gravação recuperável da configuração do Desktop. Os nove checks da PR passaram (API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows, CodeQL, análise Python/TypeScript e Browser Session E2E). A execução pós-merge de CI e CodeQL foi iniciada para `0bd40969c162ba76fcb39cbdb3b8778cb1093c57`; seus resultados ainda devem ser confirmados. A correção não equivale à homologação manual do instalador/WebView2, que continua pendente na issue #22. Nenhum staging, banco, secret ou deployment foi alterado.

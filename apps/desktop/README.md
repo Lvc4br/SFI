@@ -87,4 +87,4 @@ A mudança ainda precisa passar pela CI Windows e por testes manuais no WebView2
 
 ## API JavaScript local do Tauri
 
-A tela de configuração usa a API oficial `@tauri-apps/api` como dependência npm fixada em versão e lockfile. Antes da compilação, `beforeBuildCommand` executa o build local, que copia a tela estática e os módulos oficiais para `src-tauri/ui-dist`. O bundle não usa CDN, não expõe `window.__TAURI__` e mantém `withGlobalTauri` desabilitado. Para compilar manualmente, instale as dependências em `frontend` com `npm ci`; o comando do Tauri executa o build dos assets.
+A tela de configuração usa a API oficial `@tauri-apps/api` como dependência npm fixada em versão e lockfile. O build dos assets é uma etapa explícita e reproduzível: em `apps/desktop/frontend`, execute `npm ci` e `npm run build` antes de chamar o Tauri. O workflow Windows executa as mesmas etapas antes de `cargo tauri build`. Isso evita depender do diretório de trabalho interno escolhido pelo Tauri para `beforeBuildCommand`. O bundle não usa CDN, não expõe `window.__TAURI__` e mantém `withGlobalTauri` desabilitado.

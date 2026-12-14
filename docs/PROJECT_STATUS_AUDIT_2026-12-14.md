@@ -177,3 +177,13 @@ As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao 
 - Os nove checks da PR passaram: API (`ruff`, `pytest -q`, smoke de migrações PostgreSQL, papéis PostgreSQL/worker de menor privilégio, RLS e revisão da migration), Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows (`cargo check`, testes Rust e NSIS), Browser Session E2E, CodeQL e análise Python/TypeScript.
 - CI pós-merge e CodeQL para o commit `9cf8a09af75bc851ce49c4a3ef26d3c2ba54dd3e` estão em execução e ainda não devem ser declarados aprovados.
 - **Decisão mantida:** Desktop online-first e não homologado. Issue #22, staging, validação operacional de proxy/rate limit, proteção administrativa da `main`, backup/restore operacional e release continuam pendentes. Não liberar V1.0.0, beta público ou produção.
+
+
+## Addendum — Tauri IPC CSP (14/12/2026)
+
+- PR #211 integrada por squash em `d5dfa96a9a1e33917fc5b93314dce80982023b51`.
+- `connect-src` agora contém `'self'`, `ipc:` e `http://ipc.localhost`, sem relaxar `script-src`/`style-src` e sem reintroduzir `'unsafe-inline'`.
+- Build guard faz tokenização de diretivas e correspondência exata das fontes IPC. A primeira revisão do CodeQL identificou comparação parcial; foi corrigida para `Set.has` antes da aprovação final.
+- Os nove checks da PR #211 passaram: API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows/NSIS, Browser Session E2E, análise Python/TypeScript e CodeQL.
+- CI pós-merge [49350251223](https://github.com/Lvc4br/SFI/actions/runs/49350251223) e CodeQL [49350251310](https://github.com/Lvc4br/SFI/actions/runs/49350251310) concluíram com sucesso. Continua pendente a homologação manual Windows 10/11, WebView2, instalação, sessão, navegação, downloads, OAuth/links externos e upgrade/uninstall.
+- PR #210 de documentação foi fechada por ter ficado baseada no snapshot anterior; a atualização documental está na PR #212.

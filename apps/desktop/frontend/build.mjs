@@ -34,7 +34,7 @@ if (
 
 const directives = Object.fromEntries(
   csp.split(";").map((directive) => {
-    const [name, ...sources] = directive.trim().split(/\\s+/);
+    const [name, ...sources] = directive.trim().split(/\s+/);
     return [name, sources];
   }),
 );

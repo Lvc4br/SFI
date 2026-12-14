@@ -4,10 +4,10 @@
   "version": "0.1.0",
   "identifier": "br.com.lvc4br.sfi",
   "build": {
-    "frontendDist": "ui"
+    "beforeBuildCommand": "npm --prefix ../frontend run build",
+    "frontendDist": "ui-dist"
   },
   "app": {
-    "withGlobalTauri": true,
     "security": {
       "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'"
     }

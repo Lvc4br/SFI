@@ -1,6 +1,6 @@
 # SFI — prontidão de segurança
 
-**Snapshot atualizado:** 14/12/2026 — main `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`. PR #191 integrou validação fail-closed de configuração de staging (PostgreSQL/TLS, `sfi_runtime`, cookies Secure, JWT HS256 forte, CORS/frontend HTTPS explícitos e adaptadores de cotação desativados). PR #194 integrou o shell Windows Tauri 2; PR #195 restringiu o comando IPC de configuração à origem local e removeu o comando de limpeza do handler IPC. CI e CodeQL pós-merge da PR #195 passaram. PR #196 acrescentou validação mais estrita da autoridade local. PR #198 integrou allowlist de navegação fail-closed, bloqueio da origem de setup após configuração, bloqueio de popups e restrição ao host HTTPS configurado; CI (seis jobs, incluindo Desktop Windows/NSIS), Browser Session E2E e CodeQL passaram.
+**Snapshot atualizado:** 14/12/2026 — main `978a274fa0a4d30a9f4b40841c1d24e4d96b8b16`. PR #191 integrou validação fail-closed de configuração de staging (PostgreSQL/TLS, `sfi_runtime`, cookies Secure, JWT HS256 forte, CORS/frontend HTTPS explícitos e adaptadores de cotação desativados). PR #194 integrou o shell Windows Tauri 2; PR #195 restringiu o comando IPC de configuração à origem local e removeu o comando de limpeza do handler IPC. CI e CodeQL pós-merge da PR #195 passaram. PR #196 acrescentou validação mais estrita da autoridade local. PR #198 integrou allowlist de navegação fail-closed, bloqueio da origem de setup após configuração, bloqueio de popups e restrição ao host HTTPS configurado; CI (seis jobs, incluindo Desktop Windows/NSIS), Browser Session E2E e CodeQL passaram.
 
 **Limite operacional:** não há staging homologado, validação final de proxy/edge, SMTP real ou restauração Windows comprovada. Nenhum controle descrito como pendente deve ser considerado implantado apenas por existir no código ou passar na CI. Produção, Neon e secrets não foram alterados nesta atualização.
 
@@ -105,3 +105,14 @@ O shell Desktop é online-first. Não há SQLite local canônico, operação fin
 - A política automatizada não substitui homologação manual WebView2, sessão/cookies/CORS/CSRF, downloads, links externos, OAuth, assinatura do instalador e upgrade/uninstall.
 
 As issues #24/#27 foram encerradas como obsoletas e a PR #25 fechada sem merge porque a arquitetura atual não possui banco SQLite financeiro local. Não tratar isso como evidência de backup/restore local.
+
+
+## Snapshot pós-PR #199 e verificação do Neon — 14/12/2026
+
+- Main: `978a274fa0a4d30a9f4b40841c1d24e4d96b8b16` (PR #199 integrada).
+- CI e CodeQL pós-merge estavam em execução na última leitura; o status deve ser atualizado após o encerramento dos workflows.
+- Projeto `sfi-development`: branch padrão `development` arquivada; revisão Alembic observada `0013_rate_limit_buckets`, inferior à revisão `0040` presente no repositório.
+- Consultas read-only confirmaram RLS habilitado e forçado em 13 tabelas e `sfi_runtime` sem login, criação de objetos/roles ou bypass de RLS. Como a branch está arquivada, isso não demonstra prontidão de staging nem execução da API com esse papel.
+- Projeto Neon `sfi`: branch `production` também listada como arquivada. Não foi reativada, alterada ou migrada.
+
+Não foram executadas operações de escrita no Neon. A diferença de revisão e o estado arquivado são bloqueios explícitos; não executar migrations em produção.

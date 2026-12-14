@@ -16,7 +16,7 @@ Ainda não é um cliente financeiro autônomo e não deve ser considerado releas
 - O endpoint é validado no processo Rust: HTTPS, host obrigatório, porta padrão, sem credenciais, query ou fragmento.
 - O endereço configurado é salvo em `app_config_dir/server.json`.
 - A tela de configuração local não recebe dados financeiros.
-- O comando nativo `configure_server` verifica a origem da janela e só aceita a tela local `tauri://localhost`; a PR #195 está integrada. A PR #196 adiciona validação da autoridade local sem porta explícita/userinfo e permanece sujeita à conclusão da CI.
+- O comando nativo `configure_server` verifica a origem da janela e só aceita a tela local `tauri://localhost`; a PR #195 está integrada. A PR #196 integrou validação da autoridade local sem porta explícita/userinfo após CI, Browser Session E2E e CodeQL aprovados.
 - O comando de limpeza da configuração é acionado somente pelo menu nativo, não fica exposto como comando IPC à página remota.
 - `withGlobalTauri: true` ainda está habilitado. A ponte global, política de navegação, redirects, popups, downloads e esquemas externos ainda precisam de hardening e teste. Não configure o aplicativo para produção antes da homologação de sessão, cookies, CORS, CSRF e navegação no WebView2.
 

@@ -1,6 +1,6 @@
 # SFI — prontidão de segurança
 
-**Snapshot atualizado:** 14/12/2026 — main `2eadeca08fae9f8225f623b5c21340cfe748ffc7`. PR #191 integrou validação fail-closed de configuração de staging (PostgreSQL/TLS, `sfi_runtime`, cookies Secure, JWT HS256 forte, CORS/frontend HTTPS explícitos e adaptadores de cotação desativados). PR #194 integrou o shell Windows Tauri 2; PR #195 restringiu o comando IPC de configuração à origem local e removeu o comando de limpeza do handler IPC. CI e CodeQL pós-merge da PR #195 passaram. PR #196 acrescentou validação mais estrita da autoridade local e foi integrada após CI (seis jobs), Browser Session E2E e CodeQL aprovados.
+**Snapshot atualizado:** 14/12/2026 — main `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`. PR #191 integrou validação fail-closed de configuração de staging (PostgreSQL/TLS, `sfi_runtime`, cookies Secure, JWT HS256 forte, CORS/frontend HTTPS explícitos e adaptadores de cotação desativados). PR #194 integrou o shell Windows Tauri 2; PR #195 restringiu o comando IPC de configuração à origem local e removeu o comando de limpeza do handler IPC. CI e CodeQL pós-merge da PR #195 passaram. PR #196 acrescentou validação mais estrita da autoridade local. PR #198 integrou allowlist de navegação fail-closed, bloqueio da origem de setup após configuração, bloqueio de popups e restrição ao host HTTPS configurado; CI (seis jobs, incluindo Desktop Windows/NSIS), Browser Session E2E e CodeQL passaram.
 
 **Limite operacional:** não há staging homologado, validação final de proxy/edge, SMTP real ou restauração Windows comprovada. Nenhum controle descrito como pendente deve ser considerado implantado apenas por existir no código ou passar na CI. Produção, Neon e secrets não foram alterados nesta atualização.
 
@@ -79,9 +79,9 @@ O SFI não deve ser declarado pronto para beta público enquanto os bloqueios ac
 | Controle | Situação | Evidência / pendência |
 |---|---|---|
 | Endpoint configurado | Parcial | HTTPS obrigatório, host obrigatório, sem userinfo, porta personalizada, query ou fragmento; persistência local somente da URL. |
-| IPC de configuração | Hardening integrado | PR #195 verifica origem `tauri://localhost`; `clear_server` não é registrado como comando IPC. PR #196 integrou rejeição de porta explícita e userinfo na autoridade local. |
+| IPC de configuração | Hardening integrado | PR #195 verifica a origem local de setup; `clear_server` não é registrado como comando IPC. PR #196 integrou rejeição de porta/userinfo na autoridade local. PR #198 restringe o comando à origem local somente antes de configurar um endpoint. |
 | Ponte global Tauri | Pendente | `withGlobalTauri: true` permanece habilitado. Avaliar remoção e migração para API JS empacotada, com CI e teste WebView2. |
-| Navegação remota | Pendente | Domínio oficial de staging/produção não definido; falta política testada de allowlist, redirects, popups, downloads e esquemas externos. |
+| Navegação remota | Hardening integrado; homologação pendente | PR #198 permite somente o host HTTPS exato configurado, bloqueia a origem local após configuração, hosts externos, HTTP e novas janelas. Downloads, links externos/OAuth e esquemas externos ainda exigem solução e testes. |
 | Sessão/cookies | Pendente de homologação | A autenticação continua na Web/API. Validar Secure/HttpOnly/SameSite, CORS e CSRF dentro do WebView2 em host real. |
 | Instalação e atualização | Pendente | NSIS gerado em CI; falta instalação limpa/upgrade/uninstall em Windows 10/11, assinatura e política de atualização. |
 
@@ -92,5 +92,16 @@ O shell Desktop é online-first. Não há SQLite local canônico, operação fin
 - #22 — homologação Desktop em Windows real e WebView2.
 - #47 — proxy/CIDRs/edge e rate limiting no staging final.
 - #156 — ruleset/branch protection de `main`.
-- #24/#27 — investigação SQLite experimental; PR #25 Draft não deve ser integrada em bloco.
+- #24/#27 — encerradas como obsoletas; PR #25 fechada sem merge. O runtime legado SQLite não existe na `main`; o Desktop atual não mantém banco financeiro local.
 - Staging — provisionamento isolado e Git-linked, com API, Worker, PostgreSQL, storage privado, SMTP sandbox e domínio próprio.
+
+
+## Atualização de navegação Desktop — PR #198 (14/12/2026)
+
+- O host remoto permitido é o host HTTPS exato salvo pelo usuário; HTTP, host externo, portas não padrão e novas janelas são bloqueados.
+- A origem local de configuração (`tauri://localhost` ou `http://tauri.localhost` no Windows WebView2) só é permitida quando não há servidor configurado. Após salvar o endpoint, a página remota não pode retornar à origem local para reutilizar o comando IPC privilegiado. O menu nativo limpa o endpoint/allowlist antes de retornar à tela local.
+- A configuração rejeita userinfo e porta explicitamente informados, inclusive `:443`; a crate `url` normaliza a porta HTTPS padrão durante navegação, que permanece mesma origem.
+- `withGlobalTauri: true` continua habilitado para a tela local. O comando registrado verifica a origem no processo nativo. Avaliar migração para API JS empacotada permanece recomendação, não requisito já concluído.
+- A política automatizada não substitui homologação manual WebView2, sessão/cookies/CORS/CSRF, downloads, links externos, OAuth, assinatura do instalador e upgrade/uninstall.
+
+As issues #24/#27 foram encerradas como obsoletas e a PR #25 fechada sem merge porque a arquitetura atual não possui banco SQLite financeiro local. Não tratar isso como evidência de backup/restore local.

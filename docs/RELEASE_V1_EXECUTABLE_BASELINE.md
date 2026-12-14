@@ -1,7 +1,7 @@
 # Baseline de entrega executável — SFI V1.0.0
 
 **Data da auditoria:** 14/12/2026  
-**Main auditada nesta atualização:** `8c15b6a0ad3e2e51c44d754b466f14ccf99fe659`  
+**Main auditada nesta atualização:** `2eadeca08fae9f8225f623b5c21340cfe748ffc7`  
 **Decisão:** não liberar V1.0.0 enquanto os gates abaixo não tiverem evidência reproduzível.
 
 Este documento é o ponto de controle para transformar o repositório em um produto instalável, inicializável e utilizável. CI verde é necessária, mas não equivale a instalação, staging ou operação homologados.
@@ -20,7 +20,7 @@ Este documento é o ponto de controle para transformar o repositório em um prod
 - O shell Windows Tauri 2 + WebView2 está na `main` (PR #194), mas ainda não é cliente autônomo nem está homologado em Windows real.
 - Não há aplicativo React Native/Expo na árvore da `main`.
 - A PR #25 contém alterações experimentais de backup sobre cadeia antiga baseada em SQLite local e divergente da arquitetura online-first. Não é instalador oficial e não deve ser integrada em bloco.
-- A PR #195 integrou restrição de IPC do Desktop. A PR #196 propõe endurecimento adicional da autoridade local; no snapshot desta auditoria, ainda está aberta e com CI parcial em execução.
+- As PRs #195 e #196 integraram restrições progressivas do IPC Desktop; ambas passaram por CI, Browser Session E2E e CodeQL.
 - Não há staging hospedado Git-linked e homologado.
 - Não há comprovação de API hospedada usando `sfi_runtime`, proxy/CIDRs reais, SMTP sandbox, storage privado e domínios/cookies reais.
 - Não há ensaio operacional de backup e restauração isolada.
@@ -69,7 +69,7 @@ A execução Web local documentada no README é ambiente de desenvolvimento: exi
 |---|---|
 | Ruleset de `main` (#156) | Requer administrador; conexão atual não tem permissão de escrita administrativa. |
 | Staging/proxy/rate limit (#47) | Integração GitHub do Vercel e recursos exclusivos de staging ainda não autorizados/configurados. |
-| Desktop Windows (#22) | Não existe cliente Desktop integrado à main; instalação/upgrade/backup/restore não homologados. |
+| Desktop Windows (#22) | Shell Tauri 2 integrado; instalação/upgrade/backup/restore e WebView2 ainda não homologados em Windows real. |
 | Backup pré-migration SQLite (#24/#27) | Experimento da PR #25 isolado; não é a arquitetura central e não está homologado. |
 | SMTP/storage/Neon hospedado | Não há evidência de configuração/homologação em staging. |
 
@@ -93,7 +93,7 @@ A execução Web local documentada no README é ambiente de desenvolvimento: exi
 
 ## Atualização de estado — 14/12/2026
 
-- Main: `8c15b6a0ad3e2e51c44d754b466f14ccf99fe659`.
+- Main após hardening Desktop: `2eadeca08fae9f8225f623b5c21340cfe748ffc7`.
 - Desktop: shell Tauri 2 integrado pela PR #194; restrição de IPC integrada pela PR #195. O artefato NSIS da CI não é release nem evidência de instalação real.
 - PR #196: endureceu a autoridade `tauri://localhost` contra porta explícita e userinfo; integrada em `2eadeca08fae9f8225f623b5c21340cfe748ffc7` após CI (seis jobs), Browser Session E2E e CodeQL aprovados.
 - Homologação real segue issue #22; staging segue bloqueado pela configuração de hospedagem e integração GitHub.

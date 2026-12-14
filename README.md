@@ -225,3 +225,6 @@ A PR #207 integrou a limpeza dos artefatos de recuperação junto à ação nati
 
 
 **Hardening adicional do build guard CSP — PR #213:** rejeita diretivas duplicadas (inclusive diferenças de caixa no nome), exige `script-src` e `style-src` explícitas e bloqueia `'unsafe-inline'` nas diretivas de script/estilo, mantendo as fontes IPC verificadas por correspondência exata. Os nove checks da PR passaram, incluindo Desktop Windows/NSIS e CodeQL. CI pós-merge está em validação; homologação real Windows/WebView2 continua pendente.
+
+
+**Testes de regressão CSP no Desktop — PR #215:** a validação da política foi extraída para `apps/desktop/frontend/csp-guard.mjs`, com testes Node nativos para diretivas duplicadas, diretivas obrigatórias, `unsafe-inline`, fontes IPC aproximadas e entradas inválidas. O workflow Windows executa `npm test` antes do build. Os nove checks da PR passaram; CI pós-merge está em validação. Isso não substitui homologação manual Windows/WebView2.

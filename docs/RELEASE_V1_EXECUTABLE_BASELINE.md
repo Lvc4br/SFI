@@ -1,7 +1,7 @@
 # Baseline de entrega executável — SFI V1.0.0
 
 **Data da auditoria:** 14/12/2026  
-**Main auditada nesta atualização:** `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`  
+**Main auditada nesta atualização:** `978a274fa0a4d30a9f4b40841c1d24e4d96b8b16`  
 **Decisão:** não liberar V1.0.0 enquanto os gates abaixo não tiverem evidência reproduzível.
 
 Este documento é o ponto de controle para transformar o repositório em um produto instalável, inicializável e utilizável. CI verde é necessária, mas não equivale a instalação, staging ou operação homologados.
@@ -93,7 +93,7 @@ A execução Web local documentada no README é ambiente de desenvolvimento: exi
 
 ## Atualização de estado — 14/12/2026
 
-- Main após hardening Desktop: `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`.
+- Main após hardening Desktop: `978a274fa0a4d30a9f4b40841c1d24e4d96b8b16`.
 - Desktop: shell Tauri 2 integrado pela PR #194; restrição de IPC integrada pela PR #195. O artefato NSIS da CI não é release nem evidência de instalação real.
 - PR #196: endureceu a autoridade local contra porta explícita e userinfo.
 - PR #198: adicionou allowlist de navegação fail-closed, lockout da origem local após configuração, bloqueio de hosts externos e novas janelas; CI (seis jobs), Desktop Windows/NSIS, Browser Session E2E e CodeQL passaram.
@@ -107,3 +107,13 @@ A execução Web local documentada no README é ambiente de desenvolvimento: exi
 O Desktop oficial continua online-first: o shell Tauri armazena somente a URL do servidor e usa Web/API remota com PostgreSQL central. A implementação antiga `services/api/src/sfi_api/desktop_runtime.py` não está na `main`. As issues #24/#27 foram encerradas como obsoletas e a PR #25 foi fechada sem merge. A mudança não equivale a homologar backup local; ela remove esse requisito do escopo arquitetural atual.
 
 A PR #198 integrou a política de navegação restrita. A homologação manual Windows/WebView2 continua no Gate A/#22, incluindo login, sessão, cookies, downloads, links externos, upgrade e uninstall.
+
+
+## Atualização pós-PR #199 e Neon (14/12/2026)
+
+- Main atualizada após a integração da PR #199: `978a274fa0a4d30a9f4b40841c1d24e4d96b8b16`.
+- A CI e o CodeQL pós-merge foram iniciados para essa revisão; aguardar sucesso antes de considerar o snapshot pós-merge totalmente validado.
+- A consulta somente leitura ao Neon `sfi-development` encontrou a branch padrão `development` arquivada, com Alembic `0013_rate_limit_buckets`, enquanto a árvore do repositório contém migrations até `0040`. Foram observados 13 objetos de tabela com RLS habilitado/forçado e `sfi_runtime` sem login e sem `BYPASSRLS`, mas o branch arquivado não constitui staging ativo nem valida API hospedada.
+- O projeto Neon `sfi` também apresenta a branch padrão `production` como arquivada. Nenhuma alteração foi feita no Neon.
+
+**Bloqueio atualizado:** provisionar/autorizar ambiente de staging isolado, decidir formalmente o destino das branches Neon arquivadas e aplicar/testar migrations até a revisão de release em ambiente não produtivo antes de qualquer homologação.

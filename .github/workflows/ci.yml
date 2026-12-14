@@ -128,6 +128,8 @@ jobs:
           cache-dependency-path: apps/desktop/frontend/package-lock.json
       - name: Install Desktop frontend dependencies
         run: npm ci --prefix apps/desktop/frontend
+      - name: Test Desktop CSP build guard
+        run: npm test --prefix apps/desktop/frontend
       - name: Build Desktop setup frontend
         run: npm run build --prefix apps/desktop/frontend
       - name: Cache Rust dependencies

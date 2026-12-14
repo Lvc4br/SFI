@@ -102,3 +102,10 @@ Os nove checks da PR #205 passaram, incluindo `cargo test`/build Windows, Browse
 ### CI pós-merge da persistência recuperável — PR #205
 
 A execução [49345416673](https://github.com/Lvc4br/SFI/actions/runs/49345416673) concluiu com sucesso em API, Web, Worker, PDF Parser, PDF Sandbox e Desktop Windows; CodeQL [49345416610](https://github.com/Lvc4br/SFI/actions/runs/49345416610) também passou. O Desktop executou `cargo check`, testes Rust de validação do endpoint e build NSIS. O artefato `SFI-Desktop-NSIS-0bd40969c162ba76fcb39cbdb3b8778cb1093c57` tem SHA-256 `e463900192c71db0999eef4b0721ed2bbb6d70a762fd9d39f3cc5ea7fa155f5f`. É artefato de CI, não instalador assinado nem evidência de homologação manual.
+
+
+## Limpeza dos artefatos de recuperação — PR #207
+
+A ação nativa de limpar o servidor agora remove `.json.bak` e `.json.tmp` antes de remover `server.json`. Isso impede que um backup residual seja restaurado na inicialização depois que o usuário escolheu limpar a configuração. Se a remoção de backup ou temporário falhar, a função retorna erro e mantém o arquivo principal. A operação trata arquivos ausentes como sucesso. Testes cobrem remoção dos três arquivos e limpeza quando nenhum arquivo existe.
+
+A PR #207 passou nos nove checks: API (`ruff`, `pytest -q`, smoke de migrações PostgreSQL, provisionamento de papéis com menor privilégio, RLS e revisão de migration), Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows (`cargo check`, testes Rust e NSIS), Browser Session E2E, CodeQL e análise Python/TypeScript. CI pós-merge está em execução; homologação manual permanece pendente.

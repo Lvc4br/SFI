@@ -125,3 +125,16 @@ As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao 
 - O projeto Neon chamado `sfi` também consta com branch `production` arquivada. Nenhuma branch foi reativada, criada ou modificada; nenhuma migration, secret ou dado foi alterado.
 
 **Decisão:** manter staging, atualização/migração do Neon e homologação hospedada como bloqueios. Não executar migrations em branches de produção nem reativar ambientes sem definição e autorização explícitas.
+
+
+## Addendum — estado após PR #200 (14/12/2026)
+
+- Main atual: `08b2519d70da58bb6756109279d2c83bb98c4b4d` (PR #200 integrada por squash).
+- A PR #200 atualizou os snapshots documentais e registrou o estado do Neon arquivado; CI, CodeQL e Browser Session E2E da PR passaram.
+- CI e CodeQL pós-merge da PR #200 foram iniciados para o SHA acima e estavam em execução na última consulta. Não marcar a revisão pós-merge como totalmente validada até ambos terminarem com sucesso.
+- A PR #199 também passou em CI, CodeQL e Browser Session E2E; CI e CodeQL pós-merge do SHA `978a274...` foram confirmados como sucesso.
+- A consulta atual ao contexto Vercel continua mostrando somente projetos Git-linked `LV_Portfolio` e `nexo-analytics`; `Lvc4br/SFI` não está conectado, e `originConnections` está vazio. Não existe autorização para Preview Git-linked do SFI no time consultado.
+- O Neon `sfi-development/development` continua documentado como arquivado em `0013_rate_limit_buckets`, enquanto a árvore da main contém migrations até `0040`. A branch `production` do projeto Neon `sfi` também foi encontrada arquivada.
+- Nenhuma alteração foi feita em Vercel, Neon, secrets, banco ou deployments. Nenhuma migration foi executada.
+
+**Próxima dependência externa:** administrador deve instalar/autorizar a integração GitHub do Vercel para o repositório `Lvc4br/SFI` e provisionar os recursos segregados de staging. A equipe deve então criar uma branch Neon nova/isolada a partir de uma decisão explícita, aplicar migrations e homologar; não reativar nem migrar as branches arquivadas por suposição.

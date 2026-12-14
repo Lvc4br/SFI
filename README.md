@@ -86,8 +86,8 @@ O script confirma o host de destino e pede que você digite `APLICAR`; depois ex
 
 ## Estado de entrega
 
-- `main` auditada nesta atualização: `2eadeca08fae9f8225f623b5c21340cfe748ffc7` (PRs #195 e #196 integradas; CI, Browser Session E2E e CodeQL aprovados).
-- PR #196 endureceu a autoridade local do comando IPC Desktop e foi integrada após CI, Browser Session E2E e CodeQL aprovados.
+- `main` auditada nesta atualização: `08b2519d70da58bb6756109279d2c83bb98c4b4d` (PRs #195, #196, #198, #199 e #200 integradas; checks das PRs aprovados).
+- PR #198 integrou o hardening de navegação Desktop; PRs #199 e #200 reconciliaram a documentação de segurança, Neon e staging. CI e CodeQL pós-merge do SHA atual estavam em execução na última consulta.
 - O instalador NSIS gerado pelo CI pós-merge da PR #194 é artefato de build, não instalador homologado ou release.
 - `main` permanece sem proteção/ruleset confirmado; issue #156 aberta.
 - Nenhuma alteração foi feita em produção, Neon, secrets ou contas externas.
@@ -187,7 +187,7 @@ As migrations PostgreSQL são verificadas na CI com um banco efêmero; não exec
 
 ## Status
 
-**Snapshot de engenharia — 14/12/2026:** consulte [auditoria atual](docs/PROJECT_STATUS_AUDIT_2026-12-14.md), [baseline V1.0.0](docs/RELEASE_V1_EXECUTABLE_BASELINE.md) e [runbook de staging](docs/STAGING_HOMOLOGATION_RUNBOOK.md). A `main` contém Web React, API FastAPI, Worker, parser/sandbox PDF e shell Desktop Windows Tauri 2. O shell Desktop é online-first e ainda depende de homologação Windows/WebView2 e ambiente HTTPS. Mobile não está integrado. A PR #25 continua experimental e não define o cliente oficial. Não há staging homologado nem release V1.0.0.
+**Snapshot de engenharia — 14/12/2026 (main `08b2519d70da58bb6756109279d2c83bb98c4b4d`):** consulte [auditoria atual](docs/PROJECT_STATUS_AUDIT_2026-12-14.md), [baseline V1.0.0](docs/RELEASE_V1_EXECUTABLE_BASELINE.md) e [runbook de staging](docs/STAGING_HOMOLOGATION_RUNBOOK.md). A `main` contém Web React, API FastAPI, Worker, parser/sandbox PDF e shell Desktop Windows Tauri 2. O shell Desktop é online-first e ainda depende de homologação Windows/WebView2 e ambiente HTTPS. Mobile não está integrado. A PR #25 continua experimental e não define o cliente oficial. Não há staging homologado nem release V1.0.0.
 
 **Fase 2 — núcleo financeiro integrado; preparação operacional ainda pendente.** A `main` contém o núcleo Web/API, autenticação com sessões HttpOnly, proteção de IP atrás de proxies configurados, contas, categorias, movimentações, saldos, resumo, orçamentos, transferências, estornos, recorrências, previsão de fluxo de caixa, listas de compras e filtros do histórico. O dashboard inclui indicadores visuais de gastos e contas. A fundação de segurança inclui RLS, papel de runtime `sfi_runtime`, rate limiting compartilhado, recuperação de senha, exportação de dados e testes de isolamento entre tenants/sessões. A CI valida a cadeia de migrations PostgreSQL até `0040_private_object_expiry_cleanup` e a cobertura RLS ampliada; o estado do Neon de desenvolvimento deve ser lido separadamente.
 
@@ -200,3 +200,8 @@ A `main` já contém cartões de crédito, compras parceladas, faturas e pagamen
 A interface atual mantém autenticação, contas, categorias, movimentações, filtros/paginação, transferências com reversão compensatória, orçamentos, recorrências, previsão de fluxo de caixa e listas de compras. Consulte o [plano de redesign e matriz de preservação](docs/design/SFI-REDESIGN-PLAN.md) antes de alterar telas ou contratos. Melhorias visuais devem preservar essas operações e seus testes.
 
 O dashboard já recebe totais por moeda e despesas por categoria; gráficos de evolução temporal avançada exigem agregação histórica real na API. A importação CSV/OFX/XLSX e a ingestão de NF-e/NFC-e XML com revisão humana estão disponíveis na `main`. A importação PDF bancária permanece especificada, mas não implementada; OCR/PDF fiscal e parsers NFSe/CTe também não estão concluídos. Não apresentar essas capacidades como disponíveis até que o fluxo completo, com validação e revisão humana, esteja concluído.
+
+
+## Atualização de infraestrutura — 14/12/2026
+
+O contexto Vercel consultado continua sem integração GitHub para `Lvc4br/SFI`: os projetos conectados pertencem a `LV_Portfolio` e `nexo-analytics`, e não há `originConnections`. O Neon de desenvolvimento foi encontrado arquivado em `0013_rate_limit_buckets`, enquanto a main contém migrations até `0040`; a branch Neon de produção também aparece arquivada. Não foram criados deployments, reativadas branches ou executadas migrations. A autorização GitHub↔Vercel e o provisionamento de staging isolado permanecem dependências externas.

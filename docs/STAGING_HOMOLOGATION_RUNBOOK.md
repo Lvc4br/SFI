@@ -123,3 +123,12 @@ Este runbook continua sendo um procedimento, não evidência de que staging este
 - Não aplicar migrations em Neon de produção, não reutilizar secrets de desenvolvimento e não habilitar cotações externas nesta etapa.
 
 **Critério para declarar staging homologado:** registrar URL/domínio, revisão Git implantada, versões de serviços, evidências de readiness/RLS com dois usuários sintéticos, login/refresh/reset, proxy/CIDRs, storage privado, SMTP sandbox, backup/restore e smoke tests. Sem esse conjunto, status permanece “não homologado”.
+
+
+## Snapshot de infraestrutura — após PR #200 (14/12/2026)
+
+Nova consulta ao contexto Git-linked do Vercel confirma que o time `Etec_estudantes` (plano Hobby) lista projetos conectados apenas para `LV_Portfolio` e `nexo-analytics`; `Lvc4br/SFI` não está entre os repositórios autorizados e `originConnections` permanece vazio. Portanto, o bloqueio não é uma falha do build do frontend: falta a autorização/instalação da integração GitHub para o repositório SFI.
+
+O Neon `sfi-development/development` foi encontrado arquivado em `0013_rate_limit_buckets`, e o projeto Neon `sfi` apresenta a branch `production` arquivada. Não reativar nem executar migrations nessas branches por tentativa. O próximo passo seguro é obter autorização do administrador para GitHub↔Vercel e definir/provisionar explicitamente um ambiente de staging novo e isolado, com banco PostgreSQL, bucket, SMTP e secrets exclusivos.
+
+A PR #200 foi integrada em `08b2519d70da58bb6756109279d2c83bb98c4b4d`; seus checks de CI, CodeQL e Browser Session E2E passaram. Os workflows CI e CodeQL pós-merge desse SHA estavam em execução na última consulta. Este runbook segue sendo procedimento, não evidência de staging provisionado.

@@ -41,7 +41,9 @@
     <p class="hint">Por segurança, somente HTTPS na porta padrão é aceito. Não informe links recebidos de fontes desconhecidas.</p>
     <div id="status" role="status" aria-live="polite"></div>
   </main>
-  <script>
+  <script type="module">
+    import { invoke } from "../tauri-api/core.js";
+
     const form = document.querySelector("#connect-form");
     const input = document.querySelector("#endpoint");
     const button = document.querySelector("#connect");
@@ -51,7 +53,7 @@
       button.disabled = true;
       status.textContent = "Validando endereço…";
       try {
-        await window.__TAURI__.core.invoke("configure_server", { endpoint: input.value });
+        await invoke("configure_server", { endpoint: input.value });
       } catch (error) {
         status.textContent = String(error);
         button.disabled = false;

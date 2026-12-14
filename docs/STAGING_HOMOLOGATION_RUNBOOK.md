@@ -119,7 +119,7 @@ Este runbook continua sendo um procedimento, não evidência de que staging este
 - Ainda não foi comprovado um ambiente staging Git-linked completo com API, Worker, PostgreSQL isolado, storage privado, SMTP sandbox, secrets e domínio próprios.
 - O projeto Vercel anteriormente consultado não continha um projeto SFI Git-linked; não criar deployments improvisados para contornar essa ausência.
 - O shell Desktop Tauri está integrado, mas exige os ensaios reais da issue #22. O artefato NSIS gerado pela CI não substitui instalação e sessão reais.
-- PR #195 restringiu o IPC de configuração à origem local. PR #196 endurece a autoridade local e aguarda CI; nenhuma das duas substitui política de navegação WebView2.
+- PR #195 restringiu o IPC de configuração à origem local e PR #196 endureceu a autoridade local contra porta explícita/userinfo. Ambas foram integradas após checks automatizados; nenhuma substitui política de navegação e homologação WebView2.
 - Não aplicar migrations em Neon de produção, não reutilizar secrets de desenvolvimento e não habilitar cotações externas nesta etapa.
 
 **Critério para declarar staging homologado:** registrar URL/domínio, revisão Git implantada, versões de serviços, evidências de readiness/RLS com dois usuários sintéticos, login/refresh/reset, proxy/CIDRs, storage privado, SMTP sandbox, backup/restore e smoke tests. Sem esse conjunto, status permanece “não homologado”.

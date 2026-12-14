@@ -151,3 +151,17 @@ As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao 
 - A versão continua sem release V1.0.0 e não está liberada para beta público ou produção.
 
 **Conclusão:** a redução da superfície IPC e o bundle local da API Tauri estão integrados e cobertos por CI da PR. A validação automatizada pós-merge está concluída; homologação manual e prontidão operacional permanecem gates separados.
+
+
+---
+
+## Addendum — PR #205: persistência recuperável do endpoint Desktop (14/12/2026)
+
+- PR #205 (`fix/desktop-config-atomic-replacement`) integrada por squash em `0bd40969c162ba76fcb39cbdb3b8778cb1093c57`.
+- A implementação grava o novo `server.json` em arquivo temporário, renomeia a configuração anterior para backup antes da promoção, tenta rollback se a promoção falhar e recupera o backup na inicialização se o processo tiver sido interrompido. Temporários órfãos são removidos. A rotina é usada tanto na configuração quanto antes da leitura da configuração salva.
+- Testes Rust adicionados: criação e substituição de configuração, substituição de arquivo corrompido e recuperação de backup após interrupção.
+- Os nove checks da PR passaram: API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows, CodeQL, análise Python/TypeScript e Browser Session E2E. A reexecução da API concluiu `pytest -q`, migrações PostgreSQL e verificações RLS com sucesso; o Browser Session E2E concluiu o teste de cookies e atualização de sessão entre abas.
+- CI pós-merge [49345416673](https://github.com/Lvc4br/SFI/actions/runs/49345416673) e CodeQL pós-merge [49345416610](https://github.com/Lvc4br/SFI/actions/runs/49345416610) foram iniciados para o commit acima e estavam em execução na última consulta. A validação pós-merge permanece pendente até ambos encerrarem com sucesso.
+- A mudança não altera endpoint permitido, autenticação, banco, staging, secrets ou deployments. Não comprova instalação manual nem WebView2 real.
+
+**Decisão mantida:** Desktop continua online-first e não homologado; issue #22 e gates de staging, proxy/rate limit, proteção administrativa da `main` e backup/restore operacional permanecem abertos. Não liberar V1.0.0, beta público ou produção.

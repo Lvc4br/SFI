@@ -119,3 +119,10 @@ A PR #211 corrigiu `connect-src` para incluir `ipc:` e `http://ipc.localhost`, c
 ## Hardening do build guard CSP — PR #213
 
 A PR #213 reforçou a validação estática da CSP durante o build: diretivas repetidas são rejeitadas (comparação case-insensitive do nome), `script-src` e `style-src` precisam estar declaradas explicitamente, e `'unsafe-inline'` é bloqueado nas diretivas de script e estilo, incluindo variantes `-elem` e `-attr`. A checagem das fontes Tauri IPC permanece por tokens exatos em `connect-src`; a política runtime não foi ampliada por essa PR. Os nove checks passaram, incluindo `desktop-windows`/NSIS, Browser Session E2E e CodeQL. Isso não substitui homologação em Windows/WebView2 instalado.
+
+
+## Testes automatizados do build guard CSP
+
+A validação estática da CSP vive em `frontend/csp-guard.mjs` e é chamada pelo `build.mjs`. Os testes nativos (`npm test --prefix apps/desktop/frontend`) cobrem política válida, diretivas duplicadas sem distinção de caixa, exigência de `script-src`/`style-src`, bloqueio de `'unsafe-inline'` nas seis diretivas relevantes, lookalikes das origens IPC e entradas inválidas. O workflow Windows executa esses testes antes de compilar o frontend e o instalador NSIS. A PR #215 passou nos nove checks, incluindo Desktop Windows/NSIS, Browser Session E2E, API e CodeQL. CI pós-merge deve ser registrada após conclusão.
+
+Testes automatizados não comprovam isolamento IPC ou comportamento de sessão no WebView2 instalado; a homologação manual continua obrigatória.

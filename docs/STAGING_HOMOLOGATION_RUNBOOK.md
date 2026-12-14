@@ -107,3 +107,19 @@ Antes de criar o Preview:
 - [ ] Verifica que nenhum deployment Preview acessa Neon, storage, SMTP ou secrets de produção.
 
 A integração GitHub e a autorização do repositório são pré-requisitos externos. Até serem concluídos, a issue #47 permanece aberta e não existe staging reproduzível do frontend.
+
+
+---
+
+## Snapshot de bloqueios — 14/12/2026
+
+Este runbook continua sendo um procedimento, não evidência de que staging esteja provisionado.
+
+- A PR #191 integrou as validações fail-closed de configuração: PostgreSQL com TLS, papel `sfi_runtime`, cookies Secure, JWT HS256 com segredo forte, CORS/frontend HTTPS explícitos e adaptadores de cotação desativados.
+- Ainda não foi comprovado um ambiente staging Git-linked completo com API, Worker, PostgreSQL isolado, storage privado, SMTP sandbox, secrets e domínio próprios.
+- O projeto Vercel anteriormente consultado não continha um projeto SFI Git-linked; não criar deployments improvisados para contornar essa ausência.
+- O shell Desktop Tauri está integrado, mas exige os ensaios reais da issue #22. O artefato NSIS gerado pela CI não substitui instalação e sessão reais.
+- PR #195 restringiu o IPC de configuração à origem local. PR #196 endurece a autoridade local e aguarda CI; nenhuma das duas substitui política de navegação WebView2.
+- Não aplicar migrations em Neon de produção, não reutilizar secrets de desenvolvimento e não habilitar cotações externas nesta etapa.
+
+**Critério para declarar staging homologado:** registrar URL/domínio, revisão Git implantada, versões de serviços, evidências de readiness/RLS com dois usuários sintéticos, login/refresh/reset, proxy/CIDRs, storage privado, SMTP sandbox, backup/restore e smoke tests. Sem esse conjunto, status permanece “não homologado”.

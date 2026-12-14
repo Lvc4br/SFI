@@ -18,7 +18,7 @@ Ainda não é um cliente financeiro autônomo e não deve ser considerado releas
 - A tela de configuração local não recebe dados financeiros.
 - O comando nativo `configure_server` verifica a origem da janela e só aceita a tela local de configuração (`tauri://localhost` ou `http://tauri.localhost` no Windows WebView2), enquanto nenhum servidor estiver configurado; a PR #195 está integrada. A PR #196 integrou validação da autoridade local sem porta explícita/userinfo após CI, Browser Session E2E e CodeQL aprovados.
 - O comando de limpeza da configuração é acionado somente pelo menu nativo, não fica exposto como comando IPC à página remota.
-- `withGlobalTauri: true` é necessário apenas para a tela local de configuração; o acesso remoto a comandos continua sujeito à ACL do Tauri e à validação de origem no comando nativo.
+- A tela local importa `invoke` do pacote oficial `@tauri-apps/api`, empacotado localmente em `ui-dist/tauri-api`; `withGlobalTauri` permanece desabilitado. Nenhum script ou módulo é carregado de CDN.
 - A janela é criada com política de navegação fail-closed: permite a origem local Tauri (`tauri://localhost` nas plataformas com esquema customizado; `http://tauri.localhost` no Windows WebView2 padrão) somente enquanto nenhum servidor estiver configurado; depois disso, permite apenas o host HTTPS exato salvo pelo usuário. Redirects para outro host, HTTP, porta personalizada e popups/janelas novas são bloqueados. Links externos e fluxos OAuth que dependam de popup exigem integração explícita com navegador do sistema antes de serem suportados.
 - A allowlist dinâmica não substitui homologação WebView2, cookies, CORS, CSRF, downloads, esquemas externos ou revisão das capabilities Tauri.
 
@@ -37,7 +37,10 @@ A validação HTTPS do cliente não substitui TLS corretamente configurado, CORS
 A partir desta pasta:
 
 ```powershell
-cd src-tauri
+cd frontend
+npm ci
+npm run build
+cd ../src-tauri
 cargo check
 cargo test
 cargo install tauri-cli --version "^2" --locked
@@ -80,3 +83,8 @@ Nenhuma dessas etapas pode ser marcada como concluída apenas porque o executáv
 A implementação em revisão move a criação da janela para o processo Rust, associa o host HTTPS configurado à política `on_navigation` do Tauri e nega solicitações de novas janelas. A origem de configuração local é bloqueada enquanto um host remoto estiver ativo, impedindo que uma página remota retorne à tela privilegiada e invoque `configure_server`. A política é atualizada quando o usuário configura ou limpa o endpoint. Testes unitários cobrem host permitido, host externo, HTTP, porta personalizada, credenciais e ausência de endpoint configurado.
 
 A mudança ainda precisa passar pela CI Windows e por testes manuais no WebView2. Não considerar downloads, abertura de links externos, OAuth com popup ou assinatura do instalador homologados.
+
+
+## API JavaScript local do Tauri
+
+A tela de configuração usa a API oficial `@tauri-apps/api` como dependência npm fixada em versão e lockfile. O build dos assets é uma etapa explícita e reproduzível: em `apps/desktop/frontend`, execute `npm ci` e `npm run build` antes de chamar o Tauri. O workflow Windows executa as mesmas etapas antes de `cargo tauri build`. Isso evita depender do diretório de trabalho interno escolhido pelo Tauri para `beforeBuildCommand`. O bundle não usa CDN, não expõe `window.__TAURI__` e mantém `withGlobalTauri` desabilitado.

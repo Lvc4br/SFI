@@ -32,6 +32,17 @@ if (
   throw new Error("The Desktop setup CSP must not allow inline scripts or styles.");
 }
 
+const directives = Object.fromEntries(
+  csp.split(";").map((directive) => {
+    const [name, ...sources] = directive.trim().split(/\\s+/);
+    return [name, sources];
+  }),
+);
+const connectSources = directives["connect-src"] ?? [];
+if (!connectSources.includes("ipc:") || !connectSources.includes("http://ipc.localhost")) {
+  throw new Error("The Desktop setup CSP must allow Tauri IPC through ipc: and http://ipc.localhost.");
+}
+
 await rm(output, { recursive: true, force: true });
 await mkdir(join(output, "tauri-api"), { recursive: true });
 await cp(join(sourceUi, "index.html"), join(output, "index.html"));

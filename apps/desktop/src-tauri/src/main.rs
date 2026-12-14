@@ -1,12 +1,23 @@
 use serde::{Deserialize, Serialize};
-use std::{fs, path::PathBuf};
-use tauri::{menu::{Menu, MenuItem, PredefinedMenuItem}, AppHandle, Manager, WebviewWindow};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{Arc, RwLock},
+};
+use tauri::{
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    webview::{NewWindowResponse, WebviewUrl, WebviewWindowBuilder},
+    AppHandle, Manager, State,
+};
 use url::Url;
 
 #[derive(Debug, Serialize, Deserialize)]
 struct ServerConfig {
     endpoint: String,
 }
+
+#[derive(Clone)]
+struct AllowedRemoteHost(Arc<RwLock<Option<String>>>);
 
 fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
     let directory = app
@@ -42,7 +53,36 @@ fn is_setup_origin(url: &Url) -> bool {
         && url.password().is_none()
 }
 
-fn navigate(window: &WebviewWindow, endpoint: Url) -> Result<(), String> {
+fn is_allowed_navigation(url: &Url, allowed_host: &RwLock<Option<String>>) -> bool {
+    if is_setup_origin(url) {
+        return true;
+    }
+
+    if url.scheme() != "https"
+        || url.username().len() > 0
+        || url.password().is_some()
+        || url.port_or_known_default() != Some(443)
+    {
+        return false;
+    }
+
+    let Ok(allowed_host) = allowed_host.read() else {
+        return false;
+    };
+    allowed_host.as_deref().is_some_and(|host| Some(host) == url.host_str())
+}
+
+fn set_allowed_host(state: &AllowedRemoteHost, endpoint: Option<&Url>) -> Result<(), String> {
+    let host = endpoint.map(|url| url.host_str().unwrap_or_default().to_string());
+    let mut allowed = state
+        .0
+        .write()
+        .map_err(|_| "Não foi possível atualizar a política de navegação.".to_string())?;
+    *allowed = host;
+    Ok(())
+}
+
+fn navigate(window: &tauri::WebviewWindow, endpoint: Url) -> Result<(), String> {
     window
         .navigate(endpoint)
         .map_err(|error| format!("Não foi possível abrir o SFI: {error}"))
@@ -51,7 +91,8 @@ fn navigate(window: &WebviewWindow, endpoint: Url) -> Result<(), String> {
 #[tauri::command]
 fn configure_server(
     app: AppHandle,
-    window: WebviewWindow,
+    window: tauri::WebviewWindow,
+    allowed_host: State<'_, AllowedRemoteHost>,
     endpoint: String,
 ) -> Result<(), String> {
     // The setup screen is the only trusted caller. The remote SFI page shares
@@ -81,6 +122,7 @@ fn configure_server(
     fs::rename(&temporary_path, &path)
         .map_err(|error| format!("Não foi possível concluir a configuração: {error}"))?;
 
+    set_allowed_host(&allowed_host, Some(&endpoint))?;
     navigate(&window, endpoint)
 }
 
@@ -90,6 +132,10 @@ fn clear_server(app: &AppHandle) -> Result<(), String> {
         fs::remove_file(path)
             .map_err(|error| format!("Não foi possível remover a configuração: {error}"))?;
     }
+
+    let allowed_host = app.state::<AllowedRemoteHost>();
+    set_allowed_host(&allowed_host, None)?;
+
     let window = app
         .get_webview_window("main")
         .ok_or_else(|| "Janela principal não encontrada.".to_string())?;
@@ -98,26 +144,45 @@ fn clear_server(app: &AppHandle) -> Result<(), String> {
     navigate(&window, setup_url)
 }
 
-fn load_saved_endpoint(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let path = app.path().app_config_dir()?.join("server.json");
-    let Ok(contents) = fs::read_to_string(path) else {
-        return Ok(());
-    };
-    let Ok(config) = serde_json::from_str::<ServerConfig>(&contents) else {
-        return Ok(());
-    };
-    let Ok(endpoint) = validate_endpoint(&config.endpoint) else {
-        return Ok(());
-    };
-    if let Some(window) = app.get_webview_window("main") {
-        window.navigate(endpoint)?;
-    }
-    Ok(())
+fn read_saved_endpoint(app: &tauri::App) -> Option<Url> {
+    let path = app.path().app_config_dir().ok()?.join("server.json");
+    let contents = fs::read_to_string(path).ok()?;
+    let config = serde_json::from_str::<ServerConfig>(&contents).ok()?;
+    validate_endpoint(&config.endpoint).ok()
 }
 
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
+            let saved_endpoint = read_saved_endpoint(app);
+            let allowed_host = AllowedRemoteHost(Arc::new(RwLock::new(
+                saved_endpoint
+                    .as_ref()
+                    .and_then(|endpoint| endpoint.host_str().map(str::to_string)),
+            )));
+            app.manage(allowed_host.clone());
+
+            // Keep top-level navigation on the local setup screen or the exact
+            // HTTPS host selected by the user. Redirects to other hosts fail closed.
+            let navigation_host = allowed_host.0.clone();
+            let window = WebviewWindowBuilder::new(
+                app,
+                "main",
+                WebviewUrl::App("index.html".into()),
+            )
+            .title("SFI")
+            .inner_size(1180.0, 780.0)
+            .min_inner_size(900.0, 620.0)
+            .resizable(true)
+            .center()
+            .on_navigation(move |url| is_allowed_navigation(url, &navigation_host))
+            .on_new_window(|_, _| NewWindowResponse::Deny)
+            .build()?;
+
+            if let Some(endpoint) = saved_endpoint {
+                window.navigate(endpoint)?;
+            }
+
             let settings = MenuItem::with_id(app, "settings", "Configurar servidor", true, None::<&str>)?;
             let separator = PredefinedMenuItem::separator(app)?;
             let quit = PredefinedMenuItem::quit(app, None)?;
@@ -125,10 +190,11 @@ fn main() {
             app.set_menu(menu)?;
             app.on_menu_event(|app, event| {
                 if event.id() == "settings" {
-                    let _ = clear_server(app);
+                    if let Err(error) = clear_server(app) {
+                        eprintln!("Não foi possível voltar à configuração do SFI: {error}");
+                    }
                 }
             });
-            load_saved_endpoint(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![configure_server])
@@ -138,7 +204,8 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_setup_origin, validate_endpoint};
+    use super::{is_allowed_navigation, is_setup_origin, validate_endpoint};
+    use std::sync::RwLock;
     use url::Url;
 
     #[test]
@@ -174,5 +241,51 @@ mod tests {
         assert!(!is_setup_origin(&Url::parse("tauri://other-host").unwrap()));
         assert!(!is_setup_origin(&Url::parse("tauri://localhost:1234").unwrap()));
         assert!(!is_setup_origin(&Url::parse("tauri://user@localhost").unwrap()));
+    }
+
+    #[test]
+    fn navigation_is_limited_to_the_configured_https_host() {
+        let allowed = RwLock::new(Some("sfi.example.com".to_string()));
+        assert!(is_allowed_navigation(
+            &Url::parse("tauri://localhost").unwrap(),
+            &allowed
+        ));
+        assert!(is_allowed_navigation(
+            &Url::parse("https://sfi.example.com/dashboard").unwrap(),
+            &allowed
+        ));
+        assert!(is_allowed_navigation(
+            &Url::parse("https://sfi.example.com/auth/callback?code=abc").unwrap(),
+            &allowed
+        ));
+        assert!(!is_allowed_navigation(
+            &Url::parse("https://evil.example.net").unwrap(),
+            &allowed
+        ));
+        assert!(!is_allowed_navigation(
+            &Url::parse("http://sfi.example.com").unwrap(),
+            &allowed
+        ));
+        assert!(!is_allowed_navigation(
+            &Url::parse("https://sfi.example.com:8443").unwrap(),
+            &allowed
+        ));
+        assert!(!is_allowed_navigation(
+            &Url::parse("https://user@sfi.example.com").unwrap(),
+            &allowed
+        ));
+    }
+
+    #[test]
+    fn navigation_fails_closed_without_a_configured_host() {
+        let allowed = RwLock::new(None);
+        assert!(is_allowed_navigation(
+            &Url::parse("tauri://localhost").unwrap(),
+            &allowed
+        ));
+        assert!(!is_allowed_navigation(
+            &Url::parse("https://sfi.example.com").unwrap(),
+            &allowed
+        ));
     }
 }

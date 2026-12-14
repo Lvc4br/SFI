@@ -218,7 +218,7 @@ A PR #205 integrou a gravação recuperável da configuração do Desktop. Os no
 
 ### Atualização pós-PR #207 — 14/12/2026
 
-A PR #207 integrou a limpeza dos artefatos de recuperação junto à ação nativa de limpar o servidor. O fluxo remove backup e temporário antes do arquivo principal; se a remoção de um artefato falhar, preserva o arquivo principal e retorna erro. Arquivos ausentes são tratados de forma idempotente. A PR passou nos nove checks, incluindo `pytest -q`, migrações PostgreSQL, papéis de menor privilégio, RLS, Desktop Windows/NSIS, Browser Session E2E e CodeQL. A validação pós-merge da PR #207 está em execução e será registrada após conclusão. A issue #22 permanece aberta para homologação manual Windows/WebView2.
+A PR #207 integrou a limpeza dos artefatos de recuperação junto à ação nativa de limpar o servidor. O fluxo remove backup e temporário antes do arquivo principal; se a remoção de um artefato falhar, preserva o arquivo principal e retorna erro. Arquivos ausentes são tratados de forma idempotente. A PR passou nos nove checks, incluindo `pytest -q`, migrações PostgreSQL, papéis de menor privilégio, RLS, Desktop Windows/NSIS, Browser Session E2E e CodeQL. A CI pós-merge [49347052533](https://github.com/Lvc4br/SFI/actions/runs/49347052533) e o CodeQL [49347052579](https://github.com/Lvc4br/SFI/actions/runs/49347052579) concluíram com sucesso. A issue #22 permanece aberta para homologação manual Windows/WebView2.
 
 
 **Compatibilidade Tauri IPC:** a PR #211 integrou `ipc:` e `http://ipc.localhost` em `connect-src` e adicionou validação por tokens exatos no build. A CI da PR passou em todos os nove checks, incluindo CodeQL, Browser Session E2E, testes Rust e instalador NSIS. Isso não substitui a homologação em WebView2/Windows real.

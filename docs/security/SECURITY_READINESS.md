@@ -79,7 +79,7 @@ O SFI não deve ser declarado pronto para beta público enquanto os bloqueios ac
 | Controle | Situação | Evidência / pendência |
 |---|---|---|
 | Endpoint configurado | Parcial | HTTPS obrigatório, host obrigatório, sem userinfo, porta personalizada, query ou fragmento; persistência local somente da URL. |
-| IPC de configuração | Hardening integrado | PR #195 verifica origem `tauri://localhost`; `clear_server` não é registrado como comando IPC. PR #196 adiciona rejeição de porta explícita e userinfo na autoridade local, ainda aberta no snapshot. |
+| IPC de configuração | Hardening integrado | PR #195 verifica origem `tauri://localhost`; `clear_server` não é registrado como comando IPC. PR #196 integrou rejeição de porta explícita e userinfo na autoridade local. |
 | Ponte global Tauri | Pendente | `withGlobalTauri: true` permanece habilitado. Avaliar remoção e migração para API JS empacotada, com CI e teste WebView2. |
 | Navegação remota | Pendente | Domínio oficial de staging/produção não definido; falta política testada de allowlist, redirects, popups, downloads e esquemas externos. |
 | Sessão/cookies | Pendente de homologação | A autenticação continua na Web/API. Validar Secure/HttpOnly/SameSite, CORS e CSRF dentro do WebView2 em host real. |

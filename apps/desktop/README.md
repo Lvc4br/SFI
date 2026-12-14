@@ -74,16 +74,18 @@ Nenhuma dessas etapas pode ser marcada como concluída apenas porque o executáv
 - PR #194 integrou o shell Tauri 2 à `main`.
 - PR #195 integrou restrição do IPC de configuração à origem local e remoção de `clear_server` do handler IPC.
 - PR #196 integrou rejeição de autoridades locais com porta explícita ou userinfo após CI, Browser Session E2E e CodeQL aprovados.
+- PR #203 integrou a API oficial Tauri empacotada localmente e desabilitou `withGlobalTauri`; os nove checks da PR passaram. A CI pós-merge deve ser acompanhada separadamente.
 - O instalador NSIS de CI é artefato de build, não release homologada. A instalação real e o teste WebView2 continuam pendentes na issue #22.
 - A origem oficial de staging/produção ainda não foi definida. Não inventar allowlist nem liberar navegação remota irrestrita.
 
 
-## Hardening de navegação — branch em validação
+## Hardening de navegação — integrado
 
-A implementação em revisão move a criação da janela para o processo Rust, associa o host HTTPS configurado à política `on_navigation` do Tauri e nega solicitações de novas janelas. A origem de configuração local é bloqueada enquanto um host remoto estiver ativo, impedindo que uma página remota retorne à tela privilegiada e invoque `configure_server`. A política é atualizada quando o usuário configura ou limpa o endpoint. Testes unitários cobrem host permitido, host externo, HTTP, porta personalizada, credenciais e ausência de endpoint configurado.
+A política de navegação fail-closed foi integrada à `main` pela PR #198. A criação da janela ocorre no processo Rust, o host HTTPS configurado é associado à política `on_navigation` do Tauri e solicitações de novas janelas são negadas. A origem local de configuração é bloqueada enquanto um host remoto estiver ativo. Testes automatizados cobrem host permitido, host externo, HTTP, porta personalizada, credenciais e ausência de endpoint configurado.
 
-A mudança ainda precisa passar pela CI Windows e por testes manuais no WebView2. Não considerar downloads, abertura de links externos, OAuth com popup ou assinatura do instalador homologados.
+A PR #203 também foi integrada: `withGlobalTauri` está desabilitado; a tela local importa `invoke` da API oficial `@tauri-apps/api` 2.13.0, empacotada localmente. A CI da PR passou em Desktop Windows/NSIS, Browser Session E2E e CodeQL. Isso comprova o fluxo automatizado, mas não substitui testes manuais no WebView2 real.
 
+Downloads, abertura de links externos, OAuth com popup, esquemas externos, assinatura e instalação em Windows 10/11 continuam sem homologação operacional. Consulte a issue #22.
 
 ## API JavaScript local do Tauri
 

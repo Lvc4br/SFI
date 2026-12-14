@@ -212,6 +212,6 @@ As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao 
 - Testes Node nativos cobrem: política válida; diretivas duplicadas com comparação case-insensitive; `script-src` e `style-src` obrigatórias; bloqueio de `'unsafe-inline'` em `script-src`, `script-src-elem`, `script-src-attr`, `style-src`, `style-src-elem` e `style-src-attr`; lookalikes IPC; nomes malformados e tipos inválidos.
 - O workflow `desktop-windows` executa `npm test --prefix apps/desktop/frontend` antes do build e do NSIS.
 - Os nove checks pré-merge passaram, incluindo CodeQL, Browser Session E2E, API e Desktop Windows/NSIS.
-- CI pós-merge para `4dc60aa23d64f022daa1f56614dcde01dd54f6fd` está em andamento; registrar sucesso somente após todos os sete jobs concluírem.
+- CI pós-merge para `4dc60aa23d64f022daa1f56614dcde01dd54f6fd` concluiu com sucesso nos sete jobs: API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows/NSIS e análise Python/TypeScript.
 
 **Limite:** nenhuma dessas evidências substitui a homologação manual em Windows 10/11 e WebView2, incluindo instalação, sessão/cookies, CORS/CSRF, IPC real, navegação, downloads, OAuth, upgrade/uninstall e assinatura. A issue #22 permanece aberta; não liberar V1.0.0.

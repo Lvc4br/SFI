@@ -117,3 +117,12 @@ A PR #198 integrou a política de navegação restrita. A homologação manual W
 - O projeto Neon `sfi` também apresenta a branch padrão `production` como arquivada. Nenhuma alteração foi feita no Neon.
 
 **Bloqueio atualizado:** provisionar/autorizar ambiente de staging isolado, decidir formalmente o destino das branches Neon arquivadas e aplicar/testar migrations até a revisão de release em ambiente não produtivo antes de qualquer homologação.
+
+
+## Addendum — baseline após PR #200 (14/12/2026)
+
+- Main: `08b2519d70da58bb6756109279d2c83bb98c4b4d` (PR #200 integrada).
+- Checks da PR #200: CI, CodeQL e Browser Session E2E passaram. Os workflows pós-merge deste SHA estavam em execução na última consulta.
+- O Vercel continua sem projeto Git-linked para `Lvc4br/SFI`; somente projetos de outros repositórios aparecem conectados no time consultado. Sem autorização da integração GitHub, não há Preview reprodutível do SFI.
+- O Neon de desenvolvimento encontrado está arquivado na revisão `0013_rate_limit_buckets`; o repositório contém migrations até `0040`. Não atualizar banco arquivado ou produção sem decisão e ambiente isolado novos.
+- Nenhuma alteração de infraestrutura foi executada nesta rodada. Gates A–E continuam abertos; V1.0.0 não liberada.

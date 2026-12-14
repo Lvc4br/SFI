@@ -2,7 +2,7 @@
 
 **Data:** 14/12/2026  
 **Branch:** `main`  
-**Commit:** `5eadc0a4a205f84cfe8cabdae17da9a3a30d096d`
+**Commit:** `8c15b6a0ad3e2e51c44d754b466f14ccf99fe659`
 
 > Esta auditoria distingue código integrado, checks automatizados e homologação operacional. CI verde não comprova, por si só, operação em staging, isolamento no provedor hospedado ou restauração de backup.
 
@@ -68,3 +68,33 @@ A PR #25 permanece Draft e isolada da arquitetura online-first. Ainda falta prov
 **Não liberar V1.0.0 ainda.** Permanecem bloqueios de staging/hospedagem, proteção administrativa da branch, validação do runtime no Neon hospedado, SMTP, proxy/edge e homologação Windows/backup/restore.
 
 Nenhum deploy de produção, migration em banco real, alteração de secrets, operação financeira real ou release pública foi executado nesta auditoria.
+
+
+---
+
+## Addendum de atualização — 14/12/2026 (após PRs #193–#195)
+
+Este addendum prevalece sobre qualquer afirmação conflitante nas seções históricas acima. A auditoria original foi escrita antes da integração do shell Desktop e precisa ser lida com esta correção.
+
+### Main e entrega Desktop
+
+- PR #193 estabeleceu o baseline executável e corrigiu a documentação de plataformas.
+- PR #194 integrou o shell Windows Tauri 2 + WebView2. O shell recebe endpoint HTTPS, persiste somente a URL e carrega a aplicação Web remota. Não é cliente autônomo, não possui banco financeiro local e não oferece operação financeira offline.
+- CI pós-merge da PR #194 (run [49313820894](https://github.com/Lvc4br/SFI/actions/runs/49313820894)) gerou NSIS para o commit `999bfe42876d33ff56f2c80354774d0f5786a35d`, SHA-256 `4f861f5380cf69ad48fa6cfd1717bdad53b502d6a682bf9cd92fead3e0187a11`. É artefato de build; não há evidência de instalação/homologação em Windows real.
+- PR #195 restringiu `configure_server` à origem local `tauri://localhost`, removeu `clear_server` do handler IPC e atualizou o checklist Desktop. Foi integrada por squash em `8c15b6a0ad3e2e51c44d754b466f14ccf99fe659`.
+- CI da PR #195: seis jobs consultados — Web, API, Worker, PDF Parser, PDF Sandbox e Desktop Windows — concluíram com sucesso. CI e CodeQL pós-merge da PR #195 também concluíram com sucesso (runs [49318985720](https://github.com/Lvc4br/SFI/actions/runs/49318985720) e [49318985685](https://github.com/Lvc4br/SFI/actions/runs/49318985685)).
+- PR #196 (`fix/desktop-strict-setup-origin`) acrescenta rejeição de autoridade local com porta explícita ou userinfo. Na atualização deste documento, CodeQL e análise Python/TypeScript passaram; CI principal ainda tinha API e Desktop Windows em execução, assim como Browser Session E2E. A PR permanece aberta e não deve ser considerada integrada.
+
+### Bloqueios atuais confirmados
+
+- **#22 Desktop:** instalação limpa Win10/11, WebView2, sessão/cookies, IPC real, navegação externa/popups/downloads/esquemas, operações sintéticas, upgrade/uninstall e backup/restore ainda exigem evidência em ambiente real.
+- **#47 proxy/rate limit:** implementação/testes existem, mas CIDRs oficiais, edge/proxy, custo e impacto em staging dependem do provedor final.
+- **#156 proteção da main:** a branch foi anteriormente observada como `protected=false`; não há confirmação de ruleset ativo.
+- **#24/#27:** PR #25 continua Draft e experimental; não integrar sua cadeia SQLite antiga em bloco. A arquitetura Desktop oficial permanece online-first/PostgreSQL central.
+- **Staging:** não há ambiente Git-linked homologado comprovado. Não confundir Vercel Preview genérico ou CI efêmera com staging operacional.
+
+### Segurança Desktop ainda não encerrada
+
+A PR #195 reduz o acesso IPC, mas `withGlobalTauri: true` ainda está configurado e a janela navega para conteúdo remoto. A origem oficial de staging/produção não foi definida. Portanto, ainda faltam decisão e testes de allowlist de navegação, popups, downloads, esquemas externos e exposição da ponte Tauri no WebView2. A PR #196 endurece apenas a autoridade da origem local; não resolve esses itens.
+
+**Conclusão:** desenvolvimento avançado, shell Desktop integrado, mas não liberado como beta público, produção ou V1.0.0. Os gates de staging, homologação operacional, recuperação, segurança e release permanecem abertos.

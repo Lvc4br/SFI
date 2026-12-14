@@ -138,3 +138,16 @@ As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao 
 - Nenhuma alteração foi feita em Vercel, Neon, secrets, banco ou deployments. Nenhuma migration foi executada.
 
 **Próxima dependência externa:** administrador deve instalar/autorizar a integração GitHub do Vercel para o repositório `Lvc4br/SFI` e provisionar os recursos segregados de staging. A equipe deve então criar uma branch Neon nova/isolada a partir de uma decisão explícita, aplicar migrations e homologar; não reativar nem migrar as branches arquivadas por suposição.
+
+
+## Addendum — pós-PR #203 e CI pós-merge (14/12/2026)
+
+- Main: `1e1986fe34c08d2f8d0d293f3c104bffd9e6af73`; PR #203 integrada por squash.
+- A PR #203 desabilitou `withGlobalTauri`, fixou `@tauri-apps/api` em 2.13.0 no frontend isolado, empacotou localmente os módulos oficiais em `ui-dist/tauri-api` e substituiu o acesso a `window.__TAURI__.core.invoke` por import de `invoke`. Nenhum CDN é usado.
+- A CI da PR #203 concluiu os nove checks com sucesso: API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows, CodeQL, análise Python/TypeScript e Browser Session E2E. O job Desktop gerou o artefato NSIS. Isso é evidência de build automatizado, não de instalação manual ou assinatura.
+- A execução pós-merge [49336854663](https://github.com/Lvc4br/SFI/actions/runs/49336854663) foi consultada durante sua execução: Web, Worker, PDF Parser e PDF Sandbox concluíram com sucesso; API, Desktop Windows e análise Python/TypeScript ainda estavam em execução na última observação. A validação pós-merge permanece inconclusiva até a conclusão desses jobs.
+- O README e o guia Desktop foram reconciliados para não descrever a ponte global como habilitada nem o hardening de navegação como branch pendente.
+- Permanecem bloqueios operacionais: homologação Windows/WebView2 (#22), proxy/rate limit e staging (#47), proteção/ruleset da main (#156), backup/restore operacional e provisionamento seguro do ambiente hospedado. Nenhum staging foi criado, nenhuma branch Neon arquivada foi reativada e nenhuma migration foi aplicada.
+- A versão continua sem release V1.0.0 e não está liberada para beta público ou produção.
+
+**Conclusão:** a redução da superfície IPC e o bundle local da API Tauri estão integrados e cobertos por CI da PR. A validação pós-merge ainda precisa ser concluída; homologação manual e prontidão operacional permanecem gates separados.

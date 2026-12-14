@@ -201,3 +201,17 @@ As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao 
 - A PR #212 atualizou README, guia Desktop e esta auditoria para registrar a correção IPC/CSP da #211 e evidências históricas. A atualização específica da #213 está nesta revisão documental.
 
 **Limites mantidos:** homologação manual Windows 10/11 e WebView2, instalação limpa, sessão/cookies, CORS/CSRF, IPC, redirects, downloads, OAuth/links externos, upgrade/uninstall e assinatura continuam pendentes na issue #22. Staging, Neon hospedado/migrations, proxy/rate limit operacional, backup/restore e proteção administrativa da `main` continuam gates separados. Não liberar V1.0.0, beta público ou produção.
+
+
+---
+
+## Addendum — regressões automatizadas do build guard CSP (PR #215)
+
+- PR #215 integrada por squash em `4dc60aa23d64f022daa1f56614dcde01dd54f6fd`.
+- A função `validateDesktopCsp` foi extraída para `apps/desktop/frontend/csp-guard.mjs` e é reutilizada pelo build.
+- Testes Node nativos cobrem: política válida; diretivas duplicadas com comparação case-insensitive; `script-src` e `style-src` obrigatórias; bloqueio de `'unsafe-inline'` em `script-src`, `script-src-elem`, `script-src-attr`, `style-src`, `style-src-elem` e `style-src-attr`; lookalikes IPC; nomes malformados e tipos inválidos.
+- O workflow `desktop-windows` executa `npm test --prefix apps/desktop/frontend` antes do build e do NSIS.
+- Os nove checks pré-merge passaram, incluindo CodeQL, Browser Session E2E, API e Desktop Windows/NSIS.
+- CI pós-merge para `4dc60aa23d64f022daa1f56614dcde01dd54f6fd` está em andamento; registrar sucesso somente após todos os sete jobs concluírem.
+
+**Limite:** nenhuma dessas evidências substitui a homologação manual em Windows 10/11 e WebView2, incluindo instalação, sessão/cookies, CORS/CSRF, IPC real, navegação, downloads, OAuth, upgrade/uninstall e assinatura. A issue #22 permanece aberta; não liberar V1.0.0.

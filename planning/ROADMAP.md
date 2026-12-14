@@ -1,6 +1,6 @@
 # Roadmap do SFI
 
-> **Snapshot de estado — 11/12/2026:** use [a auditoria de estado do projeto](../docs/PROJECT_STATUS_AUDIT_2026-12-11.md) como fonte para o status atual da `main`, PRs abertas, bloqueios de CI e critérios de release. Este roadmap contém histórico acumulado de fases e decisões; descrições antigas de “próxima etapa” ou contagens de migrations podem ter sido superadas por entregas posteriores. A PR #126 adiciona OFX, mas está aberta e com falha no teste de timezone no head auditado; OFX não está integrado. A meta de v1.0.0 em janeiro de 2027 é aspiracional e condicionada à conclusão dos critérios de aceite, segurança e operação — não uma garantia de lançamento.
+> **Snapshot de estado — 14/12/2026:** use [a auditoria atual](../docs/PROJECT_STATUS_AUDIT_2026-12-14.md) e o [baseline de release](../docs/RELEASE_V1_EXECUTABLE_BASELINE.md) para o estado da `main`. O roadmap preserva histórico acumulado; descrições antigas de próxima etapa e contagens de migrations não prevalecem sobre a auditoria atual. OFX está integrado à `main` conforme auditorias recentes. O shell Desktop Tauri 2 também está integrado, mas ainda depende de homologação Windows/WebView2. Mobile permanece planejado. V1.0.0 não tem data garantida e depende de todos os gates de produto, segurança e operação.
 
 Roadmap orientado a entregáveis e critérios de saída, sem datas artificiais.
 
@@ -39,3 +39,12 @@ Carga, revisão de segurança, backup/restauração, acessibilidade, documentaç
 
 ## Prioridades
 P0: autenticação, isolamento, transações, backup, cálculos e integridade. P1: orçamento, educação, dívidas, metas e relatórios. P2: documentos fiscais, listas, estoque e comparação. P3: investimentos, indicadores e IA ampla. P4: integrações bancárias e automações futuras.
+
+
+## Atualização transversal — 14/12/2026
+
+- **Plataformas:** Web/API integrados; shell Windows Tauri 2 integrado (online-first, não autônomo e não homologado); Mobile Expo ainda planejado.
+- **Entrega:** PR #194 integrou o shell; PR #195 integrou restrição de IPC; PR #196 está aberta para endurecer a autoridade da tela local e aguarda conclusão de CI.
+- **Operação:** sem staging homologado, sem instalação Windows real documentada e sem restore operacional demonstrado.
+- **Segurança:** ruleset de `main` ainda não confirmado; proxy/CIDRs finais e navegação WebView2 ainda pendentes.
+- **Release:** V1.0.0 não liberada. Use os gates A–E do baseline como critérios de saída, não a contagem de fases como indicador de conclusão.

@@ -91,12 +91,12 @@ Este addendum prevalece sobre qualquer afirmação conflitante nas seções hist
 - **#22 Desktop:** instalação limpa Win10/11, WebView2, sessão/cookies/CORS/CSRF, IPC real, downloads, links externos/OAuth, operações sintéticas, upgrade/uninstall e assinatura ainda exigem evidência em ambiente real. Backup/restore do banco central é validado separadamente no Gate D.
 - **#47 proxy/rate limit:** implementação/testes existem, mas CIDRs oficiais, edge/proxy, custo e impacto em staging dependem do provedor final.
 - **#156 proteção da main:** a branch foi anteriormente observada como `protected=false`; não há confirmação de ruleset ativo.
-- **#24/#27:** PR #25 continua Draft e experimental; não integrar sua cadeia SQLite antiga em bloco. A arquitetura Desktop oficial permanece online-first/PostgreSQL central.
+- **#24/#27:** encerradas como obsoletas; PR #25 fechada sem merge. O Desktop oficial permanece online-first/PostgreSQL central, sem SQLite financeiro local.
 - **Staging:** não há ambiente Git-linked homologado comprovado. Não confundir Vercel Preview genérico ou CI efêmera com staging operacional.
 
 ### Segurança Desktop ainda não encerrada
 
-As PRs #195 e #196 reduziram o acesso IPC, mas `withGlobalTauri: true` ainda está configurado e a janela navega para conteúdo remoto. A origem oficial de staging/produção não foi definida. Portanto, ainda faltam decisão e testes de allowlist de navegação, popups, downloads, esquemas externos e exposição da ponte Tauri no WebView2. A PR #196 endurece apenas a autoridade da origem local; não resolve esses itens.
+As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao host HTTPS configurado; a origem local de setup é bloqueada após a configuração e novas janelas são negadas. `withGlobalTauri: true` ainda está habilitado e a janela carrega conteúdo remoto. Permanecem pendentes homologação WebView2, downloads, links externos/OAuth, esquemas externos, assinatura e revisão da ponte Tauri no ambiente real.
 
 **Conclusão:** desenvolvimento avançado, shell Desktop integrado, mas não liberado como beta público, produção ou V1.0.0. Os gates de staging, homologação operacional, recuperação, segurança e release permanecem abertos.
 

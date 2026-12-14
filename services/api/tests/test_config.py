@@ -151,3 +151,48 @@ def test_production_requires_quote_adapters_to_remain_disabled():
             smtp_from_email="no-reply@sfi.example.com",
             frontend_base_url="https://sfi.example.com",
         )
+
+
+def _valid_staging_settings(**overrides):
+    values = {
+        "environment": "staging",
+        "session_cookie_secure": True,
+        "database_url": "postgresql+asyncpg://user:pass@staging-db.example.com/sfi?sslmode=require",
+        "database_runtime_role": "sfi_runtime",
+        "jwt_secret_key": "staging-secret-key-with-more-than-32-bytes",
+        "cors_origins": "https://staging.sfi.example.com",
+        "frontend_base_url": "https://staging.sfi.example.com",
+        **overrides,
+    }
+    return Settings(**values)
+
+
+def test_staging_settings_accept_isolated_secure_configuration():
+    settings = _valid_staging_settings()
+    assert settings.environment == "staging"
+    assert settings.session_cookie_secure is True
+    assert settings.database_runtime_role == "sfi_runtime"
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"session_cookie_secure": False}, "SFI_SESSION_COOKIE_SECURE deve ser true em staging"),
+        ({"database_url": None}, "SFI_DATABASE_URL é obrigatória em staging"),
+        (
+            {"database_url": "postgresql+asyncpg://user:pass@staging-db.example.com/sfi"},
+            "SFI_DATABASE_URL deve exigir TLS em staging",
+        ),
+        ({"database_url": "sqlite:///staging.db"}, "SFI_DATABASE_URL deve apontar para PostgreSQL"),
+        ({"database_runtime_role": "sfi_owner"}, "SFI_DATABASE_RUNTIME_ROLE deve ser sfi_runtime em staging"),
+        ({"jwt_secret_key": "short"}, "SFI_JWT_SECRET_KEY deve ter pelo menos 32 bytes em staging"),
+        ({"jwt_algorithm": "HS512"}, "SFI_JWT_ALGORITHM deve ser HS256 em staging"),
+        ({"cors_origins": "*"}, "SFI_CORS_ORIGINS deve listar origens HTTPS explícitas em staging"),
+        ({"cors_origins": "http://staging.sfi.example.com"}, "Todas as origens CORS devem ser URLs HTTPS explícitas em staging"),
+        ({"frontend_base_url": "http://staging.sfi.example.com"}, "SFI_FRONTEND_BASE_URL deve ser uma URL HTTPS em staging"),
+        ({"quote_adapter_mode": "sandbox"}, "SFI_QUOTE_ADAPTER_MODE deve permanecer disabled em staging"),
+    ],
+)
+def test_staging_settings_reject_unsafe_configuration(overrides, message):
+    with pytest.raises(ValueError, match=message):
+        _valid_staging_settings(**overrides)

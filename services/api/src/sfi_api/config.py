@@ -105,7 +105,72 @@ class Settings(BaseSettings):
             r"[a-z_][a-z0-9_]*", self.database_runtime_role
         ):
             raise ValueError("SFI_DATABASE_RUNTIME_ROLE contém um identificador inválido.")
-        if self.environment.strip().lower() != "production":
+        environment = self.environment.strip().lower()
+        if environment == "staging":
+            if self.quote_adapter_mode != "disabled":
+                raise ValueError(
+                    "SFI_QUOTE_ADAPTER_MODE deve permanecer disabled em staging."
+                )
+            if not self.database_url:
+                raise ValueError("SFI_DATABASE_URL é obrigatória em staging.")
+            database = urlsplit(self.database_url)
+            if (
+                database.scheme not in {"postgres", "postgresql", "postgresql+asyncpg"}
+                or not database.hostname
+            ):
+                raise ValueError(
+                    "SFI_DATABASE_URL deve apontar para PostgreSQL em staging."
+                )
+            database_options = parse_qs(database.query)
+            sslmode = database_options.get("sslmode", [""])[0].lower()
+            ssl = database_options.get("ssl", [""])[0].lower()
+            if sslmode not in {"require", "verify-ca", "verify-full"} and ssl not in {
+                "true",
+                "1",
+                "require",
+            }:
+                raise ValueError("SFI_DATABASE_URL deve exigir TLS em staging.")
+            if not self.session_cookie_secure:
+                raise ValueError("SFI_SESSION_COOKIE_SECURE deve ser true em staging.")
+            if self.database_runtime_role != "sfi_runtime":
+                raise ValueError(
+                    "SFI_DATABASE_RUNTIME_ROLE deve ser sfi_runtime em staging."
+                )
+            if not self.jwt_secret_key or len(self.jwt_secret_key.encode("utf-8")) < 32:
+                raise ValueError(
+                    "SFI_JWT_SECRET_KEY deve ter pelo menos 32 bytes em staging."
+                )
+            if self.jwt_algorithm != "HS256":
+                raise ValueError("SFI_JWT_ALGORITHM deve ser HS256 em staging.")
+            origins = self.parsed_cors_origins
+            if not origins or "*" in origins:
+                raise ValueError(
+                    "SFI_CORS_ORIGINS deve listar origens HTTPS explícitas em staging."
+                )
+            for origin in origins:
+                parsed = urlsplit(origin)
+                if (
+                    parsed.scheme != "https"
+                    or not parsed.netloc
+                    or parsed.path
+                    or parsed.query
+                    or parsed.fragment
+                ):
+                    raise ValueError(
+                        "Todas as origens CORS devem ser URLs HTTPS explícitas em staging."
+                    )
+            frontend = urlsplit(self.frontend_base_url or "")
+            if (
+                frontend.scheme != "https"
+                or not frontend.netloc
+                or frontend.query
+                or frontend.fragment
+            ):
+                raise ValueError(
+                    "SFI_FRONTEND_BASE_URL deve ser uma URL HTTPS em staging."
+                )
+            return self
+        if environment != "production":
             return self
         if self.quote_adapter_mode != "disabled":
             raise ValueError("SFI_QUOTE_ADAPTER_MODE deve permanecer disabled em produção até aprovação formal do provedor.")

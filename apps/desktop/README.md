@@ -16,9 +16,11 @@ Ainda não é um cliente financeiro autônomo e não deve ser considerado releas
 - O endpoint é validado no processo Rust: HTTPS, host obrigatório, porta padrão, sem credenciais, query ou fragmento.
 - O endereço configurado é salvo em `app_config_dir/server.json`.
 - A tela de configuração local não recebe dados financeiros.
+- O comando nativo `configure_server` só aceita chamadas originadas da tela local `tauri://localhost`; páginas remotas não podem substituir o endpoint persistido.
+- O comando de limpeza da configuração é acionado somente pelo menu nativo, não fica exposto como comando IPC à página remota.
 - Não configure o aplicativo para produção antes da homologação de sessão, cookies, CORS e CSRF no WebView2.
 
-A validação HTTPS do cliente não substitui TLS corretamente configurado, CORS estrito, cookies seguros, autenticação ou controles no servidor.
+A validação HTTPS do cliente não substitui TLS corretamente configurado, CORS estrito, cookies seguros, autenticação ou controles no servidor. A origem oficial do SFI ainda precisa ser definida para que a política de navegação possa ser restringida a hosts de staging/produção conhecidos.
 
 ## Requisitos Windows
 

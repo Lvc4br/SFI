@@ -280,6 +280,48 @@ mod tests {
     use std::sync::RwLock;
     use url::Url;
 
+    fn test_config_path(label: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("sfi-config-{}-{label}", std::process::id())).join("server.json")
+    }
+
+    #[test]
+    fn config_write_creates_and_replaces_file() {
+        let path = test_config_path("replace");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+        super::write_server_config(&path, br#"{"endpoint":"https://first.example.com"}"#).unwrap();
+        super::write_server_config(&path, br#"{"endpoint":"https://second.example.com"}"#).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), br#"{"endpoint":"https://second.example.com"}"#);
+        assert!(!path.with_extension("json.tmp").exists());
+        assert!(!path.with_extension("json.bak").exists());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn config_write_replaces_corrupt_existing_file() {
+        let path = test_config_path("corrupt");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, b"not-json").unwrap();
+        super::write_server_config(&path, br#"{"endpoint":"https://recovered.example.com"}"#).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), br#"{"endpoint":"https://recovered.example.com"}"#);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn config_recovery_restores_backup_after_interruption() {
+        let path = test_config_path("recovery");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let backup = path.with_extension("json.bak");
+        let temporary = path.with_extension("json.tmp");
+        std::fs::write(&backup, b"previous-config").unwrap();
+        std::fs::write(&temporary, b"uncommitted-config").unwrap();
+        super::recover_config_transaction(&path).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"previous-config");
+        assert!(!backup.exists());
+        assert!(!temporary.exists());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
     #[test]
     fn accepts_https_server_root() {
         assert!(validate_endpoint("https://sfi.example.com").is_ok());

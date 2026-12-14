@@ -1,0 +1,20 @@
+:root { font-family: Inter, "Segoe UI", sans-serif; color: #172033; background: #f4f6fa; }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 28px; }
+    main { width: min(100%, 520px); padding: 36px; border: 1px solid #e1e6ef; border-radius: 18px; background: white; box-shadow: 0 18px 60px #17203312; }
+    .mark { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; color: white; background: #244b9b; font-weight: 800; letter-spacing: -.06em; }
+    h1 { margin: 22px 0 8px; font-size: 25px; }
+    p { color: #58647a; line-height: 1.55; }
+    label { display: block; margin: 24px 0 8px; font-size: 14px; font-weight: 650; }
+    input { width: 100%; padding: 13px 14px; border: 1px solid #cbd3e0; border-radius: 9px; font: inherit; }
+    input:focus { outline: 3px solid #244b9b22; border-color: #244b9b; }
+    button { width: 100%; margin-top: 16px; padding: 13px; border: 0; border-radius: 9px; color: white; background: #244b9b; font: inherit; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .hint { margin-top: 14px; font-size: 12px; }
+    #status { min-height: 24px; margin-top: 14px; font-size: 13px; color: #a12b2b; }
+    @media (prefers-color-scheme: dark) {
+      :root { color: #edf1f8; background: #101827; }
+      main { background: #182235; border-color: #2d3b52; }
+      p { color: #b5c0d2; }
+      input { color: white; background: #101827; border-color: #42516a; }
+    }

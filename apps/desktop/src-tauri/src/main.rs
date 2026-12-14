@@ -381,7 +381,7 @@ mod tests {
     fn rejects_malformed_and_empty_endpoints() {
         assert!(validate_endpoint("").is_err());
         assert!(validate_endpoint("not-a-url").is_err());
-        assert!(validate_endpoint("https:///missing-host").is_err());
+        assert!(validate_endpoint("https://[::1").is_err());
     }
 
     #[test]

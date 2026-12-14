@@ -113,6 +113,48 @@ fn set_allowed_host(state: &AllowedRemoteHost, endpoint: Option<&Url>) -> Result
     Ok(())
 }
 
+fn recover_config_transaction(path: &std::path::Path) -> Result<(), String> {
+    let backup_path = path.with_extension("json.bak");
+    let temporary_path = path.with_extension("json.tmp");
+    if backup_path.exists() {
+        if path.exists() {
+            fs::remove_file(&backup_path).map_err(|e| format!("Não foi possível limpar o backup da configuração: {e}"))?;
+        } else {
+            fs::rename(&backup_path, path).map_err(|e| format!("Não foi possível recuperar a configuração anterior: {e}"))?;
+        }
+    }
+    if temporary_path.exists() {
+        fs::remove_file(&temporary_path).map_err(|e| format!("Não foi possível limpar a configuração temporária: {e}"))?;
+    }
+    Ok(())
+}
+
+fn write_server_config(path: &std::path::Path, contents: &[u8]) -> Result<(), String> {
+    let temporary_path = path.with_extension("json.tmp");
+    let backup_path = path.with_extension("json.bak");
+    if let Some(directory) = path.parent() {
+        fs::create_dir_all(directory).map_err(|e| format!("Não foi possível criar a configuração: {e}"))?;
+    }
+    recover_config_transaction(path)?;
+    fs::write(&temporary_path, contents).map_err(|e| format!("Não foi possível salvar a configuração temporária: {e}"))?;
+    let had_previous = path.exists();
+    if had_previous {
+        if let Err(error) = fs::rename(path, &backup_path) {
+            let _ = fs::remove_file(&temporary_path);
+            return Err(format!("Não foi possível preservar a configuração anterior: {error}"));
+        }
+    }
+    if let Err(error) = fs::rename(&temporary_path, path) {
+        let rollback = if had_previous { fs::rename(&backup_path, path).err() } else { None };
+        let _ = fs::remove_file(&temporary_path);
+        return Err(match rollback {
+            Some(e) => format!("Não foi possível concluir a configuração ({error}) e a recuperação também falhou ({e})."),
+            None => format!("Não foi possível concluir a configuração: {error}"),
+        });
+    }
+    let _ = fs::remove_file(&backup_path);
+    Ok(())
+}
 fn navigate(window: &tauri::WebviewWindow, endpoint: Url) -> Result<(), String> {
     window
         .navigate(endpoint)
@@ -137,22 +179,11 @@ fn configure_server(
 
     let endpoint = validate_endpoint(&endpoint)?;
     let path = config_path(&app)?;
-    let directory = path
-        .parent()
-        .ok_or_else(|| "Pasta de configuração inválida.".to_string())?;
-    fs::create_dir_all(directory)
-        .map_err(|error| format!("Não foi possível criar a configuração: {error}"))?;
-
-    let temporary_path = path.with_extension("json.tmp");
     let contents = serde_json::to_vec(&ServerConfig {
         endpoint: endpoint.as_str().to_string(),
     })
     .map_err(|error| format!("Não foi possível serializar a configuração: {error}"))?;
-    fs::write(&temporary_path, contents)
-        .map_err(|error| format!("Não foi possível salvar a configuração: {error}"))?;
-    fs::rename(&temporary_path, &path)
-        .map_err(|error| format!("Não foi possível concluir a configuração: {error}"))?;
-
+    write_server_config(&path, &contents)?;
     set_allowed_host(&allowed_host, Some(&endpoint))?;
     navigate(&window, endpoint)
 }
@@ -186,6 +217,7 @@ fn clear_server(app: &AppHandle) -> Result<(), String> {
 
 fn read_saved_endpoint(app: &tauri::App) -> Option<Url> {
     let path = app.path().app_config_dir().ok()?.join("server.json");
+    recover_config_transaction(&path).ok()?;
     let contents = fs::read_to_string(path).ok()?;
     let config = serde_json::from_str::<ServerConfig>(&contents).ok()?;
     validate_endpoint(&config.endpoint).ok()

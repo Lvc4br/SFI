@@ -37,6 +37,7 @@ fn validate_endpoint(value: &str) -> Result<Url, String> {
         || endpoint.password().is_some()
         || endpoint.query().is_some()
         || endpoint.fragment().is_some()
+        || endpoint.port().is_some()
         || endpoint.port_or_known_default() != Some(443)
     {
         return Err("Por segurança, use um endereço HTTPS público, sem usuário, senha, porta personalizada, consulta ou fragmento.".to_string());
@@ -64,6 +65,7 @@ fn is_allowed_navigation(url: &Url, allowed_host: &RwLock<Option<String>>) -> bo
     if url.scheme() != "https"
         || !url.username().is_empty()
         || url.password().is_some()
+        || url.port().is_some()
         || url.port_or_known_default() != Some(443)
     {
         return false;
@@ -214,6 +216,7 @@ mod tests {
     #[test]
     fn accepts_https_server_root() {
         assert!(validate_endpoint("https://sfi.example.com").is_ok());
+        assert!(validate_endpoint("https://sfi.example.com:443").is_err());
     }
 
     #[test]
@@ -277,6 +280,10 @@ mod tests {
         ));
         assert!(!is_allowed_navigation(
             &Url::parse("https://sfi.example.com:8443").unwrap(),
+            &allowed
+        ));
+        assert!(!is_allowed_navigation(
+            &Url::parse("https://sfi.example.com:443").unwrap(),
             &allowed
         ));
         assert!(!is_allowed_navigation(

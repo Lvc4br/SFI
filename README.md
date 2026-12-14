@@ -2,7 +2,7 @@
 
 **Plano Mestre de Engenharia de Software — v2.0**
 
-Plataforma de educação financeira, gestão financeira pessoal, planejamento de consumo e construção patrimonial, disponível em Web, Desktop e Mobile.
+Plataforma de educação financeira, gestão financeira pessoal, planejamento de consumo e construção patrimonial, com cliente Web integrado; Desktop e Mobile permanecem no roadmap.
 
 ## Visão do produto
 
@@ -11,8 +11,8 @@ O SFI ajuda pessoas — inclusive iniciantes absolutos — a aprender sobre dinh
 ## Plataformas e tecnologias
 
 - **Web:** React + TypeScript.
-- **Desktop:** Tauri + React + TypeScript.
-- **Mobile:** React Native + Expo.
+- **Desktop:** planejado — Tauri + React + TypeScript (não existe cliente Desktop integrado na `main`).
+- **Mobile:** planejado — React Native + Expo (não existe cliente Mobile integrado na `main`).
 - **Backend:** Python + FastAPI.
 - **Banco central:** Neon PostgreSQL.
 - **Arquivos:** armazenamento privado compatível com S3.
@@ -179,8 +179,7 @@ As migrations PostgreSQL são verificadas na CI com um banco efêmero; não exec
 
 ## Status
 
-
-**Auditoria atualizada em 11/12/2026:** consulte [o relatório de estado do projeto](docs/PROJECT_STATUS_AUDIT_2026-12-11.md) para o inventário de capacidades integradas, PRs abertas, falhas de CI e critérios de saída para a v1.0.0. A importação OFX (PR #126) e XLSX (PR #128) está integrada na `main`; consulte o relatório para limites e estado de cada fluxo. O relatório é o retrato operacional datado; este README continua sendo a orientação de uso e visão geral.
+**Auditoria atualizada em 14/12/2026:** consulte [a auditoria de estado e prontidão](docs/PROJECT_STATUS_AUDIT_2026-12-14.md) e o [baseline de entrega executável V1.0.0](docs/RELEASE_V1_EXECUTABLE_BASELINE.md). A `main` contém o cliente Web React, a API FastAPI, worker e serviços isolados de PDF. O cliente Tauri/Desktop e o aplicativo Mobile ainda não estão integrados à `main`; a PR #25 é uma cadeia experimental baseada em histórico antigo e não constitui um instalador oficial. O SFI não possui staging hospedado homologado nem release executável V1.0.0. A execução local Web/API descrita acima é para desenvolvimento e exige PostgreSQL configurado.
 
 **Fase 2 — núcleo financeiro integrado; preparação operacional ainda pendente.** A `main` contém o núcleo Web/API, autenticação com sessões HttpOnly, proteção de IP atrás de proxies configurados, contas, categorias, movimentações, saldos, resumo, orçamentos, transferências, estornos, recorrências, previsão de fluxo de caixa, listas de compras e filtros do histórico. O dashboard inclui indicadores visuais de gastos e contas. A fundação de segurança inclui migrations até `0013_rate_limit_buckets`, RLS forçado nas 13 tabelas multiusuário, papel `sfi_runtime`, rate limiting compartilhado, recuperação de senha, exportação de dados e testes de isolamento entre tenants/sessões.
 

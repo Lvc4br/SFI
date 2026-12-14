@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf};
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{menu::{Menu, MenuItem, PredefinedMenuItem}, AppHandle, Manager, WebviewWindow};
 use url::Url;
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -101,6 +101,16 @@ fn load_saved_endpoint(app: &tauri::App) -> Result<(), Box<dyn std::error::Error
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
+            let settings = MenuItem::with_id(app, "settings", "Configurar servidor", true, None::<&str>)?;
+            let separator = PredefinedMenuItem::separator(app)?;
+            let quit = PredefinedMenuItem::quit(app, None)?;
+            let menu = Menu::with_items(app, &[&settings, &separator, &quit])?;
+            app.set_menu(menu)?;
+            app.on_menu_event(|app, event| {
+                if event.id() == "settings" {
+                    let _ = clear_server(app.clone());
+                }
+            });
             load_saved_endpoint(app)?;
             Ok(())
         })

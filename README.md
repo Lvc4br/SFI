@@ -2,7 +2,7 @@
 
 **Plano Mestre de Engenharia de Software — v2.0**
 
-Plataforma de educação financeira, gestão financeira pessoal, planejamento de consumo e construção patrimonial, com cliente Web integrado; Desktop e Mobile permanecem no roadmap.
+Plataforma de educação financeira, gestão financeira pessoal, planejamento de consumo e construção patrimonial. Web/API estão integrados; um shell Desktop Windows Tauri 2 está integrado, ainda em homologação; Mobile permanece no roadmap.
 
 ## Visão do produto
 
@@ -11,7 +11,7 @@ O SFI ajuda pessoas — inclusive iniciantes absolutos — a aprender sobre dinh
 ## Plataformas e tecnologias
 
 - **Web:** React + TypeScript.
-- **Desktop:** planejado — Tauri + React + TypeScript (não existe cliente Desktop integrado na `main`).
+- **Desktop:** shell Windows Tauri 2 + WebView2 integrado à `main`; cliente online-first inicial, ainda não homologado nem release.
 - **Mobile:** planejado — React Native + Expo (não existe cliente Mobile integrado na `main`).
 - **Backend:** Python + FastAPI.
 - **Banco central:** Neon PostgreSQL.
@@ -19,7 +19,7 @@ O SFI ajuda pessoas — inclusive iniciantes absolutos — a aprender sobre dinh
 - **IA:** gateway para provedores intercambiáveis.
 - **Estilização:** Tailwind CSS + CSS.
 
-Docker não é requisito para desenvolvimento local. SQLite não será o banco central; armazenamento local poderá ser usado para recursos offline quando necessário.
+Docker não é requisito para desenvolvimento local. PostgreSQL/Neon é a fonte central; o Desktop atual não usa SQLite como banco financeiro local nem oferece operação offline. Qualquer sincronização offline futura exige projeto, política de conflitos e homologação próprios.
 
 ## Escopo funcional — 19 módulos
 
@@ -84,9 +84,17 @@ cd services/api
 
 O script confirma o host de destino e pede que você digite `APLICAR`; depois executa as migrations Alembic pendentes para criar/atualizar as tabelas. Ele não imprime a senha, não apaga tabelas existentes e pode ser executado novamente. Não coloque a URL no frontend nem no Git. Consulte [o guia da API](services/api/README.md) para os detalhes.
 
+## Estado de entrega
+
+- `main` auditada nesta atualização: `2eadeca08fae9f8225f623b5c21340cfe748ffc7` (PRs #195 e #196 integradas; CI, Browser Session E2E e CodeQL aprovados).
+- PR #196 endureceu a autoridade local do comando IPC Desktop e foi integrada após CI, Browser Session E2E e CodeQL aprovados.
+- O instalador NSIS gerado pelo CI pós-merge da PR #194 é artefato de build, não instalador homologado ou release.
+- `main` permanece sem proteção/ruleset confirmado; issue #156 aberta.
+- Nenhuma alteração foi feita em produção, Neon, secrets ou contas externas.
+
 ## Documentação
 
-- [Auditoria atual do estado e prontidão de release — 13/12/2026](docs/PROJECT_STATUS_AUDIT_2026-12-13.md)
+- [Auditoria atual do estado e prontidão de release — 14/12/2026](docs/PROJECT_STATUS_AUDIT_2026-12-14.md)
 - [Auditoria histórica — 11/12/2026](docs/PROJECT_STATUS_AUDIT_2026-12-11.md)
 - [Especificação do produto](docs/PRODUCT_SPEC.md)
 - [Experiência do produto e sistema visual](docs/PRODUCT_EXPERIENCE_DESIGN_SYSTEM.md)
@@ -179,13 +187,13 @@ As migrations PostgreSQL são verificadas na CI com um banco efêmero; não exec
 
 ## Status
 
-**Auditoria atualizada em 14/12/2026:** consulte [a auditoria de estado e prontidão](docs/PROJECT_STATUS_AUDIT_2026-12-14.md) e o [baseline de entrega executável V1.0.0](docs/RELEASE_V1_EXECUTABLE_BASELINE.md). A `main` contém o cliente Web React, a API FastAPI, worker e serviços isolados de PDF. O cliente Tauri/Desktop e o aplicativo Mobile ainda não estão integrados à `main`; a PR #25 é uma cadeia experimental baseada em histórico antigo e não constitui um instalador oficial. O SFI não possui staging hospedado homologado nem release executável V1.0.0. A execução local Web/API descrita acima é para desenvolvimento e exige PostgreSQL configurado.
+**Snapshot de engenharia — 14/12/2026:** consulte [auditoria atual](docs/PROJECT_STATUS_AUDIT_2026-12-14.md), [baseline V1.0.0](docs/RELEASE_V1_EXECUTABLE_BASELINE.md) e [runbook de staging](docs/STAGING_HOMOLOGATION_RUNBOOK.md). A `main` contém Web React, API FastAPI, Worker, parser/sandbox PDF e shell Desktop Windows Tauri 2. O shell Desktop é online-first e ainda depende de homologação Windows/WebView2 e ambiente HTTPS. Mobile não está integrado. A PR #25 continua experimental e não define o cliente oficial. Não há staging homologado nem release V1.0.0.
 
-**Fase 2 — núcleo financeiro integrado; preparação operacional ainda pendente.** A `main` contém o núcleo Web/API, autenticação com sessões HttpOnly, proteção de IP atrás de proxies configurados, contas, categorias, movimentações, saldos, resumo, orçamentos, transferências, estornos, recorrências, previsão de fluxo de caixa, listas de compras e filtros do histórico. O dashboard inclui indicadores visuais de gastos e contas. A fundação de segurança inclui migrations até `0013_rate_limit_buckets`, RLS forçado nas 13 tabelas multiusuário, papel `sfi_runtime`, rate limiting compartilhado, recuperação de senha, exportação de dados e testes de isolamento entre tenants/sessões.
+**Fase 2 — núcleo financeiro integrado; preparação operacional ainda pendente.** A `main` contém o núcleo Web/API, autenticação com sessões HttpOnly, proteção de IP atrás de proxies configurados, contas, categorias, movimentações, saldos, resumo, orçamentos, transferências, estornos, recorrências, previsão de fluxo de caixa, listas de compras e filtros do histórico. O dashboard inclui indicadores visuais de gastos e contas. A fundação de segurança inclui RLS, papel de runtime `sfi_runtime`, rate limiting compartilhado, recuperação de senha, exportação de dados e testes de isolamento entre tenants/sessões. A CI valida a cadeia de migrations PostgreSQL até `0040_private_object_expiry_cleanup` e a cobertura RLS ampliada; o estado do Neon de desenvolvimento deve ser lido separadamente.
 
-No Neon de desenvolvimento isolado `sfi-development/development`, as migrations estão aplicadas até `0013_rate_limit_buckets`, com RLS nas 13 tabelas e papel `sfi_runtime` provisionado. A `main` avançou até a migration `0036_quote_observations`; as migrations `0014` a `0036` são validadas em CI/bancos descartáveis, mas ainda não foram aplicadas ao Neon. CI, testes PostgreSQL, Browser Session E2E e CodeQL passaram nos commits de integração. Isso ainda não comprova a operação de uma API hospedada com o papel runtime.
+No último estado documentado do Neon de desenvolvimento isolado `sfi-development/development`, as migrations estavam aplicadas até `0013_rate_limit_buckets`, com RLS nas 13 tabelas e papel `sfi_runtime` provisionado. Revalidar o ambiente antes de qualquer migração ou homologação. A `main` contém migrations até `0040_private_object_expiry_cleanup`; as migrations `0014` a `0040` são validadas em CI/bancos descartáveis, mas ainda não foram aplicadas ao Neon de desenvolvimento. Não inferir que a revisão do banco hospedado acompanha a revisão do código. CI, testes PostgreSQL, Browser Session E2E e CodeQL passaram nos commits de integração. Isso ainda não comprova a operação de uma API hospedada com o papel runtime.
 
-A `main` já contém cartões de crédito, compras parceladas, faturas e pagamentos (migration 0014, API, RLS, interface e testes), além de conciliação bancária assistida por CSV, OFX e XLSX. OFX (PR #126) e XLSX (PR #128) foram integrados com revisão humana, idempotência e isolamento por usuário; nenhum desses formatos cria movimentações ou altera saldos automaticamente. A especificação de importação PDF (PR #129) também foi integrada, mas o processamento PDF ainda não está implementado: depende de worker isolado, limites operacionais verificáveis e layouts bancários testados. A ingestão de NF-e/NFC-e em XML, com revisão humana e confirmação idempotente, também está integrada. Permanecem pendentes PDF bancário, OCR/PDF fiscal, NFSe/CTe, evolução temporal avançada dos relatórios, exclusão e retenção de dados, SMTP real, CIDRs do provedor, staging hospedado, teste operacional de backup/restauração e clientes Desktop/Mobile. A PR #122 estabeleceu somente contratos de compatibilidade Desktop e não representa um cliente Tauri homologado. O produto ainda não está pronto para beta público ou produção.
+A `main` já contém cartões de crédito, compras parceladas, faturas e pagamentos (migration 0014, API, RLS, interface e testes), além de conciliação bancária assistida por CSV, OFX e XLSX. OFX (PR #126) e XLSX (PR #128) foram integrados com revisão humana, idempotência e isolamento por usuário; nenhum desses formatos cria movimentações ou altera saldos automaticamente. A infraestrutura de upload privado, jobs, resultados de extração, parser e sandbox PDF está presente na `main`; porém a submissão permanece protegida por feature flag desabilitada por padrão e o fluxo ainda depende de homologação operacional do storage privado, worker/sandbox, limites e layouts bancários. Não anunciar importação PDF como recurso liberado. A ingestão de NF-e/NFC-e em XML, com revisão humana e confirmação idempotente, também está integrada. Permanecem pendentes liberação/homologação de PDF bancário, OCR/PDF fiscal, NFSe/CTe, evolução temporal avançada dos relatórios, exclusão e retenção de dados, SMTP real, CIDRs do provedor, staging hospedado e teste operacional de backup/restauração. O shell Desktop Tauri está integrado, mas não homologado; Mobile continua planejado. O produto ainda não está pronto para beta público ou produção.
 
 ### Preservação funcional e estado do desenvolvimento
 

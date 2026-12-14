@@ -1,7 +1,7 @@
 # Baseline de entrega executável — SFI V1.0.0
 
 **Data da auditoria:** 14/12/2026  
-**Main auditada:** `ada661383fdfe68a1f14420cd349e732708c2c47`  
+**Main auditada nesta atualização:** `2eadeca08fae9f8225f623b5c21340cfe748ffc7`  
 **Decisão:** não liberar V1.0.0 enquanto os gates abaixo não tiverem evidência reproduzível.
 
 Este documento é o ponto de controle para transformar o repositório em um produto instalável, inicializável e utilizável. CI verde é necessária, mas não equivale a instalação, staging ou operação homologados.
@@ -17,9 +17,10 @@ Este documento é o ponto de controle para transformar o repositório em um prod
 
 ## 2. O que ainda não é uma entrega executável oficial
 
-- Não há cliente Tauri/Desktop na árvore da `main`.
+- O shell Windows Tauri 2 + WebView2 está na `main` (PR #194), mas ainda não é cliente autônomo nem está homologado em Windows real.
 - Não há aplicativo React Native/Expo na árvore da `main`.
-- A PR #25 contém apenas alterações incrementais de backup sobre uma cadeia experimental antiga, baseada em SQLite local e divergente da arquitetura online-first. Não pode ser usada como instalador oficial nem integrada em bloco.
+- A PR #25 contém alterações experimentais de backup sobre cadeia antiga baseada em SQLite local e divergente da arquitetura online-first. Não é instalador oficial e não deve ser integrada em bloco.
+- As PRs #195 e #196 integraram restrições progressivas do IPC Desktop; ambas passaram por CI, Browser Session E2E e CodeQL.
 - Não há staging hospedado Git-linked e homologado.
 - Não há comprovação de API hospedada usando `sfi_runtime`, proxy/CIDRs reais, SMTP sandbox, storage privado e domínios/cookies reais.
 - Não há ensaio operacional de backup e restauração isolada.
@@ -30,7 +31,7 @@ A execução Web local documentada no README é ambiente de desenvolvimento: exi
 
 ### Gate A — escopo e cliente distribuível
 - Fixar formalmente quais plataformas fazem parte da V1.0.0.
-- Para Desktop Windows, implementar cliente Tauri na árvore principal, integrado à Web UI e à API online-first; não importar SQLite como banco central.
+- Para Desktop Windows, o shell Tauri já está na árvore principal e integrado à Web UI remota/API online-first. Falta concluir hardening de navegação/IPC e homologação WebView2; não importar SQLite como banco central.
 - Definir configuração segura de endpoint, atualização, logs redigidos, encerramento e recuperação de falha.
 - Gerar artefato reproduzível, com versão, hash, assinatura e instruções de instalação/desinstalação.
 - Se Web for parte da V1, entregar deployment Git-linked reproduzível e HTTPS.
@@ -68,7 +69,7 @@ A execução Web local documentada no README é ambiente de desenvolvimento: exi
 |---|---|
 | Ruleset de `main` (#156) | Requer administrador; conexão atual não tem permissão de escrita administrativa. |
 | Staging/proxy/rate limit (#47) | Integração GitHub do Vercel e recursos exclusivos de staging ainda não autorizados/configurados. |
-| Desktop Windows (#22) | Não existe cliente Desktop integrado à main; instalação/upgrade/backup/restore não homologados. |
+| Desktop Windows (#22) | Shell Tauri 2 integrado; instalação/upgrade/backup/restore e WebView2 ainda não homologados em Windows real. |
 | Backup pré-migration SQLite (#24/#27) | Experimento da PR #25 isolado; não é a arquitetura central e não está homologado. |
 | SMTP/storage/Neon hospedado | Não há evidência de configuração/homologação em staging. |
 
@@ -88,3 +89,12 @@ A execução Web local documentada no README é ambiente de desenvolvimento: exi
 3. Preparar staging reproduzível assim que a integração/provisionamento externo for autorizado.
 4. Executar homologação funcional e operacional, corrigindo cada falha encontrada.
 5. Gerar e validar o instalador/release candidate e só então publicar V1.0.0.
+
+
+## Atualização de estado — 14/12/2026
+
+- Main após hardening Desktop: `2eadeca08fae9f8225f623b5c21340cfe748ffc7`.
+- Desktop: shell Tauri 2 integrado pela PR #194; restrição de IPC integrada pela PR #195. O artefato NSIS da CI não é release nem evidência de instalação real.
+- PR #196: endureceu a autoridade `tauri://localhost` contra porta explícita e userinfo; integrada em `2eadeca08fae9f8225f623b5c21340cfe748ffc7` após CI (seis jobs), Browser Session E2E e CodeQL aprovados.
+- Homologação real segue issue #22; staging segue bloqueado pela configuração de hospedagem e integração GitHub.
+- A release só poderá avançar após evidências para todos os gates A–E. Não existe data garantida de lançamento.

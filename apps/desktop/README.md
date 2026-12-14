@@ -16,9 +16,9 @@ Ainda não é um cliente financeiro autônomo e não deve ser considerado releas
 - O endpoint é validado no processo Rust: HTTPS, host obrigatório, porta padrão, sem credenciais, query ou fragmento.
 - O endereço configurado é salvo em `app_config_dir/server.json`.
 - A tela de configuração local não recebe dados financeiros.
-- O comando nativo `configure_server` só aceita chamadas originadas da tela local `tauri://localhost`; páginas remotas não podem substituir o endpoint persistido.
+- O comando nativo `configure_server` verifica a origem da janela e só aceita a tela local `tauri://localhost`; a PR #195 está integrada. A PR #196 integrou validação da autoridade local sem porta explícita/userinfo após CI, Browser Session E2E e CodeQL aprovados.
 - O comando de limpeza da configuração é acionado somente pelo menu nativo, não fica exposto como comando IPC à página remota.
-- Não configure o aplicativo para produção antes da homologação de sessão, cookies, CORS e CSRF no WebView2.
+- `withGlobalTauri: true` ainda está habilitado. A ponte global, política de navegação, redirects, popups, downloads e esquemas externos ainda precisam de hardening e teste. Não configure o aplicativo para produção antes da homologação de sessão, cookies, CORS, CSRF e navegação no WebView2.
 
 A validação HTTPS do cliente não substitui TLS corretamente configurado, CORS estrito, cookies seguros, autenticação ou controles no servidor. A origem oficial do SFI ainda precisa ser definida para que a política de navegação possa ser restringida a hosts de staging/produção conhecidos.
 
@@ -62,3 +62,12 @@ O build script gera um ícone ICO determinístico para o recurso Windows se ele 
 8. Validar backup e restauração separadamente.
 
 Nenhuma dessas etapas pode ser marcada como concluída apenas porque o executável compila.
+
+
+## Estado de integração — 14/12/2026
+
+- PR #194 integrou o shell Tauri 2 à `main`.
+- PR #195 integrou restrição do IPC de configuração à origem local e remoção de `clear_server` do handler IPC.
+- PR #196 integrou rejeição de autoridades locais com porta explícita ou userinfo após CI, Browser Session E2E e CodeQL aprovados.
+- O instalador NSIS de CI é artefato de build, não release homologada. A instalação real e o teste WebView2 continuam pendentes na issue #22.
+- A origem oficial de staging/produção ainda não foi definida. Não inventar allowlist nem liberar navegação remota irrestrita.

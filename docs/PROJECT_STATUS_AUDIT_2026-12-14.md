@@ -2,7 +2,7 @@
 
 **Data:** 14/12/2026  
 **Branch:** `main`  
-**Commit:** `2eadeca08fae9f8225f623b5c21340cfe748ffc7`
+**Commit:** `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`
 
 > Esta auditoria distingue código integrado, checks automatizados e homologação operacional. CI verde não comprova, por si só, operação em staging, isolamento no provedor hospedado ou restauração de backup.
 
@@ -43,10 +43,10 @@ A PR #189 atualizou a documentação de prontidão e a auditoria do projeto; foi
 A implementação e testes avançaram, inclusive pela PR #187. Ainda falta autorização da integração GitHub no Vercel, Preview Git-linked, API/Neon/storage/SMTP exclusivos de staging, CIDRs oficiais e validação real da cadeia de proxy. O projeto Vercel encontrado anteriormente não constituía staging homologável. Não foram criados deployments manuais para contornar o bloqueio.
 
 ### #22 — Desktop Windows
-Falta homologação real de instalação, sidecar/WebView, offline, operações sintéticas, backup/restore criptografado, upgrade, uninstall e DPAPI. Build de CI não substitui ensaio real.
+Falta homologação real de instalação, WebView2, login/sessão/cookies/CORS/CSRF, IPC, downloads, links externos/OAuth, operações sintéticas, upgrade/uninstall e assinatura. Operação offline e SQLite financeiro local não fazem parte da arquitetura atual; backup/restore do backend permanece Gate D.
 
-### #24 e #27 — backup pré-migration SQLite
-A PR #25 permanece Draft e isolada da arquitetura online-first. Ainda falta provar restore, tolerância a falhas e upgrade em Windows. Não integrar a cadeia experimental em bloco.
+### #24 e #27 — encerradas como obsoletas
+As issues #24 e #27 foram encerradas como não planejadas em 14/12: o runtime legado `services/api/src/sfi_api/desktop_runtime.py` não existe na `main`, e o Desktop oficial é Tauri online-first sem banco SQLite financeiro local. A PR #25 foi fechada sem merge por pertencer à arquitetura antiga. Se armazenamento local/offline voltar ao escopo, será necessário novo desenho e novos critérios de backup/restore.
 
 ## 4. Outras pendências para V1.0.0
 
@@ -58,10 +58,11 @@ A PR #25 permanece Draft e isolada da arquitetura online-first. Ainda falta prov
 - Executar backup e restauração isolada com integridade e tempos registrados.
 - Validar CSP/HSTS, CORS, cookies, storage privado e lifecycle no host final.
 
-## 5. PRs abertas na revisão
+## 5. PRs revisadas em 14/12
 
-- **#191:** validação segura de configurações de staging; integrada em 14/12 após CI, Browser Session E2E e CodeQL aprovados. Checks pós-merge ainda em execução na atualização.
-- **#25 (Draft):** backup SQLite experimental; não integrar sem revisão arquitetural e homologação.
+- **#197:** atualização documental integrada após CI, Browser Session E2E e CodeQL aprovados.
+- **#198:** hardening de navegação Desktop integrado em `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`; CI, Desktop Windows/NSIS, Browser Session E2E e CodeQL passaram.
+- **#25:** fechada sem merge por pertencer à arquitetura antiga baseada em SQLite local.
 
 ## 6. Decisão
 
@@ -87,14 +88,29 @@ Este addendum prevalece sobre qualquer afirmação conflitante nas seções hist
 
 ### Bloqueios atuais confirmados
 
-- **#22 Desktop:** instalação limpa Win10/11, WebView2, sessão/cookies, IPC real, navegação externa/popups/downloads/esquemas, operações sintéticas, upgrade/uninstall e backup/restore ainda exigem evidência em ambiente real.
+- **#22 Desktop:** instalação limpa Win10/11, WebView2, sessão/cookies/CORS/CSRF, IPC real, downloads, links externos/OAuth, operações sintéticas, upgrade/uninstall e assinatura ainda exigem evidência em ambiente real. Backup/restore do banco central é validado separadamente no Gate D.
 - **#47 proxy/rate limit:** implementação/testes existem, mas CIDRs oficiais, edge/proxy, custo e impacto em staging dependem do provedor final.
 - **#156 proteção da main:** a branch foi anteriormente observada como `protected=false`; não há confirmação de ruleset ativo.
-- **#24/#27:** PR #25 continua Draft e experimental; não integrar sua cadeia SQLite antiga em bloco. A arquitetura Desktop oficial permanece online-first/PostgreSQL central.
+- **#24/#27:** encerradas como obsoletas; PR #25 fechada sem merge. O Desktop oficial permanece online-first/PostgreSQL central, sem SQLite financeiro local.
 - **Staging:** não há ambiente Git-linked homologado comprovado. Não confundir Vercel Preview genérico ou CI efêmera com staging operacional.
 
 ### Segurança Desktop ainda não encerrada
 
-As PRs #195 e #196 reduziram o acesso IPC, mas `withGlobalTauri: true` ainda está configurado e a janela navega para conteúdo remoto. A origem oficial de staging/produção não foi definida. Portanto, ainda faltam decisão e testes de allowlist de navegação, popups, downloads, esquemas externos e exposição da ponte Tauri no WebView2. A PR #196 endurece apenas a autoridade da origem local; não resolve esses itens.
+As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao host HTTPS configurado; a origem local de setup é bloqueada após a configuração e novas janelas são negadas. `withGlobalTauri: true` ainda está habilitado e a janela carrega conteúdo remoto. Permanecem pendentes homologação WebView2, downloads, links externos/OAuth, esquemas externos, assinatura e revisão da ponte Tauri no ambiente real.
 
 **Conclusão:** desenvolvimento avançado, shell Desktop integrado, mas não liberado como beta público, produção ou V1.0.0. Os gates de staging, homologação operacional, recuperação, segurança e release permanecem abertos.
+
+
+---
+
+## Addendum — estado após PR #198 (14/12/2026)
+
+- Main: `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`.
+- PR #197 integrada: auditoria documental e baseline reconciliados.
+- PR #198 integrada: navegação Desktop fail-closed. A origem local Tauri só é aceita sem endpoint configurado; após configurar, apenas o host HTTPS exato é permitido. O Windows WebView2 usa `http://tauri.localhost`; outras plataformas usam `tauri://localhost`. Portas não padrão, userinfo, HTTP, hosts externos e novas janelas são bloqueados.
+- CI da PR #198: API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows (`cargo check`, testes Rust e NSIS), Browser Session E2E e CodeQL passaram. O instalador de CI não é release nem prova de instalação manual.
+- #24/#27 encerradas como obsoletas e PR #25 fechada sem merge: a implementação de SQLite local não pertence à arquitetura atual.
+- Permanecem bloqueios: #22 (homologação real Windows/WebView2), #47 (proxy/edge e staging), #156 (ruleset administrativo), além de SMTP, Neon hospedado, restore operacional, retenção e exclusão de conta.
+- `withGlobalTauri: true` permanece habilitado; links externos/OAuth com popup, downloads, assinatura e homologação manual continuam pendentes.
+
+**Decisão mantida:** não liberar beta público, produção ou V1.0.0 antes de staging e homologação operacional.

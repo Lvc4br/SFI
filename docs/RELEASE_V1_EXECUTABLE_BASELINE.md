@@ -1,7 +1,7 @@
 # Baseline de entrega executável — SFI V1.0.0
 
 **Data da auditoria:** 14/12/2026  
-**Main auditada nesta atualização:** `2eadeca08fae9f8225f623b5c21340cfe748ffc7`  
+**Main auditada nesta atualização:** `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`  
 **Decisão:** não liberar V1.0.0 enquanto os gates abaixo não tiverem evidência reproduzível.
 
 Este documento é o ponto de controle para transformar o repositório em um produto instalável, inicializável e utilizável. CI verde é necessária, mas não equivale a instalação, staging ou operação homologados.
@@ -19,8 +19,8 @@ Este documento é o ponto de controle para transformar o repositório em um prod
 
 - O shell Windows Tauri 2 + WebView2 está na `main` (PR #194), mas ainda não é cliente autônomo nem está homologado em Windows real.
 - Não há aplicativo React Native/Expo na árvore da `main`.
-- A PR #25 contém alterações experimentais de backup sobre cadeia antiga baseada em SQLite local e divergente da arquitetura online-first. Não é instalador oficial e não deve ser integrada em bloco.
-- As PRs #195 e #196 integraram restrições progressivas do IPC Desktop; ambas passaram por CI, Browser Session E2E e CodeQL.
+- A PR #25 foi fechada sem merge por pertencer à cadeia antiga baseada em SQLite local, ausente da arquitetura online-first atual. O Desktop oficial não mantém banco financeiro SQLite local.
+- As PRs #195, #196 e #198 integraram restrições progressivas do IPC/navegação Desktop; passaram por CI, Browser Session E2E e CodeQL.
 - Não há staging hospedado Git-linked e homologado.
 - Não há comprovação de API hospedada usando `sfi_runtime`, proxy/CIDRs reais, SMTP sandbox, storage privado e domínios/cookies reais.
 - Não há ensaio operacional de backup e restauração isolada.
@@ -31,7 +31,7 @@ A execução Web local documentada no README é ambiente de desenvolvimento: exi
 
 ### Gate A — escopo e cliente distribuível
 - Fixar formalmente quais plataformas fazem parte da V1.0.0.
-- Para Desktop Windows, o shell Tauri já está na árvore principal e integrado à Web UI remota/API online-first. Falta concluir hardening de navegação/IPC e homologação WebView2; não importar SQLite como banco central.
+- Para Desktop Windows, o shell Tauri já está na árvore principal e integrado à Web UI remota/API online-first. O hardening de navegação/IPC foi integrado pela PR #198; falta homologação manual WebView2 e dos fluxos externos. Não importar SQLite como banco central.
 - Definir configuração segura de endpoint, atualização, logs redigidos, encerramento e recuperação de falha.
 - Gerar artefato reproduzível, com versão, hash, assinatura e instruções de instalação/desinstalação.
 - Se Web for parte da V1, entregar deployment Git-linked reproduzível e HTTPS.
@@ -69,8 +69,8 @@ A execução Web local documentada no README é ambiente de desenvolvimento: exi
 |---|---|
 | Ruleset de `main` (#156) | Requer administrador; conexão atual não tem permissão de escrita administrativa. |
 | Staging/proxy/rate limit (#47) | Integração GitHub do Vercel e recursos exclusivos de staging ainda não autorizados/configurados. |
-| Desktop Windows (#22) | Shell Tauri 2 integrado; instalação/upgrade/backup/restore e WebView2 ainda não homologados em Windows real. |
-| Backup pré-migration SQLite (#24/#27) | Experimento da PR #25 isolado; não é a arquitetura central e não está homologado. |
+| Desktop Windows (#22) | Shell Tauri 2 e hardening de navegação integrados; instalação/upgrade/uninstall, login/sessão, WebView2, downloads, links externos e assinatura ainda não homologados em Windows real. Backup/restore do PostgreSQL central é Gate D separado. |
+| Backup pré-migration SQLite (#24/#27) | Issues encerradas como obsoletas; PR #25 fechada sem merge. Não há banco financeiro SQLite local na arquitetura atual. |
 | SMTP/storage/Neon hospedado | Não há evidência de configuração/homologação em staging. |
 
 ## 5. Regras de segurança da entrega
@@ -78,7 +78,7 @@ A execução Web local documentada no README é ambiente de desenvolvimento: exi
 - Não executar migrations, testes destrutivos ou operações financeiras em produção.
 - Não reutilizar secrets, banco, bucket ou SMTP de produção em staging.
 - Não declarar check verde como evidência de homologação manual.
-- Não integrar a PR #25 sem revisão arquitetural e portabilidade seletiva.
+- Não reabrir a PR #25 nem introduzir SQLite local sem novo ADR, threat model e plano de backup/restore.
 - Não lançar dados de extratos/documentos automaticamente; manter confirmação humana.
 - Não publicar release ou marcar V1.0.0 concluída antes de todos os gates.
 
@@ -93,8 +93,17 @@ A execução Web local documentada no README é ambiente de desenvolvimento: exi
 
 ## Atualização de estado — 14/12/2026
 
-- Main após hardening Desktop: `2eadeca08fae9f8225f623b5c21340cfe748ffc7`.
+- Main após hardening Desktop: `a803327f7e1df2c64c606cfd5ec0bb1bf872c4cc`.
 - Desktop: shell Tauri 2 integrado pela PR #194; restrição de IPC integrada pela PR #195. O artefato NSIS da CI não é release nem evidência de instalação real.
-- PR #196: endureceu a autoridade `tauri://localhost` contra porta explícita e userinfo; integrada em `2eadeca08fae9f8225f623b5c21340cfe748ffc7` após CI (seis jobs), Browser Session E2E e CodeQL aprovados.
+- PR #196: endureceu a autoridade local contra porta explícita e userinfo.
+- PR #198: adicionou allowlist de navegação fail-closed, lockout da origem local após configuração, bloqueio de hosts externos e novas janelas; CI (seis jobs), Desktop Windows/NSIS, Browser Session E2E e CodeQL passaram.
+- PR #25 e issues #24/#27 foram encerradas como obsoletas, pois a arquitetura oficial não mantém banco financeiro SQLite local.
 - Homologação real segue issue #22; staging segue bloqueado pela configuração de hospedagem e integração GitHub.
 - A release só poderá avançar após evidências para todos os gates A–E. Não existe data garantida de lançamento.
+
+
+## Atualização — arquitetura Desktop e SQLite (14/12/2026)
+
+O Desktop oficial continua online-first: o shell Tauri armazena somente a URL do servidor e usa Web/API remota com PostgreSQL central. A implementação antiga `services/api/src/sfi_api/desktop_runtime.py` não está na `main`. As issues #24/#27 foram encerradas como obsoletas e a PR #25 foi fechada sem merge. A mudança não equivale a homologar backup local; ela remove esse requisito do escopo arquitetural atual.
+
+A PR #198 integrou a política de navegação restrita. A homologação manual Windows/WebView2 continua no Gate A/#22, incluindo login, sessão, cookies, downloads, links externos, upgrade e uninstall.

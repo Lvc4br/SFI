@@ -25,20 +25,42 @@ if (
 }
 
 const csp = tauriConfig.app?.security?.csp;
-if (
-  typeof csp !== "string"
-  || /(?:^|;)\s*(?:script-src|style-src)\b[^;]*'unsafe-inline'/i.test(csp)
-) {
-  throw new Error("The Desktop setup CSP must not allow inline scripts or styles.");
+if (typeof csp !== "string") {
+  throw new Error("The Desktop setup CSP must be a string.");
 }
 
-const directives = Object.fromEntries(
-  csp.split(";").map((directive) => {
-    const [name, ...sources] = directive.trim().split(/\s+/);
-    return [name, sources];
-  }),
-);
-const connectSources = new Set(directives["connect-src"] ?? []);
+const directives = new Map();
+for (const directive of csp.split(";")) {
+  const trimmed = directive.trim();
+  if (!trimmed) continue;
+  const [rawName, ...sources] = trimmed.split(/\\s+/);
+  const name = rawName.toLowerCase();
+  if (directives.has(name)) {
+    throw new Error(`The Desktop setup CSP must not repeat the ${name} directive.`);
+  }
+  directives.set(name, new Set(sources.map((source) => source.toLowerCase())));
+}
+
+for (const name of ["script-src", "style-src"]) {
+  if (!directives.has(name)) {
+    throw new Error(`The Desktop setup CSP must define ${name} explicitly.`);
+  }
+}
+
+for (const name of [
+  "script-src",
+  "script-src-elem",
+  "script-src-attr",
+  "style-src",
+  "style-src-elem",
+  "style-src-attr",
+]) {
+  if (directives.get(name)?.has("'unsafe-inline'")) {
+    throw new Error(`The Desktop setup CSP must not allow inline content through ${name}.`);
+  }
+}
+
+const connectSources = directives.get("connect-src") ?? new Set();
 if (!connectSources.has("ipc:") || !connectSources.has("http://ipc.localhost")) {
   throw new Error("The Desktop setup CSP must allow Tauri IPC through ipc: and http://ipc.localhost.");
 }

@@ -62,7 +62,7 @@ fn validate_endpoint(value: &str) -> Result<Url, String> {
         || endpoint.port().is_some()
         || endpoint.port_or_known_default() != Some(443)
     {
-        return Err("Por segurança, use um endereço HTTPS público, sem usuário, senha, porta personalizada, consulta ou fragmento.".to_string());
+        return Err("Por segurança, use um endereço HTTPS válido do SFI, sem usuário, senha, porta personalizada, consulta ou fragmento.".to_string());
     }
 
     Ok(endpoint)
@@ -369,6 +369,19 @@ mod tests {
     fn accepts_https_server_root() {
         assert!(validate_endpoint("https://sfi.example.com").is_ok());
         assert!(validate_endpoint("https://sfi.example.com:443").is_err());
+    }
+
+    #[test]
+    fn accepts_https_endpoint_with_a_path_and_surrounding_whitespace() {
+        let endpoint = validate_endpoint("  https://sfi.example.com/tenant/  ").unwrap();
+        assert_eq!(endpoint.as_str(), "https://sfi.example.com/tenant/");
+    }
+
+    #[test]
+    fn rejects_malformed_and_empty_endpoints() {
+        assert!(validate_endpoint("").is_err());
+        assert!(validate_endpoint("not-a-url").is_err());
+        assert!(validate_endpoint("https:///missing-host").is_err());
     }
 
     #[test]

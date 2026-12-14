@@ -1,0 +1,36 @@
+name: Desktop Windows
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/desktop/**"
+      - ".github/workflows/desktop-windows.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/desktop/**"
+      - ".github/workflows/desktop-windows.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Enable Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: Check Desktop Rust application
+        run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Run Desktop validation tests
+        run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Build Windows NSIS installer
+        run: |
+          cargo install tauri-cli --version "^2" --locked
+          cargo tauri build --manifest-path apps/desktop/src-tauri/Cargo.toml --bundles nsis

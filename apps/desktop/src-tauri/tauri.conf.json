@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "br.com.lvc4br.sfi",
   "build": {
-    "beforeBuildCommand": "npm --prefix ../../frontend run build",
+    "beforeBuildCommand": "npm --prefix ../frontend run build",
     "frontendDist": "ui-dist"
   },
   "app": {

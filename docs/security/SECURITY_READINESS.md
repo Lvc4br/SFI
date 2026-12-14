@@ -1,7 +1,8 @@
 # SFI — prontidão de segurança
 
-**Última atualização de código/CI:** 14/12/2026 — main `5eadc0a4a205f84cfe8cabdae17da9a3a30d096d`. Desde a revisão anterior, PR #178 manteve observações externas de cotação manual-first; PR #180 ampliou a exportação de dados; PR #181 reforçou privacidade dos metadados; PRs #182/#184 cobriram limpeza de buckets expirados em SQLite/PostgreSQL; PR #185 documentou o bloqueio de integração GitHub no Vercel; PR #186 atualizou a auditoria de rate limit/infraestrutura; PR #188 preservou a referência relacional entre resultados de extração PDF e objetos privados sem expor chaves internas; PR #187 ampliou testes de limites por IP e identidade para cadastro, login, refresh e recuperação/reset de senha. CI, Browser Session E2E e CodeQL passaram antes dos merges. As execuções pós-merge da PR #187 foram confirmadas como sucesso: CI (todos os cinco jobs, incluindo API/PostgreSQL/RLS) e CodeQL. A PR #189 também foi integrada após CI, Browser Session E2E e CodeQL aprovados. A PR #191 reforçou a validação de configuração de staging: PostgreSQL com TLS, `sfi_runtime`, cookies Secure, JWT com segredo de pelo menos 32 bytes e HS256, CORS/frontend HTTPS explícitos e adaptadores de cotação desativados. CI (cinco jobs), Browser Session E2E e CodeQL da PR #191 passaram antes do merge; as verificações pós-merge desse commit ainda estavam em execução na atualização deste documento. A validação automatizada não equivale à implantação/homologação de um staging real. **Nenhuma validação operacional de hospedagem/Neon, SMTP, proxy/edge ou restauração Windows foi presumida concluída; os bloqueios abaixo permanecem.**  
-**Escopo:** desenvolvimento exclusivamente; produção não foi alterada.
+**Snapshot atualizado:** 14/12/2026 — main `8c15b6a0ad3e2e51c44d754b466f14ccf99fe659`. PR #191 integrou validação fail-closed de configuração de staging (PostgreSQL/TLS, `sfi_runtime`, cookies Secure, JWT HS256 forte, CORS/frontend HTTPS explícitos e adaptadores de cotação desativados). PR #194 integrou o shell Windows Tauri 2; PR #195 restringiu o comando IPC de configuração à origem local e removeu o comando de limpeza do handler IPC. CI e CodeQL pós-merge da PR #195 passaram. PR #196 acrescenta validação mais estrita da autoridade local; no snapshot, CodeQL e análise Python/TypeScript passaram, mas API, Desktop Windows e Browser Session E2E ainda estavam em execução. A PR #196 permanece aberta.
+
+**Limite operacional:** não há staging homologado, validação final de proxy/edge, SMTP real ou restauração Windows comprovada. Nenhum controle descrito como pendente deve ser considerado implantado apenas por existir no código ou passar na CI. Produção, Neon e secrets não foram alterados nesta atualização.
 
 Este documento separa controles encontrados no código de controles apenas planejados. A existência de uma diretriz arquitetural não significa que ela esteja implantada.
 
@@ -72,3 +73,24 @@ Este documento separa controles encontrados no código de controles apenas plane
 ## Regra de liberação
 
 O SFI não deve ser declarado pronto para beta público enquanto os bloqueios acima não tiverem evidências de implementação, testes e configuração de ambiente. As PRs #41–#45 e #48 têm execuções automatizadas aprovadas, mas a CI verde não substitui implantação controlada da API com `sfi_runtime`, validação do proxy real, auditoria de segurança nem ensaio operacional.
+
+## Desktop Tauri / WebView2 — atualização 14/12/2026
+
+| Controle | Situação | Evidência / pendência |
+|---|---|---|
+| Endpoint configurado | Parcial | HTTPS obrigatório, host obrigatório, sem userinfo, porta personalizada, query ou fragmento; persistência local somente da URL. |
+| IPC de configuração | Hardening integrado | PR #195 verifica origem `tauri://localhost`; `clear_server` não é registrado como comando IPC. PR #196 adiciona rejeição de porta explícita e userinfo na autoridade local, ainda aberta no snapshot. |
+| Ponte global Tauri | Pendente | `withGlobalTauri: true` permanece habilitado. Avaliar remoção e migração para API JS empacotada, com CI e teste WebView2. |
+| Navegação remota | Pendente | Domínio oficial de staging/produção não definido; falta política testada de allowlist, redirects, popups, downloads e esquemas externos. |
+| Sessão/cookies | Pendente de homologação | A autenticação continua na Web/API. Validar Secure/HttpOnly/SameSite, CORS e CSRF dentro do WebView2 em host real. |
+| Instalação e atualização | Pendente | NSIS gerado em CI; falta instalação limpa/upgrade/uninstall em Windows 10/11, assinatura e política de atualização. |
+
+O shell Desktop é online-first. Não há SQLite local canônico, operação financeira offline nem autonomia de backend no aplicativo. A issue #22 é o checklist operacional obrigatório.
+
+## Bloqueios operacionais mantidos
+
+- #22 — homologação Desktop em Windows real e WebView2.
+- #47 — proxy/CIDRs/edge e rate limiting no staging final.
+- #156 — ruleset/branch protection de `main`.
+- #24/#27 — investigação SQLite experimental; PR #25 Draft não deve ser integrada em bloco.
+- Staging — provisionamento isolado e Git-linked, com API, Worker, PostgreSQL, storage privado, SMTP sandbox e domínio próprio.

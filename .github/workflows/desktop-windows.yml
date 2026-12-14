@@ -31,6 +31,7 @@ jobs:
       - name: Run Desktop validation tests
         run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
       - name: Build Windows NSIS installer
+        working-directory: apps/desktop/src-tauri
         run: |
           cargo install tauri-cli --version "^2" --locked
-          cargo tauri build --manifest-path apps/desktop/src-tauri/Cargo.toml --bundles nsis
+          cargo tauri build --bundles nsis

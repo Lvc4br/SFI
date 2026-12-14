@@ -43,7 +43,7 @@ A PR #189 atualizou a documentação de prontidão e a auditoria do projeto; foi
 A implementação e testes avançaram, inclusive pela PR #187. Ainda falta autorização da integração GitHub no Vercel, Preview Git-linked, API/Neon/storage/SMTP exclusivos de staging, CIDRs oficiais e validação real da cadeia de proxy. O projeto Vercel encontrado anteriormente não constituía staging homologável. Não foram criados deployments manuais para contornar o bloqueio.
 
 ### #22 — Desktop Windows
-Falta homologação real de instalação, sidecar/WebView, offline, operações sintéticas, backup/restore criptografado, upgrade, uninstall e DPAPI. Build de CI não substitui ensaio real.
+Falta homologação real de instalação, WebView2, login/sessão/cookies/CORS/CSRF, IPC, downloads, links externos/OAuth, operações sintéticas, upgrade/uninstall e assinatura. Operação offline e SQLite financeiro local não fazem parte da arquitetura atual; backup/restore do backend permanece Gate D.
 
 ### #24 e #27 — encerradas como obsoletas
 As issues #24 e #27 foram encerradas como não planejadas em 14/12: o runtime legado `services/api/src/sfi_api/desktop_runtime.py` não existe na `main`, e o Desktop oficial é Tauri online-first sem banco SQLite financeiro local. A PR #25 foi fechada sem merge por pertencer à arquitetura antiga. Se armazenamento local/offline voltar ao escopo, será necessário novo desenho e novos critérios de backup/restore.
@@ -88,7 +88,7 @@ Este addendum prevalece sobre qualquer afirmação conflitante nas seções hist
 
 ### Bloqueios atuais confirmados
 
-- **#22 Desktop:** instalação limpa Win10/11, WebView2, sessão/cookies, IPC real, navegação externa/popups/downloads/esquemas, operações sintéticas, upgrade/uninstall e backup/restore ainda exigem evidência em ambiente real.
+- **#22 Desktop:** instalação limpa Win10/11, WebView2, sessão/cookies/CORS/CSRF, IPC real, downloads, links externos/OAuth, operações sintéticas, upgrade/uninstall e assinatura ainda exigem evidência em ambiente real. Backup/restore do banco central é validado separadamente no Gate D.
 - **#47 proxy/rate limit:** implementação/testes existem, mas CIDRs oficiais, edge/proxy, custo e impacto em staging dependem do provedor final.
 - **#156 proteção da main:** a branch foi anteriormente observada como `protected=false`; não há confirmação de ruleset ativo.
 - **#24/#27:** PR #25 continua Draft e experimental; não integrar sua cadeia SQLite antiga em bloco. A arquitetura Desktop oficial permanece online-first/PostgreSQL central.

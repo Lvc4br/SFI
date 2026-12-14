@@ -165,3 +165,15 @@ As PRs #195, #196 e #198 reduziram o acesso IPC e restringiram a navegação ao 
 - A mudança não altera endpoint permitido, autenticação, banco, staging, secrets ou deployments. Não comprova instalação manual nem WebView2 real.
 
 **Decisão mantida:** Desktop continua online-first e não homologado; issue #22 e gates de staging, proxy/rate limit, proteção administrativa da `main` e backup/restore operacional permanecem abertos. Não liberar V1.0.0, beta público ou produção.
+
+
+---
+
+## Addendum — PR #207: limpeza segura dos artefatos de recuperação (14/12/2026)
+
+- PR #207 (`fix/desktop-clear-config-transaction-artifacts`) integrada por squash em `9cf8a09af75bc851ce49c4a3ef26d3c2ba54dd3e`.
+- A rotina nativa de limpar servidor remove `.json.bak` e `.json.tmp` antes de remover `server.json`. Se a remoção de um artefato de recuperação falhar, o arquivo principal permanece e a operação retorna erro; arquivos ausentes são tratados de forma idempotente.
+- Testes Rust cobrem limpeza do arquivo principal, backup e temporário, além de execução quando nenhum arquivo existe.
+- Os nove checks da PR passaram: API (`ruff`, `pytest -q`, smoke de migrações PostgreSQL, papéis PostgreSQL/worker de menor privilégio, RLS e revisão da migration), Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows (`cargo check`, testes Rust e NSIS), Browser Session E2E, CodeQL e análise Python/TypeScript.
+- CI pós-merge e CodeQL para o commit `9cf8a09af75bc851ce49c4a3ef26d3c2ba54dd3e` estão em execução e ainda não devem ser declarados aprovados.
+- **Decisão mantida:** Desktop online-first e não homologado. Issue #22, staging, validação operacional de proxy/rate limit, proteção administrativa da `main`, backup/restore operacional e release continuam pendentes. Não liberar V1.0.0, beta público ou produção.

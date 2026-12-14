@@ -58,8 +58,15 @@ fn is_setup_origin(url: &Url) -> bool {
 }
 
 fn is_allowed_navigation(url: &Url, allowed_host: &RwLock<Option<String>>) -> bool {
+    let Ok(allowed_host) = allowed_host.read() else {
+        return false;
+    };
+
+    // The setup origin is trusted only before a server is configured. Once a
+    // remote SFI host is active, that page must not navigate back to the local
+    // origin and regain access to the setup-only configure_server command.
     if is_setup_origin(url) {
-        return true;
+        return allowed_host.is_none();
     }
 
     if url.scheme() != "https"
@@ -71,9 +78,6 @@ fn is_allowed_navigation(url: &Url, allowed_host: &RwLock<Option<String>>) -> bo
         return false;
     }
 
-    let Ok(allowed_host) = allowed_host.read() else {
-        return false;
-    };
     allowed_host.as_deref().is_some_and(|host| Some(host) == url.host_str())
 }
 
@@ -254,11 +258,11 @@ mod tests {
     #[test]
     fn navigation_is_limited_to_the_configured_https_host() {
         let allowed = RwLock::new(Some("sfi.example.com".to_string()));
-        assert!(is_allowed_navigation(
+        assert!(!is_allowed_navigation(
             &Url::parse("tauri://localhost").unwrap(),
             &allowed
         ));
-        assert!(is_allowed_navigation(
+        assert!(!is_allowed_navigation(
             &Url::parse("http://tauri.localhost").unwrap(),
             &allowed
         ));
@@ -297,6 +301,10 @@ mod tests {
         let allowed = RwLock::new(None);
         assert!(is_allowed_navigation(
             &Url::parse("tauri://localhost").unwrap(),
+            &allowed
+        ));
+        assert!(is_allowed_navigation(
+            &Url::parse("http://tauri.localhost").unwrap(),
             &allowed
         ));
         assert!(!is_allowed_navigation(

@@ -97,9 +97,11 @@ async function refreshAccessToken(): Promise<boolean> {
             }
           }
         }
-        // Same-tab requests are still serialized by refreshInFlight.
-        // Browsers without Web Locks cannot safely coordinate separate tabs.
-        return await rotate();
+        // refreshInFlight serializes this tab only. Without Web Locks there is
+        // no cross-tab exclusion, and concurrent rotation would look like token
+        // reuse to the API, revoking the entire refresh-token family. Fail closed
+        // and require interactive authentication instead of risking that revocation.
+        return false;
       } finally {
         refreshInFlight = null;
       }

@@ -28,6 +28,7 @@ test("expired sessions are refreshed with cross-tab coordination before retry", 
   assert.match(apiClient, /navigator\.locks/);
   assert.match(apiClient, /refreshInFlight/);
   assert.match(apiClient, /response\.status === 401[\s\S]*refreshAccessToken\(\)/);
+  assert.match(apiClient, /Browsers without Web Locks[\s\S]*return false;/);
 });
 
 test("production cookie and CORS policy requires secure explicit HTTPS origins", () => {

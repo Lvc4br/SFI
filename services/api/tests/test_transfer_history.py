@@ -48,3 +48,46 @@ def test_transfer_history_is_paginated_and_user_scoped(test_client):
     assert all_transfers.status_code == 200
     assert len(all_transfers.json()) == 2
     assert client.get("/api/v1/finance/transfers", headers=other_headers).json() == []
+
+
+def test_transfer_history_uses_stable_id_tiebreaker_across_pages(test_client):
+    client = test_client
+    registered = client.post(
+        "/api/v1/auth/register",
+        json={"email": "transfer-stable-order@example.com", "password": "SenhaTeste123"},
+    )
+    headers = {"Authorization": f"Bearer {registered.json()['access_token']}"}
+    source = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Origem", "account_type": "checking"},
+    ).json()
+    destination = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Destino", "account_type": "savings"},
+    ).json()
+    occurred_at = "2026-12-01T12:00:00+00:00"
+    created_ids = []
+    for index in range(3):
+        response = client.post(
+            "/api/v1/finance/transfers",
+            headers=headers,
+            json={
+                "source_account_id": source["id"],
+                "destination_account_id": destination["id"],
+                "amount": "5.00",
+                "description": f"Desempate {index}",
+                "occurred_at": occurred_at,
+                "idempotency_key": f"stable-order-transfer-{index:04d}",
+            },
+        )
+        assert response.status_code == 201
+        created_ids.append(response.json()["id"])
+
+    first = client.get("/api/v1/finance/transfers?limit=2&offset=0", headers=headers)
+    second = client.get("/api/v1/finance/transfers?limit=2&offset=2", headers=headers)
+    assert first.status_code == second.status_code == 200
+    returned_ids = [item["id"] for item in first.json() + second.json()]
+    assert returned_ids == sorted(created_ids, reverse=True)
+    assert len(set(returned_ids)) == 3

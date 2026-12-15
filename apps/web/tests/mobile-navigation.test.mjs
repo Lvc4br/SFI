@@ -54,3 +54,7 @@ test("mobile More menu supports arrow, Home and End keyboard navigation", () => 
   assert.match(app, /event\.key==="End"/);
   assert.match(app, /items\[next\]\?\.focus\(\)/);
 });
+
+test("opening the mobile More menu moves focus to its first action", () => {
+  assert.match(app, /querySelector<HTMLButtonElement>\('\[role="menuitem"\]'\)\?\.focus\(\)/);
+});

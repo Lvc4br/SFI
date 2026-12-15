@@ -27,7 +27,7 @@ This is a product-quality target, not a claim that the current release is alread
 Primary destinations:
 - Início: overview, alerts, cash position, upcoming activity, quick actions.
 - Movimentações: searchable ledger, filters, detail, import and reconciliation status.
-- Cartões: cards, invoices, due dates, available/used limits and payment history.
+- Cartões: cards, invoices, due dates, registered credit limits, invoice balances and payment history. Show available credit only when the backend contract accounts for all pending authorizations and purchases.
 - Patrimônio: assets, liabilities, net worth and investment information.
 - Conciliação: imported statement lines, match suggestions, evidence and human confirmation.
 - Economia: official indicators, source/date and context.
@@ -279,3 +279,61 @@ A tela de previsão também passou a apresentar todas as moedas retornadas pela 
 A apresentação é responsiva e mantém os contextos separados: orçamento segue o mês/período escolhido; previsão segue a janela móvel de 30 dias a partir da data atual; saldo atual continua vindo do serviço de saldos. Não há nova regra financeira, alteração de API, migration, gravação de transação, execução de pagamento ou integração bancária.
 
 **Validação pendente:** build/typecheck, testes de unidade e browser, conferência de múltiplas moedas, ausência de recorrências e períodos sem orçamento. GitHub Actions continuam pausadas até o retorno dos créditos em janeiro de 2027; nenhum workflow foi iniciado nesta alteração.
+
+
+## Implementation record — Fintech Experience iteration 1
+
+- The Web shell now uses a consolidated forest-green fintech palette, clearer surface hierarchy, refined dashboard balance panel, consistent interaction states, and stronger responsive spacing.
+- Desktop navigation receives clearer active states and more consistent sizing.
+- Mobile navigation exposes four frequent destinations directly and groups the remaining four under an accessible **Mais** menu. The menu reports its expanded state, exposes its controlled region, closes after destination selection, and respects the device safe area.
+- The change is presentation/navigation only: it does not alter financial calculations, API contracts, persistence, or account data.
+- A focused contract test protects the mobile navigation split and safe-area styling.
+- Validation still required: Web build, unit tests, browser E2E, visual review at narrow/mobile/tablet/desktop widths, keyboard-only operation, screen-reader announcement, dark theme contrast, and WebView2 rendering. No claim of visual parity or superiority over banking apps is made before those checks.
+
+
+## Implementation record — Fintech Experience iteration 2
+
+### Dashboard: action hierarchy and truthful states
+
+- Added a compact quick-action layer for new expenses, new income and account-to-account transfers. Transfers remain disabled until at least two non-credit accounts exist; the action opens the existing confirmation form and does not execute silently.
+- Dashboard balances and period metrics now render an em dash until the summary API has supplied data. This avoids presenting a transient loading state as a genuine zero balance or zero activity.
+- Added a first-budget guidance panel only after the summary has loaded and the selected period has no budgets. The action routes to the existing budget form when categories exist, or to category creation otherwise.
+- The new empty-state panel is responsive and has a dedicated dark-theme treatment. No new API, dependency, financial calculation, persistence rule or data mutation was introduced.
+
+### Product/design audit — next gates
+
+1. **Dashboard comprehension:** validate that users can distinguish current account balance, selected-period cash flow, and 30-day forecast without reading explanatory footnotes. These are different time horizons and must never be visually merged.
+2. **Currency integrity:** the headline balance and spending breakdown currently emphasize BRL, while forecast and budget panels group by currency. The interface must make this scope explicit and provide a multi-currency account view before any global-total claim.
+3. **Loading and failure:** verify first load, slow network, partial API failure, retry, empty accounts, empty categories, empty budgets, and no recurring commitments. Never substitute zero for unknown data.
+4. **Responsive behavior:** inspect 320/360/390 px phones, tablet widths, desktop and Windows WebView2. Check overflow, sticky navigation, safe areas, dialogs and long currency values.
+5. **Accessibility:** keyboard order, visible focus, menu dismissal, screen-reader labels, progress semantics, contrast in both themes, and reduced-motion behavior.
+6. **Trust and financial safety:** keep forecast values labelled as estimates; keep transfers distinct from income/expense; require explicit confirmation for every write; never use fabricated sample figures in production views.
+7. **Release readiness:** run web build/typecheck, all unit tests and browser E2E on the PR head; perform authenticated manual QA against isolated test data; separately validate API, desktop packaging/signing, backup/restore and operational monitoring.
+
+The quick-action and empty-budget changes are implementation work, not a claim that the dashboard has passed visual QA or is ready for release.
+
+
+### Dashboard — transparência do escopo monetário
+
+O saldo em destaque é um total em BRL e exclui contas de crédito e contas de caixa em outras moedas. Quando houver contas não-credito em moedas diferentes de BRL, o dashboard informa explicitamente quantas ficaram fora do total. Isso evita sugerir conversão cambial ou consolidação de moedas que a aplicação ainda não oferece. Os saldos por moeda permanecem consultáveis nos dados de conta; não há taxa de câmbio inferida nem soma entre moedas. O aviso é contextual e desaparece quando não existem contas de caixa fora de BRL.
+
+Validação pendente: conferir a contagem com carteiras multi-moeda e contas de crédito em moeda estrangeira, além de revisar a quebra de linha em telas de 320 px e tema escuro.
+
+
+### Dashboard — próximos compromissos
+
+A página inicial passa a apresentar até quatro ocorrências futuras retornadas pelo forecast existente, somente quando a resposta de previsão está disponível e há ocorrências. Cada item mantém descrição, data, conta, moeda e sinal conforme o tipo. A interface declara que os itens vêm de recorrências ativas e ainda não são lançamentos realizados; não estima saldo final nem duplica esses eventos no histórico. O acesso ao planejamento continua disponível para consultar a previsão completa. O bloco é responsivo e não aparece quando não há dados de forecast ou compromissos.
+
+
+### Cartões — resumo financeiro sem inferir limite disponível
+
+A área de cartões apresenta um resumo do cartão selecionado com três grandezas separadas: limite cadastrado, soma pendente nas faturas retornadas pela API e soma já paga nessas faturas. Os valores de fatura são agregados somente a partir dos registros recebidos; a interface não subtrai a dívida do limite nem chama o resultado de “limite disponível”, pois o contrato atual não confirma compras ainda não faturadas, autorizações pendentes ou a semântica de utilização total do limite. O resumo é ocultado durante a atualização das faturas e a tela comunica explicitamente o carregamento. A moeda vem da conta vinculada ao cartão. Nenhum cálculo de crédito, endpoint, dado persistido ou fluxo de pagamento foi alterado.
+
+Validação pendente: build/typecheck, teste automatizado do agregado e renderização responsiva; conferir a semântica de completude da lista de faturas no contrato da API antes de qualquer indicador de limite disponível.
+
+
+### Movimentações — atomicidade entre filtros e paginação
+
+A aplicação dos filtros só atualiza os parâmetros usados pela paginação depois que a API retorna a primeira página com sucesso. Da mesma forma, “Limpar filtros” só limpa os controles e o estado de consulta ativa depois que a página sem filtros foi carregada. Se a requisição falhar ou uma resposta antiga chegar fora de ordem, a consulta anterior permanece coerente e a paginação não passa a buscar páginas com parâmetros que não correspondem aos itens exibidos. A alteração não muda o contrato da API nem os critérios financeiros; protege apenas a consistência do estado de interface.
+
+Teste de contrato adicionado para assegurar a ordem das atualizações e o comportamento esperado em falhas. Execução real do conjunto de testes e validação E2E continuam pendentes.

@@ -13,6 +13,7 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
   const [cards,setCards]=useState<CreditCard[]>([]);
   const [selectedId,setSelectedId]=useState("");
   const [invoices,setInvoices]=useState<Invoice[]>([]);
+  const [invoiceLoading,setInvoiceLoading]=useState(false);
   const [expandedInvoiceId,setExpandedInvoiceId]=useState("");
   const [invoiceLines,setInvoiceLines]=useState<Record<string,InvoiceLine[]>>({});
   const [busy,setBusy]=useState(false);
@@ -41,10 +42,15 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
   },[]);
   const loadInvoices=useCallback(async(cardId:string)=>{
     const sequence=++invoiceLoadSequence.current;
-    if(!cardId){setInvoices([]);return;}
+    if(!cardId){setInvoices([]);setInvoiceLoading(false);return;}
     setInvoices([]);
-    const result=await request<Invoice[]>("/credit-cards/"+cardId+"/invoices");
-    if(sequence===invoiceLoadSequence.current)setInvoices(result);
+    setInvoiceLoading(true);
+    try{
+      const result=await request<Invoice[]>("/credit-cards/"+cardId+"/invoices");
+      if(sequence===invoiceLoadSequence.current)setInvoices(result);
+    }finally{
+      if(sequence===invoiceLoadSequence.current)setInvoiceLoading(false);
+    }
   },[]);
   useEffect(()=>{void loadCards().catch(e=>setError(e instanceof Error?e.message:"Não foi possível carregar os cartões."));},[loadCards]);
   useEffect(()=>{void loadInvoices(selectedId).catch(e=>setError(e instanceof Error?e.message:"Não foi possível carregar as faturas."));},[loadInvoices,selectedId]);
@@ -66,7 +72,7 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
         closing_day:Number(closingDay),due_day:Number(dueDay),
         timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"America/Sao_Paulo",
       })});
-      setName("");setLimit("");setMessage("Cartão cadastrado.");setSelectedId(created.id);
+      setName("");setLimit("");setMessage("Cartão cadastrado.");setInvoices([]);setExpandedInvoiceId("");setInvoiceLoading(true);setSelectedId(created.id);
       try{await loadCards();setSelectedId(created.id);}
       catch{setError("O cartão foi cadastrado, mas a lista não pôde ser atualizada. Atualize a área de cartões.");}
     }catch(e){setError(e instanceof Error?e.message:"Não foi possível cadastrar o cartão.");}
@@ -106,6 +112,14 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
     finally{setBusy(false);}
   }
   const selected=cards.find(card=>card.id===selectedId);
+  const selectedAccount=accounts.find(account=>account.id===selected?.account_id);
+  const invoiceTotals=invoices.reduce((totals,invoice)=>({
+    total:totals.total+(Number(invoice.total_amount)||0),
+    paid:totals.paid+(Number(invoice.paid_amount)||0),
+    outstanding:totals.outstanding+(Number(invoice.outstanding_amount)||0),
+  }),{total:0,paid:0,outstanding:0});
+  const pendingInvoiceCount=invoices.filter(invoice=>Number(invoice.outstanding_amount)>0).length;
+  const invoiceCurrency=selectedAccount?.currency||"BRL";
   const creditAccounts=accounts.filter(account=>account.account_type==="credit");
   const cashAccounts=accounts.filter(account=>account.account_type!=="credit");
   const statusLabel:Record<Invoice["status"],string>={open:"Em aberto",closed:"Fechada",partially_paid:"Parcialmente paga",paid:"Paga",overdue:"Atrasada"};
@@ -127,10 +141,15 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
       </article>
       <article className="feature-card"><span className="eyebrow">SEUS CARTÕES</span><h3>Cartões cadastrados</h3>
         {cards.length===0?<p>Nenhum cartão cadastrado. Vincule uma conta de crédito para começar.</p>:
-        <div className="credit-card-selector">{cards.map(card=><button type="button" key={card.id} className={selectedId===card.id?"credit-card-option selected":"credit-card-option"} onClick={()=>setSelectedId(card.id)}><span>{card.name}</span><strong>{money(card.credit_limit)}</strong><small>Fecha dia {card.closing_day} · Vence dia {card.due_day}</small></button>)}</div>}
+        <div className="credit-card-selector">{cards.map(card=><button type="button" key={card.id} className={selectedId===card.id?"credit-card-option selected":"credit-card-option"} onClick={()=>{setInvoices([]);setExpandedInvoiceId("");setError("");setInvoiceLoading(true);setSelectedId(card.id)}}><span>{card.name}</span><strong>{money(card.credit_limit)}</strong><small>Fecha dia {card.closing_day} · Vence dia {card.due_day}</small></button>)}</div>}
       </article>
     </div>
     {selected&&<>
+      {!invoiceLoading&&<section className="credit-card-overview" aria-label="Resumo das faturas do cartão selecionado">
+        <article><span className="eyebrow">LIMITE CADASTRADO</span><strong>{money(selected.credit_limit,invoiceCurrency)}</strong><small>Limite informado no cadastro do cartão</small></article>
+        <article><span className="eyebrow">PENDENTE NAS FATURAS</span><strong>{money(invoiceTotals.outstanding,invoiceCurrency)}</strong><small>{pendingInvoiceCount} {pendingInvoiceCount===1?"fatura com valor pendente":"faturas com valor pendente"}</small></article>
+        <article><span className="eyebrow">PAGO NAS FATURAS</span><strong>{money(invoiceTotals.paid,invoiceCurrency)}</strong><small>Pagamentos registrados nas faturas listadas</small></article>
+      </section>}
       <article className="feature-card credit-purchase-panel"><span className="eyebrow">NOVA MOVIMENTAÇÃO</span><h3>Registrar compra no {selected.name}</h3>
         <form className="credit-card-form credit-purchase-form" onSubmit={createPurchase}>
           <label>Descrição<input required maxLength={160} value={purchaseDescription} onChange={e=>setPurchaseDescription(e.target.value)} placeholder="Ex.: Notebook"/></label>
@@ -143,7 +162,7 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
         <p className="field-hint">A compra entra como uma única despesa; as parcelas são distribuídas nas faturas. O pagamento da fatura é uma transferência, não uma nova despesa.</p>
       </article>
       <div className="section-heading"><div><span className="eyebrow">CICLOS DE COBRANÇA</span><h2>Faturas</h2></div></div>
-      {invoices.length===0?<section className="empty-panel compact-empty"><p>As faturas aparecerão aqui depois da primeira compra.</p></section>:
+      {invoiceLoading?<section className="empty-panel compact-empty" role="status"><p>Carregando faturas do cartão…</p></section>:invoices.length===0?<section className="empty-panel compact-empty"><p>Nenhuma fatura foi retornada para este cartão. Registre uma compra para iniciar o acompanhamento.</p></section>:
       <section className="invoice-grid">{invoices.map(invoice=><article className="invoice-card" key={invoice.id}>
         <div className="invoice-heading"><div><span className="eyebrow">VENCIMENTO</span><h3>{dateText(invoice.due_date)}</h3></div><span className={"invoice-status "+invoice.status}>{statusLabel[invoice.status]}</span></div>
         <p className="muted">Período: {dateText(invoice.period_start)} — {dateText(invoice.period_end)}</p>

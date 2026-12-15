@@ -171,7 +171,7 @@ function App(){
       ]);
       if(sequence!==loadDataSequence.current)return;
       setSummary(s);setPreviousSummary(ps);setTransactions(t.items);setTransactionTotal(t.total);setHasMore(t.offset+t.items.length<t.total);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
-    }catch(error){if(sequence===loadDataSequence.current){setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.");if(error instanceof ApiError&&error.status===401)setUser(null)}}
+    }catch(error){if(sequence===loadDataSequence.current){const message=error instanceof Error?error.message:"Erro ao carregar seus dados.";setDataError("Não foi possível atualizar os dados financeiros. Os valores exibidos podem estar desatualizados. "+message);if(error instanceof ApiError&&error.status===401)setUser(null)}}
     finally{if(sequence===loadDataSequence.current)setDataBusy(false)}
   },[reportingBasis,dashboardPeriod,loadAuxiliaryData]);
   useEffect(()=>{

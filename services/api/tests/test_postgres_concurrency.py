@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -1295,5 +1296,129 @@ def test_postgres_invoice_payment_and_transfer_reversal_serialize_on_invoice(
         assert bank_balance.status_code == 200
         expected_bank_balance = "380.00" if payment_response.status_code == 201 else "500.00"
         assert bank_balance.json()["balance"] == expected_bank_balance
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_reversing_one_partial_invoice_payment_preserves_other_payment(
+    postgres_test_runner,
+):
+    async def scenario(client, session_factory):
+        user = await register(client, "pg-invoice-partial-reversal@example.com")
+        headers = {"Authorization": f"Bearer {user['access_token']}"}
+        credit_account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Conta cartão", "account_type": "credit"},
+        )
+        card = await client.post(
+            "/api/v1/credit-cards",
+            headers=headers,
+            json={
+                "account_id": credit_account.json()["id"],
+                "name": "Cartão com pagamentos parciais",
+                "credit_limit": "5000.00",
+                "closing_day": 25,
+                "due_day": 5,
+                "timezone": "America/Sao_Paulo",
+            },
+        )
+        bank = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Conta corrente", "account_type": "checking", "opening_balance": "500.00"},
+        )
+        assert credit_account.status_code == card.status_code == bank.status_code == 201
+
+        purchase = await client.post(
+            f"/api/v1/credit-cards/{card.json()['id']}/purchases",
+            headers=headers,
+            json={
+                "description": "Compra com dois pagamentos parciais",
+                "amount": "120.00",
+                "installments_count": 1,
+                "purchased_at": datetime.now(UTC).isoformat(),
+                "idempotency_key": "pg-invoice-partial-reversal-purchase-001",
+            },
+        )
+        assert purchase.status_code == 201
+        invoices = await client.get(
+            f"/api/v1/credit-cards/{card.json()['id']}/invoices", headers=headers
+        )
+        assert invoices.status_code == 200
+        invoice = invoices.json()[0]
+        payment_path = (
+            f"/api/v1/credit-cards/{card.json()['id']}/invoices/{invoice['id']}/payments"
+        )
+
+        async def pay(amount, key):
+            return await client.post(
+                payment_path,
+                headers=headers,
+                json={
+                    "source_account_id": bank.json()["id"],
+                    "amount": amount,
+                    "paid_at": datetime.now(UTC).isoformat(),
+                    "idempotency_key": key,
+                },
+            )
+
+        first_payment = await pay("40.00", "pg-invoice-partial-first-001")
+        second_payment = await pay("30.00", "pg-invoice-partial-second-001")
+        assert first_payment.status_code == second_payment.status_code == 201
+        assert first_payment.json()["outstanding_amount"] == "80.00"
+        assert second_payment.json()["outstanding_amount"] == "50.00"
+        assert second_payment.json()["status"] == "partially_paid"
+
+        reversal = await client.post(
+            f"/api/v1/finance/transfers/{first_payment.json()['transfer_id']}/reverse",
+            headers=headers,
+            params={"idempotency_key": "pg-invoice-partial-first-reversal-001"},
+        )
+        assert reversal.status_code == 201
+
+        refreshed = await client.get(
+            f"/api/v1/credit-cards/{card.json()['id']}/invoices", headers=headers
+        )
+        assert refreshed.status_code == 200
+        invoice_after = next(row for row in refreshed.json() if row["id"] == invoice["id"])
+        assert invoice_after["total_amount"] == "120.00"
+        assert invoice_after["paid_amount"] == "30.00"
+        assert invoice_after["outstanding_amount"] == "90.00"
+        assert invoice_after["status"] == "partially_paid"
+
+        bank_balance = await client.get(
+            f"/api/v1/finance/accounts/{bank.json()['id']}/balance", headers=headers
+        )
+        credit_balance = await client.get(
+            f"/api/v1/finance/accounts/{credit_account.json()['id']}/balance",
+            headers=headers,
+        )
+        assert bank_balance.status_code == credit_balance.status_code == 200
+        assert bank_balance.json()["balance"] == "470.00"
+        assert credit_balance.json()["balance"] == "90.00"
+
+        transactions = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert transactions.status_code == 200
+        payment_rows = [
+            row for row in transactions.json()
+            if row.get("transfer_id") in {
+                first_payment.json()["transfer_id"],
+                second_payment.json()["transfer_id"],
+            }
+        ]
+        assert len(payment_rows) == 4
+        assert sum(
+            Decimal(row["amount"])
+            for row in payment_rows
+            if row["account_id"] == bank.json()["id"]
+            and row["transaction_type"] == "expense"
+        ) == Decimal("70.00")
+        assert sum(
+            Decimal(row["amount"])
+            for row in payment_rows
+            if row["account_id"] == credit_account.json()["id"]
+            and row["transaction_type"] == "income"
+        ) == Decimal("70.00")
 
     postgres_test_runner(scenario)

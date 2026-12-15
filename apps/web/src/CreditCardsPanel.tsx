@@ -5,8 +5,8 @@ import { money, request } from "./api";
 type Account = { id: string; name: string; account_type: string; currency: string };
 type Category = { id: string; name: string; category_type: string };
 type CreditCard = { id: string; account_id: string; name: string; credit_limit: string; closing_day: number; due_day: number; timezone: string };
-type Invoice = { id: string; credit_card_id: string; period_start: string; period_end: string; due_date: string; total_amount: string; paid_amount: string; outstanding_amount: string; status: "open"|"closed"|"partially_paid"|"paid"|"overdue" };
-type InvoiceLine = { id: string; purchase_id: string; installment_number: number; amount: string; description: string; purchased_at: string; category_id: string | null };
+type Invoice = { id: string; credit_card_id: string; period_start: string; period_end: string; due_date: string; total_amount: string; paid_amount: string; outstanding_amount: string; credit_amount: string; status: "open"|"closed"|"partially_paid"|"paid"|"overdue" };
+type InvoiceLine = { id: string; purchase_id: string; installment_number: number; amount: string; reversed_amount: string; net_amount: string; description: string; purchased_at: string; category_id: string | null };
 const dateText = (value: string) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
 
 export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts: Account[]; categories: Category[]; onRefresh: () => Promise<void> }) {
@@ -17,6 +17,7 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
   const [expandedInvoiceId,setExpandedInvoiceId]=useState("");
   const [invoiceLines,setInvoiceLines]=useState<Record<string,InvoiceLine[]>>({});
   const [busy,setBusy]=useState(false);
+  const [reversalBusyId,setReversalBusyId]=useState("");
   const [error,setError]=useState("");
   const [message,setMessage]=useState("");
   const [name,setName]=useState("");
@@ -95,6 +96,26 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
     }catch(e){setError(e instanceof Error?e.message:"Não foi possível registrar a compra.");}
     finally{setBusy(false);}
   }
+
+  async function reversePurchase(item:InvoiceLine){
+    if(!selectedId)return;
+    const confirmed=window.confirm(
+      "Estornar integralmente \""+item.description+"\"? O valor será creditado no cartão e os pagamentos bancários já feitos não serão desfeitos."
+    );
+    if(!confirmed)return;
+    setBusy(true);setReversalBusyId(item.purchase_id);setError("");setMessage("");
+    try{
+      await request(
+        "/credit-cards/"+selectedId+"/purchases/"+item.purchase_id+"/reverse?idempotency_key="+encodeURIComponent(crypto.randomUUID()),
+        {method:"POST",body:JSON.stringify({reason:"Estorno solicitado pelo usuário"})}
+      );
+      setMessage("Estorno registrado. O histórico original foi preservado e os créditos foram aplicados às faturas de origem.");
+      setInvoiceLines({});
+      try{await loadInvoices(selectedId);await onRefresh();}
+      catch{setError("O estorno foi registrado, mas a atualização dos saldos não terminou. Atualize os dados para conferir.");}
+    }catch(e){setError(e instanceof Error?e.message:"Não foi possível estornar a compra.");}
+    finally{setBusy(false);setReversalBusyId("");}
+  }
   async function payInvoice(event:FormEvent,invoice:Invoice){
     event.preventDefault();const source=paymentSources[invoice.id]||"";
     const amount=paymentAmounts[invoice.id]||invoice.outstanding_amount;
@@ -117,7 +138,8 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
     total:totals.total+(Number(invoice.total_amount)||0),
     paid:totals.paid+(Number(invoice.paid_amount)||0),
     outstanding:totals.outstanding+(Number(invoice.outstanding_amount)||0),
-  }),{total:0,paid:0,outstanding:0});
+    credit:totals.credit+(Number(invoice.credit_amount)||0),
+  }),{total:0,paid:0,outstanding:0,credit:0});
   const pendingInvoiceCount=invoices.filter(invoice=>Number(invoice.outstanding_amount)>0).length;
   const invoiceCurrency=selectedAccount?.currency||"BRL";
   const creditAccounts=accounts.filter(account=>account.account_type==="credit");
@@ -167,8 +189,8 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
         <div className="invoice-heading"><div><span className="eyebrow">VENCIMENTO</span><h3>{dateText(invoice.due_date)}</h3></div><span className={"invoice-status "+invoice.status}>{statusLabel[invoice.status]}</span></div>
         <p className="muted">Período: {dateText(invoice.period_start)} — {dateText(invoice.period_end)}</p>
         <button className="text-action invoice-details-toggle" type="button" onClick={()=>void toggleInvoiceDetails(invoice.id)}>{expandedInvoiceId===invoice.id?"Ocultar itens":"Ver itens da fatura"}</button>
-        {expandedInvoiceId===invoice.id&&<div className="invoice-lines">{(invoiceLines[invoice.id]||[]).map(item=><div className="invoice-line" key={item.id}><span>{item.description}<small>{item.installment_number}ª parcela · {dateText(item.purchased_at)}</small></span><strong>{money(item.amount)}</strong></div>)}</div>}
-        <div className="invoice-totals"><div><span>Total</span><strong>{money(invoice.total_amount)}</strong></div><div><span>Pago</span><strong>{money(invoice.paid_amount)}</strong></div><div><span>Pendente</span><strong>{money(invoice.outstanding_amount)}</strong></div></div>
+        {expandedInvoiceId===invoice.id&&<div className="invoice-lines">{(invoiceLines[invoice.id]||[]).map(item=><div className="invoice-line" key={item.id}><span>{item.description}<small>{item.installment_number}ª parcela · {dateText(item.purchased_at)}</small><small>{Number(item.reversed_amount)>0?"Crédito aplicado: "+money(item.reversed_amount)+" · Líquido: "+money(item.net_amount):"Valor original: "+money(item.amount)}</small></span><div className="invoice-line-actions"><strong>{money(item.net_amount)}</strong><button className="text-action" type="button" disabled={busy||Number(item.reversed_amount)>0} onClick={()=>void reversePurchase(item)}>{reversalBusyId===item.purchase_id?"Estornando…":Number(item.reversed_amount)>0?"Estornada":"Estornar compra"}</button></div></div>)}</div>}
+        <div className="invoice-totals"><div><span>Total líquido</span><strong>{money(invoice.total_amount)}</strong></div><div><span>Pago</span><strong>{money(invoice.paid_amount)}</strong></div><div><span>Pendente</span><strong>{money(invoice.outstanding_amount)}</strong></div>{Number(invoice.credit_amount)>0&&<div><span>Crédito da fatura</span><strong>{money(invoice.credit_amount)}</strong></div>}</div>
         {Number(invoice.outstanding_amount)>0&&<form className="invoice-payment-form" onSubmit={e=>void payInvoice(e,invoice)}>
           <label>Conta para pagamento<select required value={paymentSources[invoice.id]||""} onChange={e=>setPaymentSources(current=>({...current,[invoice.id]:e.target.value}))}><option value="">Selecione</option>{cashAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
           <label>Valor do pagamento<input inputMode="decimal" value={paymentAmounts[invoice.id]??invoice.outstanding_amount} onChange={e=>setPaymentAmounts(current=>({...current,[invoice.id]:e.target.value}))}/></label>

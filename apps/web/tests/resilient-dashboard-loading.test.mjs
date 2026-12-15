@@ -36,7 +36,8 @@ test("auxiliary session expiry returns the app to authentication instead of part
 });
 
 test("dashboard refresh preserves the currently applied server-side movement filters", () => {
-  assert.match(app, /new URLSearchParams\(activeTransactionFiltersRef\.current\)/);
+  assert.match(app, /buildMovementPageUrl\(activeTransactionFiltersRef\.current\)/);
+  assert.match(dashboardLoading, /new URLSearchParams\(filters\)/);
   assert.match(app, /setActiveTransactionFilters\(filters\)/);
   assert.match(app, /activeTransactionFiltersRef\.current=filters/);
 });

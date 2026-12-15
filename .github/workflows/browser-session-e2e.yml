@@ -110,6 +110,13 @@ jobs:
             API_URL=http://127.0.0.1:8000 \
             node apps/web/e2e/session.e2e.cjs
 
+      - name: Verify dashboard React loading, retry, filters, and session behavior
+        run: |
+          NODE_PATH=/tmp/sfi-playwright/node_modules \
+            FRONTEND_URL=http://127.0.0.1:4173 \
+            API_URL=http://127.0.0.1:8000 \
+            node apps/web/e2e/dashboard.e2e.cjs
+
       - name: Print API and web logs on failure
         if: failure()
         run: |

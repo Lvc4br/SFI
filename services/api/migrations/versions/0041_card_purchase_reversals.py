@@ -85,12 +85,12 @@ def upgrade() -> None:
         CREATE FUNCTION sfi_reject_card_purchase_reversal_mutation()
         RETURNS trigger
         LANGUAGE plpgsql
-        AS $
+        AS $function$
         BEGIN
             RAISE EXCEPTION 'Card purchase reversal history is immutable'
                 USING ERRCODE = '55000';
         END;
-        $
+        $function$
     """)
     op.execute("""
         CREATE TRIGGER trg_cc_purchase_reversals_immutable

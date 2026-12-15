@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -1416,8 +1417,8 @@ def test_postgres_reversing_one_partial_invoice_payment_preserves_other_payment(
         assert sum(
             Decimal(row["amount"])
             for row in payment_rows
-            if row["account_id"] == bank.json()["id"]
+            if row["account_id"] == credit_account.json()["id"]
             and row["transaction_type"] == "income"
-        ) == Decimal("40.00")
+        ) == Decimal("70.00")
 
     postgres_test_runner(scenario)

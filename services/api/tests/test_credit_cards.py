@@ -455,3 +455,152 @@ def test_card_purchase_reversal_isolated_between_users(test_client):
         json={"reason": "Tentativa externa"},
     )
     assert denied.status_code == 404
+
+
+
+def test_card_purchase_reversal_of_open_unpaid_invoice_closes_obligation(test_client):
+    headers = _register(test_client, "card-reversal-open@example.com")
+    _, card = _create_card(test_client, headers)
+    purchase = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra em fatura aberta",
+            "amount": "85.00",
+            "installments_count": 1,
+            "purchased_at": "2026-12-15T12:00:00-03:00",
+            "idempotency_key": "card-reversal-open-purchase-001",
+        },
+    )
+    assert purchase.status_code == 201
+
+    invoices = test_client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers,
+    )
+    invoice = invoices.json()[0]
+    assert invoice["status"] == "open"
+    assert invoice["outstanding_amount"] == "85.00"
+
+    reversal = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-open-request-001"},
+        json={"reason": "Cancelamento antes do fechamento"},
+    )
+    assert reversal.status_code == 201
+    refreshed = test_client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers,
+    )
+    updated = next(item for item in refreshed.json() if item["id"] == invoice["id"])
+    assert updated["total_amount"] == "0.00"
+    assert updated["paid_amount"] == "0.00"
+    assert updated["outstanding_amount"] == "0.00"
+    assert updated["credit_amount"] == "0.00"
+    assert updated["status"] == "paid"
+
+
+def test_card_purchase_reversal_of_fully_paid_invoice_preserves_payment_and_creates_credit(test_client):
+    headers = _register(test_client, "card-reversal-paid@example.com")
+    credit_account, card = _create_card(test_client, headers)
+    bank = test_client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta corrente", "account_type": "checking", "opening_balance": "500.00"},
+    )
+    assert bank.status_code == 201
+    purchase = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra já quitada",
+            "amount": "95.00",
+            "installments_count": 1,
+            "purchased_at": "2026-11-20T12:00:00-03:00",
+            "idempotency_key": "card-reversal-paid-purchase-001",
+        },
+    )
+    assert purchase.status_code == 201
+    invoice = test_client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers,
+    ).json()[0]
+    payment = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/payments",
+        headers=headers,
+        json={
+            "source_account_id": bank.json()["id"],
+            "amount": "95.00",
+            "paid_at": "2026-11-25T12:00:00-03:00",
+            "idempotency_key": "card-reversal-paid-payment-001",
+        },
+    )
+    assert payment.status_code == 201
+
+    reversal = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-paid-request-001"},
+        json={"reason": "Estabelecimento devolveu o valor"},
+    )
+    assert reversal.status_code == 201
+    updated = next(
+        item for item in test_client.get(
+            f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers,
+        ).json()
+        if item["id"] == invoice["id"]
+    )
+    assert updated["total_amount"] == "0.00"
+    assert updated["paid_amount"] == "95.00"
+    assert updated["outstanding_amount"] == "0.00"
+    assert updated["credit_amount"] == "95.00"
+    assert updated["status"] == "paid"
+
+    bank_balance = test_client.get(
+        f"/api/v1/finance/accounts/{bank.json()['id']}/balance", headers=headers,
+    )
+    card_balance = test_client.get(
+        f"/api/v1/finance/accounts/{credit_account['id']}/balance", headers=headers,
+    )
+    assert bank_balance.status_code == card_balance.status_code == 200
+    assert bank_balance.json()["balance"] == "405.00"
+    assert card_balance.json()["balance"] == "-95.00"
+
+
+def test_card_purchase_reversal_allocates_each_installment_to_its_original_invoice(test_client):
+    headers = _register(test_client, "card-reversal-installments@example.com")
+    _, card = _create_card(test_client, headers)
+    purchase = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra parcelada em três ciclos",
+            "amount": "100.00",
+            "installments_count": 3,
+            "purchased_at": "2026-11-20T12:00:00-03:00",
+            "idempotency_key": "card-reversal-installments-purchase-001",
+        },
+    )
+    assert purchase.status_code == 201
+
+    reversal = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-installments-request-001"},
+        json={"reason": "Cancelamento da compra parcelada"},
+    )
+    assert reversal.status_code == 201
+    allocations = reversal.json()["allocations"]
+    assert len(allocations) == 3
+    assert sum(Decimal(item["amount"]) for item in allocations) == Decimal("100.00")
+    assert len({item["invoice_id"] for item in allocations}) == 3
+
+    invoices = test_client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers,
+    )
+    assert invoices.status_code == 200
+    original_invoices = [
+        item for item in invoices.json()
+        if item["id"] in {allocation["invoice_id"] for allocation in allocations}
+    ]
+    assert len(original_invoices) == 3
+    assert all(item["total_amount"] == "0.00" for item in original_invoices)
+    assert all(item["outstanding_amount"] == "0.00" for item in original_invoices)

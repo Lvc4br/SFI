@@ -332,7 +332,7 @@ def test_credit_card_available_limit_includes_opening_balance(test_client):
 
 def test_card_purchase_reversal_creates_credit_without_reversing_bank_payment(test_client):
     headers = _register(test_client, "card-purchase-reversal@example.com")
-    _, card = _create_card(test_client, headers)
+    credit_account, card = _create_card(test_client, headers)
     bank = test_client.post(
         "/api/v1/finance/accounts",
         headers=headers,
@@ -398,6 +398,15 @@ def test_card_purchase_reversal_creates_credit_without_reversing_bank_payment(te
     assert transactions.status_code == 200
     assert len([item for item in transactions.json() if item["description"] == "Compra a devolver"]) == 1
     assert len([item for item in transactions.json() if "Estorno de compra no cartão" in item["description"]]) == 1
+    bank_balance = test_client.get(
+        f"/api/v1/finance/accounts/{bank.json()['id']}/balance", headers=headers,
+    )
+    card_balance = test_client.get(
+        f"/api/v1/finance/accounts/{credit_account['id']}/balance", headers=headers,
+    )
+    assert bank_balance.status_code == card_balance.status_code == 200
+    assert bank_balance.json()["balance"] == "960.00"
+    assert card_balance.json()["balance"] == "40.00"
 
     retry = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",

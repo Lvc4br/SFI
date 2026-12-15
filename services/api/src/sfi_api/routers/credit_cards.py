@@ -19,6 +19,8 @@ from sfi_api.models.finance import (
     CreditCardInvoice,
     CreditCardInvoicePayment,
     CreditCardPurchase,
+    CreditCardPurchaseReversal,
+    CreditCardPurchaseReversalAllocation,
     Transaction,
     Transfer,
 )
@@ -31,6 +33,9 @@ from sfi_api.schemas.credit_cards import (
     CreditCardInvoiceResponse,
     CreditCardPurchaseCreate,
     CreditCardPurchaseResponse,
+    CreditCardPurchaseReversalCreate,
+    CreditCardPurchaseReversalResponse,
+    CreditCardPurchaseReversalAllocationResponse,
     CreditCardResponse,
 )
 
@@ -92,18 +97,25 @@ async def _get_or_create_invoice(session: AsyncSession, user_id, card: CreditCar
 
 
 async def _invoice_totals(session: AsyncSession, user_id, invoice: CreditCardInvoice):
-    total = await session.scalar(select(func.coalesce(func.sum(CreditCardInstallment.amount), 0)).where(
+    gross_total = await session.scalar(select(func.coalesce(func.sum(CreditCardInstallment.amount), 0)).where(
         CreditCardInstallment.user_id == user_id,
         CreditCardInstallment.invoice_id == invoice.id,
+    ))
+    reversed_total = await session.scalar(select(func.coalesce(func.sum(CreditCardPurchaseReversalAllocation.amount), 0)).where(
+        CreditCardPurchaseReversalAllocation.user_id == user_id,
+        CreditCardPurchaseReversalAllocation.invoice_id == invoice.id,
     ))
     paid = await session.scalar(select(func.coalesce(func.sum(CreditCardInvoicePayment.amount), 0)).where(
         CreditCardInvoicePayment.user_id == user_id,
         CreditCardInvoicePayment.invoice_id == invoice.id,
         CreditCardInvoicePayment.reversed_at.is_(None),
     ))
-    total_amount = Decimal(total or 0).quantize(CENT)
+    gross_amount = Decimal(gross_total or 0).quantize(CENT)
+    reversal_amount = Decimal(reversed_total or 0).quantize(CENT)
+    total_amount = max(gross_amount - reversal_amount, Decimal("0.00")).quantize(CENT)
     paid_amount = Decimal(paid or 0).quantize(CENT)
     outstanding = max(total_amount - paid_amount, Decimal("0.00")).quantize(CENT)
+    credit_amount = max(paid_amount - total_amount, Decimal("0.00")).quantize(CENT)
     now = datetime.now(UTC)
     if outstanding == 0 and total_amount > 0:
         invoice_status = "paid"
@@ -115,19 +127,18 @@ async def _invoice_totals(session: AsyncSession, user_id, invoice: CreditCardInv
         invoice_status = "open"
     else:
         invoice_status = "closed"
-    return total_amount, paid_amount, outstanding, invoice_status
+    return total_amount, paid_amount, outstanding, credit_amount, invoice_status
 
 
 def _invoice_response(invoice, totals):
-    total, paid, outstanding, invoice_status = totals
+    total, paid, outstanding, credit, invoice_status = totals
     return CreditCardInvoiceResponse(
         id=invoice.id, credit_card_id=invoice.credit_card_id,
         period_start=invoice.period_start, period_end=invoice.period_end,
         due_date=invoice.due_date, closed_at=invoice.closed_at,
         total_amount=total, paid_amount=paid,
-        outstanding_amount=outstanding, status=invoice_status,
+        outstanding_amount=outstanding, credit_amount=credit, status=invoice_status,
     )
-
 
 @router.post("", response_model=CreditCardResponse, status_code=status.HTTP_201_CREATED)
 async def create_credit_card(

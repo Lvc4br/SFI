@@ -289,3 +289,25 @@ A apresentação é responsiva e mantém os contextos separados: orçamento segu
 - The change is presentation/navigation only: it does not alter financial calculations, API contracts, persistence, or account data.
 - A focused contract test protects the mobile navigation split and safe-area styling.
 - Validation still required: Web build, unit tests, browser E2E, visual review at narrow/mobile/tablet/desktop widths, keyboard-only operation, screen-reader announcement, dark theme contrast, and WebView2 rendering. No claim of visual parity or superiority over banking apps is made before those checks.
+
+
+## Implementation record — Fintech Experience iteration 2
+
+### Dashboard: action hierarchy and truthful states
+
+- Added a compact quick-action layer for new expenses, new income and account-to-account transfers. Transfers remain disabled until at least two non-credit accounts exist; the action opens the existing confirmation form and does not execute silently.
+- Dashboard balances and period metrics now render an em dash until the summary API has supplied data. This avoids presenting a transient loading state as a genuine zero balance or zero activity.
+- Added a first-budget guidance panel only after the summary has loaded and the selected period has no budgets. The action routes to the existing budget form when categories exist, or to category creation otherwise.
+- The new empty-state panel is responsive and has a dedicated dark-theme treatment. No new API, dependency, financial calculation, persistence rule or data mutation was introduced.
+
+### Product/design audit — next gates
+
+1. **Dashboard comprehension:** validate that users can distinguish current account balance, selected-period cash flow, and 30-day forecast without reading explanatory footnotes. These are different time horizons and must never be visually merged.
+2. **Currency integrity:** the headline balance and spending breakdown currently emphasize BRL, while forecast and budget panels group by currency. The interface must make this scope explicit and provide a multi-currency account view before any global-total claim.
+3. **Loading and failure:** verify first load, slow network, partial API failure, retry, empty accounts, empty categories, empty budgets, and no recurring commitments. Never substitute zero for unknown data.
+4. **Responsive behavior:** inspect 320/360/390 px phones, tablet widths, desktop and Windows WebView2. Check overflow, sticky navigation, safe areas, dialogs and long currency values.
+5. **Accessibility:** keyboard order, visible focus, menu dismissal, screen-reader labels, progress semantics, contrast in both themes, and reduced-motion behavior.
+6. **Trust and financial safety:** keep forecast values labelled as estimates; keep transfers distinct from income/expense; require explicit confirmation for every write; never use fabricated sample figures in production views.
+7. **Release readiness:** run web build/typecheck, all unit tests and browser E2E on the PR head; perform authenticated manual QA against isolated test data; separately validate API, desktop packaging/signing, backup/restore and operational monitoring.
+
+The quick-action and empty-budget changes are implementation work, not a claim that the dashboard has passed visual QA or is ready for release.

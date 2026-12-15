@@ -224,6 +224,10 @@ button,a{touch-action:manipulation}
 .invoice-line span{display:grid;gap:4px}
 .invoice-line small{color:var(--muted);font-size:10px}
 .invoice-line strong{white-space:nowrap}
+.invoice-line-actions{display:grid;justify-items:end;gap:6px;flex:0 0 auto}
+.invoice-line-actions .text-action{font-size:11px;white-space:nowrap}
+.invoice-line-actions .text-action:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:480px){.invoice-line{align-items:flex-start}.invoice-line-actions{max-width:116px}.invoice-line-actions .text-action{white-space:normal;text-align:right}}
 
 
 .wealth-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}

@@ -296,7 +296,12 @@ async def reverse_card_purchase(
         CreditCardPurchaseReversal.idempotency_key == idempotency_key,
     ))
     if duplicate is not None:
-        if duplicate.purchase_id != purchase_id or duplicate.reason != payload.reason:
+        duplicate_purchase = await session.scalar(select(CreditCardPurchase).where(
+            CreditCardPurchase.id == duplicate.purchase_id,
+            CreditCardPurchase.credit_card_id == card.id,
+            CreditCardPurchase.user_id == user.id,
+        ))
+        if duplicate.purchase_id != purchase_id or duplicate_purchase is None or duplicate.reason != payload.reason:
             raise HTTPException(status_code=409, detail="Chave de idempotência já utilizada com outros dados.")
         rows = (await session.execute(
             select(CreditCardPurchaseReversalAllocation, CreditCardInstallment)

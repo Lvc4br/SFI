@@ -70,3 +70,11 @@ export function handleAuxiliaryDashboardError(error, isCurrent, { setAuxiliaryDa
     setUser(null);
   }
 }
+
+/** Build the first-page URL using the last successfully applied movement filters. */
+export function buildMovementPageUrl(filters, { limit = 200, offset = 0 } = {}) {
+  const params = new URLSearchParams(filters);
+  params.set("limit", String(limit));
+  params.set("offset", String(offset));
+  return "/finance/transactions/page?" + params.toString();
+}

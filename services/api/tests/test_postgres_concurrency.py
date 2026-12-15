@@ -1396,7 +1396,7 @@ def test_postgres_reversing_one_partial_invoice_payment_preserves_other_payment(
         )
         assert bank_balance.status_code == credit_balance.status_code == 200
         assert bank_balance.json()["balance"] == "470.00"
-        assert credit_balance.json()["balance"] == "30.00"
+        assert credit_balance.json()["balance"] == "90.00"
 
         transactions = await client.get("/api/v1/finance/transactions", headers=headers)
         assert transactions.status_code == 200

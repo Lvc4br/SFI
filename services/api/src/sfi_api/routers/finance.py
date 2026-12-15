@@ -451,7 +451,7 @@ async def import_transactions_csv(
                     str(payload.account_id),
                     str(payload.category_id or ""),
                     payload.transaction_type,
-                    format(payload.amount, "f"),
+                    format(payload.amount.quantize(Decimal("0.01")), "f"),
                     payload.description,
                     payload.occurred_at.isoformat(),
                 ],
@@ -462,6 +462,17 @@ async def import_transactions_csv(
             canonical_occurrences[canonical] = occurrence + 1
             key = hashlib.sha256(
                 f"{user.id}:{canonical}:{occurrence}".encode()
+            ).hexdigest()
+            legacy_canonical = "|".join((
+                str(account_id),
+                str(category_id or ""),
+                row["transaction_type"].lower(),
+                raw_amount,
+                row["description"],
+                row["occurred_at"],
+            ))
+            legacy_key = hashlib.sha256(
+                f"{user.id}:{row_number}:{legacy_canonical}".encode()
             ).hexdigest()
             payload = payload.model_copy(update={"idempotency_key": key})
         except (KeyError, ValueError, TypeError, ValidationError):
@@ -508,7 +519,7 @@ async def import_transactions_csv(
         existing = await session.scalar(
             select(Transaction).where(
                 Transaction.user_id == user.id,
-                Transaction.idempotency_key == payload.idempotency_key,
+                Transaction.idempotency_key.in_([payload.idempotency_key, legacy_key]),
             )
         )
         if existing is not None:

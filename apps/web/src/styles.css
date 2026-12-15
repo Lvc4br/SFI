@@ -1269,3 +1269,12 @@ button,input,select,textarea{font-family:inherit}
 .credit-card-overview article>strong{font-size:clamp(1.25rem,2vw,1.8rem);font-variant-numeric:tabular-nums;letter-spacing:-.035em;overflow-wrap:anywhere}
 .credit-card-overview article>small{color:var(--muted);line-height:1.45}
 @media(max-width:700px){.credit-card-overview{grid-template-columns:1fr;gap:10px}.credit-card-overview article{padding:16px}}
+
+
+/* Final mobile navigation contract: five fixed destinations, no horizontal tab strip. */
+@media(max-width:700px){
+  .main-area{padding-bottom:94px}
+  .mobile-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;overflow:visible;overscroll-behavior:auto;scroll-snap-type:none;padding:7px 8px max(8px,env(safe-area-inset-bottom))}
+  .mobile-nav-item{width:100%;min-width:0;flex:initial;min-height:54px}
+  .mobile-nav-item small{max-width:100%;white-space:normal;text-align:center;line-height:1.05;overflow-wrap:anywhere}
+}

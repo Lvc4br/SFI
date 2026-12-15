@@ -78,3 +78,14 @@ test("dashboard previews upcoming recurring commitments with an explicit estimat
   assert.match(styles, /\.upcoming-preview\{/);
   assert.match(styles, /@media\(max-width:640px\)\{\.upcoming-preview/);
 });
+
+
+test("final mobile navigation cascade keeps all five destinations visible without horizontal scrolling", () => {
+  const finalRule = styles.lastIndexOf("/* Final mobile navigation contract:");
+  assert.ok(finalRule >= 0);
+  const mobileRule = styles.slice(finalRule);
+  assert.match(mobileRule, /\.mobile-nav\{display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
+  assert.match(mobileRule, /overflow:visible/);
+  assert.match(mobileRule, /\.mobile-nav-item\{width:100%;min-width:0;flex:initial/);
+  assert.match(mobileRule, /white-space:normal/);
+});

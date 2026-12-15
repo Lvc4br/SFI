@@ -2,7 +2,6 @@ const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 
 const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
-const apiUrl = process.env.API_URL || "http://127.0.0.1:8000";
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
@@ -16,7 +15,7 @@ const apiUrl = process.env.API_URL || "http://127.0.0.1:8000";
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
-    const path = url.pathname.replace(/^\\/api\\/v1/, "");
+    const path = url.pathname.replace(/^\/api\/v1/, "");
     const method = request.method();
     const json = (status, body) => route.fulfill({
       status,

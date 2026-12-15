@@ -6,6 +6,7 @@ import {
   handleAuxiliaryDashboardError,
   handleCoreDashboardError,
   requestMovementPage,
+  buildMovementPageUrl,
 } from "../src/dashboard-loading.js";
 
 function deferred() {

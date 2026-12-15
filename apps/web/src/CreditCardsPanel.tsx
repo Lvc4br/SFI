@@ -72,7 +72,7 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
         closing_day:Number(closingDay),due_day:Number(dueDay),
         timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"America/Sao_Paulo",
       })});
-      setName("");setLimit("");setMessage("Cartão cadastrado.");setSelectedId(created.id);
+      setName("");setLimit("");setMessage("Cartão cadastrado.");setInvoices([]);setExpandedInvoiceId("");setInvoiceLoading(true);setSelectedId(created.id);
       try{await loadCards();setSelectedId(created.id);}
       catch{setError("O cartão foi cadastrado, mas a lista não pôde ser atualizada. Atualize a área de cartões.");}
     }catch(e){setError(e instanceof Error?e.message:"Não foi possível cadastrar o cartão.");}
@@ -141,7 +141,7 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
       </article>
       <article className="feature-card"><span className="eyebrow">SEUS CARTÕES</span><h3>Cartões cadastrados</h3>
         {cards.length===0?<p>Nenhum cartão cadastrado. Vincule uma conta de crédito para começar.</p>:
-        <div className="credit-card-selector">{cards.map(card=><button type="button" key={card.id} className={selectedId===card.id?"credit-card-option selected":"credit-card-option"} onClick={()=>setSelectedId(card.id)}><span>{card.name}</span><strong>{money(card.credit_limit)}</strong><small>Fecha dia {card.closing_day} · Vence dia {card.due_day}</small></button>)}</div>}
+        <div className="credit-card-selector">{cards.map(card=><button type="button" key={card.id} className={selectedId===card.id?"credit-card-option selected":"credit-card-option"} onClick={()=>{setInvoices([]);setExpandedInvoiceId("");setError("");setInvoiceLoading(true);setSelectedId(card.id)}}><span>{card.name}</span><strong>{money(card.credit_limit)}</strong><small>Fecha dia {card.closing_day} · Vence dia {card.due_day}</small></button>)}</div>}
       </article>
     </div>
     {selected&&<>

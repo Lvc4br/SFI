@@ -115,6 +115,10 @@ async function refreshAccessToken(): Promise<boolean> {
   return refreshInFlight;
 }
 
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) { super(message); this.name = "ApiError"; }
+}
+
 export async function request<T>(path: string, options: RequestInit = {}, authenticated = true): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase();
   const unsafe = !["GET", "HEAD", "OPTIONS"].includes(method);
@@ -146,7 +150,7 @@ export async function request<T>(path: string, options: RequestInit = {}, authen
       const body = await response.json();
       message = typeof body.detail === "string" ? body.detail : message;
     } catch {}
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
   if (response.status === 204) return undefined as T;
   return await response.json() as T;

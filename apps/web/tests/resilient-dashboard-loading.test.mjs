@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+const api = await readFile(new URL("../src/api.ts", import.meta.url), "utf8");
+
+test("dashboard core loading is independent from shopping lists and catalog", () => {
+  const loader = app.slice(app.indexOf("const loadAuxiliaryData"), app.indexOf("useEffect(()=>{\n    request<User>"));
+  const corePromise = loader.slice(loader.indexOf("const [s,ps,t,a,c,b,r,f,tr]"), loader.indexOf("]);"));
+  assert.doesNotMatch(corePromise, /shopping-lists|catalog\/products/);
+  assert.match(loader, /request<ShoppingList\[]>\("\/planning\/shopping-lists"\)/);
+  assert.match(loader, /request<CatalogProduct\[]>\("\/catalog\/products\?limit=100"\)/);
+  assert.match(loader, /auxiliaryDataSequence/);
+});
+
+test("financial values are explicitly marked potentially stale when core refresh fails", () => {
+  assert.match(app, /Os valores exibidos podem estar desatualizados/);
+});
+
+test("auxiliary loading has independent retry, loading and error states", () => {
+  assert.match(app, /auxiliaryDataBusy/);
+  assert.match(app, /auxiliaryDataError/);
+  assert.match(app, /podem estar desatualizados/);
+  assert.match(app, /onClick=\{\(\)=>void loadAuxiliaryData\(\)\}/);
+});
+
+test("auxiliary session expiry returns the app to authentication instead of partial success", () => {
+  assert.match(api, /export class ApiError extends Error/);
+  assert.match(api, /throw new ApiError\(message, response\.status\)/);
+  assert.match(app, /error instanceof ApiError&&error\.status===401/);
+  assert.match(app, /setUser\(null\)/);
+});
+
+test("dashboard refresh preserves the currently applied server-side movement filters", () => {
+  assert.match(app, /new URLSearchParams\(activeTransactionFiltersRef\.current\)/);
+  assert.match(app, /setActiveTransactionFilters\(filters\)/);
+  assert.match(app, /activeTransactionFiltersRef\.current=filters/);
+});

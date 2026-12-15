@@ -46,3 +46,5 @@ export function handleAuxiliaryDashboardError(
     setUser: (user: null) => void;
   },
 ): void;
+
+export function buildMovementPageUrl(filters: string, options?: { limit?: number; offset?: number }): string;

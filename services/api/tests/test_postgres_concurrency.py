@@ -1121,3 +1121,65 @@ def test_postgres_rate_limit_cleanup_removes_expired_buckets(
             assert buckets[0].key_hash != expired_hash
 
     postgres_test_runner(scenario)
+
+def test_postgres_concurrent_transfer_creation_with_same_key_is_atomic_and_idempotent(
+    postgres_test_runner,
+):
+    async def scenario(client, session_factory):
+        user = await register(client, "pg-transfer-create-idempotent@example.com")
+        headers = {"Authorization": f"Bearer {user['access_token']}"}
+        source = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Origem", "account_type": "checking", "opening_balance": "500.00"},
+        )
+        destination = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Destino", "account_type": "savings"},
+        )
+        assert source.status_code == destination.status_code == 201
+        payload = {
+            "source_account_id": source.json()["id"],
+            "destination_account_id": destination.json()["id"],
+            "amount": "125.75",
+            "description": "Transferência concorrente idempotente",
+            "occurred_at": "2026-12-15T12:00:00+00:00",
+            "idempotency_key": "pg-transfer-create-same-key-001",
+        }
+
+        responses = await asyncio.gather(
+            client.post("/api/v1/finance/transfers", headers=headers, json=payload),
+            client.post("/api/v1/finance/transfers", headers=headers, json=payload),
+        )
+        assert sorted(response.status_code for response in responses) == [200, 201], [
+            response.status_code for response in responses
+        ]
+        transfer_ids = {response.json()["id"] for response in responses}
+        assert len(transfer_ids) == 1
+
+        transactions = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert transactions.status_code == 200
+        transfer_rows = [
+            row for row in transactions.json()
+            if row.get("transfer_id") in transfer_ids
+        ]
+        assert len(transfer_rows) == 2
+        assert {row["transaction_type"] for row in transfer_rows} == {"expense", "income"}
+        assert {row["amount"] for row in transfer_rows} == {"125.75"}
+        assert {row["currency"] for row in transfer_rows} == {"BRL"}
+        assert {row["account_id"] for row in transfer_rows} == {
+            source.json()["id"],
+            destination.json()["id"],
+        }
+
+        source_balance = await client.get(
+            f"/api/v1/finance/accounts/{source.json()['id']}/balance", headers=headers
+        )
+        destination_balance = await client.get(
+            f"/api/v1/finance/accounts/{destination.json()['id']}/balance", headers=headers
+        )
+        assert source_balance.json()["balance"] == "374.25"
+        assert destination_balance.json()["balance"] == "125.75"
+
+    postgres_test_runner(scenario)

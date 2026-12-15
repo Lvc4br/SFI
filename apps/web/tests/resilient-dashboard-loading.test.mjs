@@ -4,13 +4,15 @@ import { readFile } from "node:fs/promises";
 
 const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
 const api = await readFile(new URL("../src/api.ts", import.meta.url), "utf8");
+const dashboardLoading = await readFile(new URL("../src/dashboard-loading.js", import.meta.url), "utf8");
 
 test("dashboard core loading is independent from shopping lists and catalog", () => {
   const loader = app.slice(app.indexOf("const loadAuxiliaryData"), app.indexOf("useEffect(()=>{\n    request<User>"));
   const corePromise = loader.slice(loader.indexOf("const [s,ps,t,a,c,b,r,f,tr]"), loader.indexOf("]);"));
   assert.doesNotMatch(corePromise, /shopping-lists|catalog\/products/);
-  assert.match(loader, /request<ShoppingList\[]>\("\/planning\/shopping-lists"\)/);
-  assert.match(loader, /request<CatalogProduct\[]>\("\/catalog\/products\?limit=100"\)/);
+  assert.match(loader, /loadAuxiliaryDashboardResources<ShoppingList\[\],CatalogProduct\[\]>\(request\)/);
+  assert.match(dashboardLoading, /request\("\/planning\/shopping-lists"\)/);
+  assert.match(dashboardLoading, /request\("\/catalog\/products\?limit=100"\)/);
   assert.match(loader, /auxiliaryDataSequence/);
 });
 

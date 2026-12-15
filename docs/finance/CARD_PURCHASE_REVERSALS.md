@@ -40,7 +40,7 @@ A implementação deverá introduzir registros append-only, com ownership compos
 - crédito remanescente de cartão derivado de alocações sobre parcelas já pagas ou saldo não absorvido por obrigações abertas.
 
 Invariantes:
-- soma das alocações + crédito remanescente = valor do estorno;
+- soma das alocações por parcela = valor do estorno; o crédito remanescente é uma parcela dessas alocações cuja obrigação já foi paga ou não pode mais ser absorvida por faturas abertas, portanto não deve ser somado novamente ao total alocado;
 - soma dos estornos de uma compra nunca excede o valor original; no contrato integral, no máximo um estorno por compra;
 - uma parcela não pode receber alocação superior ao valor original ainda não estornado;
 - total líquido de fatura = soma das parcelas - créditos alocados às parcelas;

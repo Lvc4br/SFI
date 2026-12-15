@@ -21,15 +21,15 @@ O estorno de compra é um **crédito do estabelecimento no cartão**, não um es
 2. O estorno integral é registrado uma única vez, ligado à compra original e com motivo/data/chave de idempotência.
 3. Cada parcela recebe um ajuste de crédito separado, vinculado à parcela e à fatura originais. O ajuste tem valor positivo e reduz o total líquido devido daquela fatura.
 4. Pagamentos já realizados permanecem como fatos históricos. O estorno não reverte transferências de pagamento, pois isso retiraria dinheiro da conta bancária e duplicaria a compensação.
-5. Se uma fatura tiver sido paga antes do crédito, a diferença entre pagamentos efetivos e total líquido devido vira **crédito do cartão**. Ela deve ser carregada como crédito disponível para compensar faturas futuras, sem criar receita em conta bancária.
-6. Se houver parcelas futuras não pagas, o crédito reduz essas obrigações nas faturas originais. Se o crédito superar o saldo pendente agregado, o excedente fica como crédito disponível do cartão.
+5. Se uma fatura tiver sido paga antes do crédito, a diferença entre pagamentos efetivos e total líquido devido aparece como `credit_amount` naquela fatura. Nesta primeira entrega, esse crédito é informativo e permanece vinculado à fatura original; não é automaticamente transferido para faturas futuras nem tratado como saldo bancário. Um mecanismo de crédito transportável entre ciclos exige um ledger próprio e ficará fora deste primeiro endpoint.
+6. Se houver parcelas futuras não pagas, o crédito reduz essas obrigações nas faturas originais. Se o crédito reduzir o total líquido abaixo dos pagamentos já realizados, o excedente é exibido em `credit_amount` na fatura afetada.
 7. O estorno é integral na V1 deste fluxo. Estorno parcial/reembolso parcial fica fora do contrato inicial e exige alocação explícita por valor.
 
 ### Exemplos
 
 - Compra de R$ 120,00, fatura ainda aberta e sem pagamento: crédito de R$ 120,00 reduz o total líquido da fatura a zero.
 - Compra de R$ 120,00 em três parcelas, primeira fatura paga e duas futuras abertas: o crédito é alocado às três parcelas originais. A parcela já paga gera crédito do cartão; as futuras deixam de compor o valor devido.
-- Compra de R$ 120,00 com fatura integralmente paga: o pagamento original permanece. O crédito de R$ 120,00 fica disponível no cartão e compensa faturas posteriores.
+- Compra de R$ 120,00 com fatura integralmente paga: o pagamento original permanece. A fatura passa a exibir `credit_amount` de R$ 120,00; não há compensação automática em ciclos posteriores nesta primeira entrega.
 - Compra parcelada em que parte das parcelas já foi paga: o crédito de cada parcela paga compõe crédito disponível; parcelas ainda não pagas são compensadas na respectiva fatura. Nenhum pagamento bancário é apagado ou revertido.
 
 ## 3. Registros e invariantes necessários
@@ -89,7 +89,7 @@ O endpoint genérico `/finance/transactions/{id}/reverse` continuará recusando 
 1. Migração aditiva para cabeçalho/alocações de estorno e índices/restrições compostas de ownership.
 2. Cálculo centralizado de total líquido, pago, pendente e crédito da fatura; atualizar respostas e linhas da fatura sem quebrar clientes atuais.
 3. Endpoint transacional com bloqueios estáveis e idempotência PostgreSQL.
-4. Testes PostgreSQL: compra à vista e parcelada; faturas aberta/fechada/parcial/paga; parcelas em múltiplas faturas; crédito futuro; retry igual e chave divergente; dois estornos concorrentes; estorno concorrente com pagamento; estorno concorrente com reversão de pagamento; ownership e histórico inconsistente.
+4. Testes PostgreSQL: compra à vista e parcelada; faturas aberta/fechada/parcial/paga; parcelas em múltiplas faturas; crédito excedente por fatura; retry igual e chave divergente; dois estornos concorrentes; estorno concorrente com pagamento; estorno concorrente com reversão de pagamento; ownership e histórico inconsistente.
 5. Verificar que saldo da conta de crédito é reduzido pelo crédito do estorno uma única vez e que conta bancária não recebe crédito artificial.
 6. Atualizar documentação/API e depois integrar UX Web para ação de estorno, confirmação e histórico.
 

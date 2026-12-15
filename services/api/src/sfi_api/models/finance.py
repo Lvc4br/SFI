@@ -326,3 +326,72 @@ class CreditCardInvoicePayment(Base):
     paid_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     reversed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class CreditCardPurchaseReversal(Base):
+    __tablename__ = "credit_card_purchase_reversals"
+    __table_args__ = (
+        UniqueConstraint("id", "user_id", name="uq_cc_purchase_reversals_id_user"),
+        UniqueConstraint("user_id", "purchase_id", name="uq_cc_purchase_reversal_purchase"),
+        UniqueConstraint("user_id", "idempotency_key", name="uq_cc_purchase_reversal_idempotency"),
+        ForeignKeyConstraint(
+            ["purchase_id", "user_id"],
+            ["credit_card_purchases.id", "credit_card_purchases.user_id"],
+            name="fk_cc_purchase_reversals_purchase_owner", ondelete="RESTRICT",
+        ),
+        CheckConstraint("amount > 0", name="ck_cc_purchase_reversal_amount"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    purchase_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    reversed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class CreditCardPurchaseReversalAllocation(Base):
+    __tablename__ = "credit_card_purchase_reversal_allocations"
+    __table_args__ = (
+        UniqueConstraint("id", "user_id", name="uq_cc_purchase_reversal_alloc_id_user"),
+        UniqueConstraint(
+            "user_id", "reversal_id", "installment_id",
+            name="uq_cc_purchase_reversal_alloc_installment",
+        ),
+        ForeignKeyConstraint(
+            ["reversal_id", "user_id"],
+            ["credit_card_purchase_reversals.id", "credit_card_purchase_reversals.user_id"],
+            name="fk_cc_purchase_reversal_alloc_reversal_owner", ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["installment_id", "user_id"],
+            ["credit_card_installments.id", "credit_card_installments.user_id"],
+            name="fk_cc_purchase_reversal_alloc_installment_owner", ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["invoice_id", "user_id"],
+            ["credit_card_invoices.id", "credit_card_invoices.user_id"],
+            name="fk_cc_purchase_reversal_alloc_invoice_owner", ondelete="RESTRICT",
+        ),
+        CheckConstraint("amount > 0", name="ck_cc_purchase_reversal_alloc_amount"),
+        Index("ix_cc_purchase_reversal_alloc_invoice", "user_id", "invoice_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    reversal_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    installment_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    invoice_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

@@ -71,6 +71,7 @@ function App(){
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem("sfi-theme",theme)}catch{}},[theme]);
   useEffect(()=>{
     if(!mobileMoreOpen)return;
+    mobileMoreRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
     const closeOutside=(event:PointerEvent)=>{
       if(event.target instanceof Node&&!mobileMoreRef.current?.contains(event.target))setMobileMoreOpen(false);
     };

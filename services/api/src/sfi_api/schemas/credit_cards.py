@@ -106,7 +106,7 @@ class CreditCardInvoiceResponse(BaseModel):
 
 class CreditCardPurchaseReversalCreate(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
-    reversed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    reversed_at: datetime | None = None
 
     @field_validator("reason")
     @classmethod
@@ -118,7 +118,9 @@ class CreditCardPurchaseReversalCreate(BaseModel):
 
     @field_validator("reversed_at")
     @classmethod
-    def require_timezone(cls, value: datetime) -> datetime:
+    def require_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("A data do estorno precisa conter fuso horário.")
         return value.astimezone(UTC)

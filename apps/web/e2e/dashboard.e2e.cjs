@@ -97,7 +97,7 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
   try {
     await page.goto(frontendUrl, { waitUntil: "domcontentloaded" });
     await page.getByLabel("E-mail").fill("dashboard-e2e@example.test");
-    await page.getByLabel("Senha").fill("SenhaE2E123");
+    await page.getByLabel("Senha", { exact: true }).fill("SenhaE2E123");
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await page.getByRole("heading", { name: "Seu dinheiro, com mais clareza." }).waitFor();
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { dateLabel, money, navigation, parseMoney, readTheme, request } from "./api";
-import { createRequestSequence, loadAuxiliaryDashboardResources, handleAuxiliaryDashboardError, handleCoreDashboardError, requestMovementPage } from "./dashboard-loading.js";
+import { createRequestSequence, loadAuxiliaryDashboardResources, handleAuxiliaryDashboardError, handleCoreDashboardError, requestMovementPage, buildMovementPageUrl } from "./dashboard-loading.js";
 import { CatalogPanel } from "./CatalogPanel";
 import { CreditCardsPanel } from "./CreditCardsPanel";
 import { FiscalDocumentsPanel } from "./FiscalDocumentsPanel";
@@ -154,7 +154,7 @@ function App(){
       const [s,ps,t,a,c,b,r,f,tr]=await Promise.all([
         request<Summary>("/finance/summary?start_date="+date(start)+"&end_date="+date(periodEnd)+"&basis="+reportingBasis),
         request<Summary>("/finance/summary?start_date="+date(previousStart)+"&end_date="+date(previousEnd)+"&basis="+reportingBasis),
-        request<TransactionPage>("/finance/transactions/page?"+(()=>{const params=new URLSearchParams(activeTransactionFiltersRef.current);params.set("limit","200");params.set("offset","0");return params.toString()})()),
+        request<TransactionPage>(buildMovementPageUrl(activeTransactionFiltersRef.current)),
         request<Account[]>("/finance/accounts"),request<Category[]>("/finance/categories"),
         request<Budget[]>("/finance/budgets?period="+period),
         request<Recurrence[]>("/finance/recurrences?active_only=false"),

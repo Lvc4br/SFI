@@ -32,7 +32,7 @@ type TransactionPage = {items:Transaction[];total:number;limit:number;offset:num
 type ManagementTarget = {kind:"account"|"category"|"budget";id:string;title:string;label:string;value:string};
 
 function App(){
-  const [theme,setTheme]=useState<Theme>(readTheme); const [section,setSection]=useState<Section>("inicio"); const [mobileMoreOpen,setMobileMoreOpen]=useState(false);
+  const [theme,setTheme]=useState<Theme>(readTheme); const [section,setSection]=useState<Section>("inicio"); const [mobileMoreOpen,setMobileMoreOpen]=useState(false); const mobileMoreRef=useRef<HTMLDivElement|null>(null);
   const [user,setUser]=useState<User|null>(null); const [authReady,setAuthReady]=useState(false);
   const [authMode,setAuthMode]=useState<"login"|"register">("login"); const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
   const [authBusy,setAuthBusy]=useState(false); const [authError,setAuthError]=useState(""); const [showAuthPassword,setShowAuthPassword]=useState(false);
@@ -69,6 +69,23 @@ function App(){
   const [managementTarget,setManagementTarget]=useState<ManagementTarget|null>(null); const [managementBusy,setManagementBusy]=useState(false); const [managementError,setManagementError]=useState("");
 
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem("sfi-theme",theme)}catch{}},[theme]);
+  useEffect(()=>{
+    if(!mobileMoreOpen)return;
+    const closeOutside=(event:PointerEvent)=>{
+      if(event.target instanceof Node&&!mobileMoreRef.current?.contains(event.target))setMobileMoreOpen(false);
+    };
+    const closeOnEscape=(event:KeyboardEvent)=>{
+      if(event.key!=="Escape")return;
+      setMobileMoreOpen(false);
+      mobileMoreRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    };
+    document.addEventListener("pointerdown",closeOutside);
+    document.addEventListener("keydown",closeOnEscape);
+    return ()=>{
+      document.removeEventListener("pointerdown",closeOutside);
+      document.removeEventListener("keydown",closeOnEscape);
+    };
+  },[mobileMoreOpen]);
   const activeModalKey=accountOpen?"account":transferOpen?"transfer":recurrenceOpen?"recurrence":passwordOpen?"password":categoryOpen?"category":budgetOpen?"budget":managementTarget?"management":detailTransaction?"detail":formOpen?"transaction":"";
   useEffect(()=>{
     if(!activeModalKey)return;
@@ -639,9 +656,9 @@ function App(){
     </main>
     <nav className="mobile-nav" aria-label="Navegação principal">
       {navigation.slice(0,4).map(item=><button key={item.id} className={section===item.id?"mobile-nav-item active":"mobile-nav-item"} onClick={()=>{setSection(item.id);setMobileMoreOpen(false)}} aria-current={section===item.id?"page":undefined}><span aria-hidden="true">{item.icon}</span><small>{item.label}</small></button>)}
-      <div className="mobile-nav-more">
+      <div className="mobile-nav-more" ref={mobileMoreRef}>
         <button type="button" className={navigation.slice(4).some(item=>item.id===section)?"mobile-nav-item active":"mobile-nav-item"} aria-haspopup="true" aria-expanded={mobileMoreOpen} aria-controls="mobile-more-menu" onClick={()=>setMobileMoreOpen(value=>!value)}><span aria-hidden="true">···</span><small>Mais</small></button>
-        {mobileMoreOpen&&<div className="mobile-more-menu" id="mobile-more-menu" role="group" aria-label="Mais áreas">{navigation.slice(4).map(item=><button type="button" key={item.id} className={section===item.id?"mobile-more-item active":"mobile-more-item"} onClick={()=>{setSection(item.id);setMobileMoreOpen(false)}} aria-current={section===item.id?"page":undefined}><span aria-hidden="true">{item.icon}</span>{item.label}</button>)}</div>}
+        {mobileMoreOpen&&<div className="mobile-more-menu" id="mobile-more-menu" role="menu" aria-label="Mais áreas">{navigation.slice(4).map(item=><button type="button" key={item.id} className={section===item.id?"mobile-more-item active":"mobile-more-item"} role="menuitem" onClick={()=>{setSection(item.id);setMobileMoreOpen(false)}} aria-current={section===item.id?"page":undefined}><span aria-hidden="true">{item.icon}</span>{item.label}</button>)}</div>}
       </div>
     </nav>
     {accountOpen&&<div className="modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setAccountOpen(false)}}><section className="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="account-title"><div className="modal-heading"><div><span className="eyebrow">PERFIL FINANCEIRO</span><h2 id="account-title">Cadastrar conta</h2></div><button className="icon-button" aria-label="Fechar" onClick={()=>setAccountOpen(false)}>×</button></div><form className="transaction-form" onSubmit={submitAccount}><label htmlFor="account-name">Nome da conta</label><input id="account-name" required maxLength={80} value={accountName} onChange={e=>setAccountName(e.target.value)} placeholder="Ex.: Conta principal"/><label htmlFor="account-type">Tipo de conta</label><select id="account-type" value={accountType} onChange={e=>setAccountType(e.target.value)}><option value="checking">Conta corrente</option><option value="savings">Poupança</option><option value="cash">Dinheiro</option><option value="credit">Cartão de crédito</option></select><label htmlFor="opening-balance">Saldo inicial (R$)</label><input id="opening-balance" inputMode="decimal" value={openingBalance} onChange={e=>setOpeningBalance(e.target.value)}/>{accountError&&<p className="form-error" role="alert">{accountError}</p>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setAccountOpen(false)}>Cancelar</button><button className="primary-button" disabled={accountSaving}>{accountSaving?"Salvando…":"Salvar conta"}</button></div></form></section></div>}

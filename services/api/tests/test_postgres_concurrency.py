@@ -1422,3 +1422,101 @@ def test_postgres_reversing_one_partial_invoice_payment_preserves_other_payment(
         ) == Decimal("70.00")
 
     postgres_test_runner(scenario)
+
+
+def test_postgres_concurrent_invoice_payment_with_same_key_is_idempotent(
+    postgres_test_runner,
+):
+    async def scenario(client, session_factory):
+        user = await register(client, "pg-invoice-payment-idempotent@example.com")
+        headers = {"Authorization": f"Bearer {user['access_token']}"}
+        credit_account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Conta cartão", "account_type": "credit"},
+        )
+        card = await client.post(
+            "/api/v1/credit-cards",
+            headers=headers,
+            json={
+                "account_id": credit_account.json()["id"],
+                "name": "Cartão pagamento idempotente",
+                "credit_limit": "5000.00",
+                "closing_day": 25,
+                "due_day": 5,
+                "timezone": "America/Sao_Paulo",
+            },
+        )
+        bank = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={
+                "name": "Conta corrente",
+                "account_type": "checking",
+                "opening_balance": "1000.00",
+            },
+        )
+        assert credit_account.status_code == card.status_code == bank.status_code == 201
+
+        purchase = await client.post(
+            f"/api/v1/credit-cards/{card.json()['id']}/purchases",
+            headers=headers,
+            json={
+                "description": "Compra para pagamento idempotente",
+                "amount": "120.00",
+                "installments_count": 1,
+                "purchased_at": datetime.now(UTC).isoformat(),
+                "idempotency_key": "pg-invoice-payment-idempotent-purchase-001",
+            },
+        )
+        assert purchase.status_code == 201
+        invoices = await client.get(
+            f"/api/v1/credit-cards/{card.json()['id']}/invoices", headers=headers
+        )
+        assert invoices.status_code == 200
+        invoice = invoices.json()[0]
+        payment_path = (
+            f"/api/v1/credit-cards/{card.json()['id']}/invoices/{invoice['id']}/payments"
+        )
+        payload = {
+            "source_account_id": bank.json()["id"],
+            "amount": "70.00",
+            "paid_at": "2026-12-15T15:00:00+00:00",
+            "idempotency_key": "pg-invoice-payment-same-key-001",
+        }
+
+        responses = await asyncio.gather(
+            client.post(payment_path, headers=headers, json=payload),
+            client.post(payment_path, headers=headers, json=payload),
+        )
+        assert sorted(response.status_code for response in responses) == [200, 201], [
+            (response.status_code, response.text) for response in responses
+        ]
+        transfer_ids = {response.json()["transfer_id"] for response in responses}
+        assert len(transfer_ids) == 1
+
+        refreshed = await client.get(
+            f"/api/v1/credit-cards/{card.json()['id']}/invoices", headers=headers
+        )
+        assert refreshed.status_code == 200
+        invoice_after = next(row for row in refreshed.json() if row["id"] == invoice["id"])
+        assert invoice_after["paid_amount"] == "70.00"
+        assert invoice_after["outstanding_amount"] == "50.00"
+        assert invoice_after["status"] == "partially_paid"
+
+        transactions = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert transactions.status_code == 200
+        payment_rows = [
+            row for row in transactions.json() if row.get("transfer_id") in transfer_ids
+        ]
+        assert len(payment_rows) == 2
+        assert {row["transaction_type"] for row in payment_rows} == {"expense", "income"}
+        assert {row["amount"] for row in payment_rows} == {"70.00"}
+
+        bank_balance = await client.get(
+            f"/api/v1/finance/accounts/{bank.json()['id']}/balance", headers=headers
+        )
+        assert bank_balance.status_code == 200
+        assert bank_balance.json()["balance"] == "930.00"
+
+    postgres_test_runner(scenario)

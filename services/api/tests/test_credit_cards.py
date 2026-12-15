@@ -370,7 +370,10 @@ def test_card_purchase_reversal_creates_credit_without_reversing_bank_payment(te
         f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
         headers=headers,
         params={"idempotency_key": "card-reversal-request-0001"},
-        json={"reason": "Estabelecimento cancelou a compra"},
+        json={
+            "reason": "Estabelecimento cancelou a compra",
+            "reversed_at": "2026-12-15T16:00:00+00:00",
+        },
     )
     assert reversal.status_code == 201
     assert reversal.json()["amount"] == "120.00"
@@ -413,7 +416,10 @@ def test_card_purchase_reversal_creates_credit_without_reversing_bank_payment(te
         f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
         headers=headers,
         params={"idempotency_key": "card-reversal-request-0001"},
-        json={"reason": "Estabelecimento cancelou a compra"},
+        json={
+            "reason": "Estabelecimento cancelou a compra",
+            "reversed_at": "2026-12-15T13:00:00-03:00",
+        },
     )
     assert retry.status_code == 200
     assert retry.json()["id"] == reversal.json()["id"]

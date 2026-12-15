@@ -182,3 +182,54 @@ def test_rate_limit_cleanup_removes_expired_buckets(monkeypatch):
         await engine.dispose()
 
     asyncio.run(scenario())
+
+
+def test_rate_limit_bucket_uses_scoped_hmac_without_raw_identifiers(monkeypatch):
+    secret = "test-only-secret-key-with-at-least-32-bytes"
+    monkeypatch.setattr(
+        "sfi_api.rate_limit.get_settings",
+        lambda: Settings(jwt_secret_key=secret),
+    )
+
+    async def scenario():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with engine.begin() as connection:
+            await connection.run_sync(RateLimitBucket.__table__.create)
+
+        factory = async_sessionmaker(engine, expire_on_commit=False)
+        identifier = "Private.User@example.com"
+        async with factory() as session:
+            await enforce_rate_limit(
+                session,
+                scope="login",
+                identifier=identifier,
+                limit=10,
+                window_seconds=60,
+            )
+            await enforce_rate_limit(
+                session,
+                scope="login",
+                identifier=f"  {identifier.lower()}  ",
+                limit=10,
+                window_seconds=60,
+            )
+            await enforce_rate_limit(
+                session,
+                scope="password_reset",
+                identifier=identifier,
+                limit=10,
+                window_seconds=60,
+            )
+
+            buckets = (await session.scalars(select(RateLimitBucket))).all()
+            assert len(buckets) == 2
+            assert sorted(bucket.hits for bucket in buckets) == [1, 2]
+            hashes = {bucket.key_hash for bucket in buckets}
+            assert len(hashes) == 2
+            assert all(len(value) == 64 for value in hashes)
+            assert all(value != identifier for value in hashes)
+            assert all(identifier.lower() not in value.lower() for value in hashes)
+
+        await engine.dispose()
+
+    asyncio.run(scenario())

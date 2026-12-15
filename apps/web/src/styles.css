@@ -1245,3 +1245,7 @@ button,input,select,textarea{font-family:inherit}
   .budget-empty-card{align-items:stretch;flex-direction:column;gap:15px;padding:18px}
   .budget-empty-card .primary-button{width:100%}
 }
+
+
+/* Explicitly disclose the currency scope of the BRL headline balance. */
+.balance-currency-note{margin-top:8px!important;color:var(--text-muted);font-size:12px;line-height:1.45;font-weight:600}

@@ -21,6 +21,7 @@ from sfi_api.models.finance import (
     Account,
     Budget,
     Category,
+    CreditCardInvoice,
     CreditCardInvoicePayment,
     Transaction,
     Transfer,
@@ -982,7 +983,7 @@ async def reverse_transfer(
 ) -> TransferReversalResponse:
     user_id = user.id
     transfer = await session.scalar(
-        select(Transfer).where(Transfer.id == transfer_id, Transfer.user_id == user_id)
+        select(Transfer).where(Transfer.id == transfer_id, Transfer.user_id == user_id).with_for_update()
     )
     if transfer is None:
         raise HTTPException(status_code=404, detail="Transferência não encontrada.")
@@ -1049,6 +1050,15 @@ async def reverse_transfer(
             CreditCardInvoicePayment.reversed_at.is_(None),
         )
     )
+    if invoice_payment is not None:
+        # Serialize invoice-payment reversal with new payments, which lock this invoice
+        # before calculating the outstanding amount.
+        await session.scalar(
+            select(CreditCardInvoice).where(
+                CreditCardInvoice.id == invoice_payment.invoice_id,
+                CreditCardInvoice.user_id == user_id,
+            ).with_for_update()
+        )
 
     occurred_at = datetime.now(UTC)
     reversal = TransferReversal(

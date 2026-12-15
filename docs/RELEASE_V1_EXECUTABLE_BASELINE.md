@@ -126,3 +126,14 @@ A PR #198 integrou a política de navegação restrita. A homologação manual W
 - O Vercel continua sem projeto Git-linked para `Lvc4br/SFI`; somente projetos de outros repositórios aparecem conectados no time consultado. Sem autorização da integração GitHub, não há Preview reprodutível do SFI.
 - O Neon de desenvolvimento encontrado está arquivado na revisão `0013_rate_limit_buckets`; o repositório contém migrations até `0040`. Não atualizar banco arquivado ou produção sem decisão e ambiente isolado novos.
 - Nenhuma alteração de infraestrutura foi executada nesta rodada. Gates A–E continuam abertos; V1.0.0 não liberada.
+
+
+## Atualização de entrega — 15/12/2026
+
+- Main: `0d9b5346a43612f5280a6858c76a6c5e7dfd299e`, após integração da PR #219 (experiência fintech e navegação mobile) e PR #218 (renovação de sessão fail-closed sem Web Locks).
+- Checks pós-merge da PR #218 foram concluídos com sucesso em API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows e análise Python/TypeScript.
+- A PR #219 foi integrada após CI, Browser Session E2E e CodeQL aprovados no seu HEAD. Os checks pós-merge da nova revisão da main foram iniciados; no momento desta atualização API, Desktop Windows e análise Python/TypeScript ainda estavam em execução.
+- A antiga PR #217 foi fechada como supersedida. A mesma correção de mensagem/contrato do endpoint Desktop foi reapresentada como PR #220, agora baseada na main atual, com testes adicionais. Seus checks ainda estão em execução.
+- A experiência Web recebeu a atualização visual, menu mobile acessível, ações rápidas, estados de carregamento mais honestos, compromissos previstos e resumo de cartões sem inferir limite disponível. Isso não representa homologação visual ou aprovação de usabilidade em dispositivos reais.
+- A branch `main` continua sem proteção (`protected=false`). Issues #156, #47 e #22 permanecem abertas.
+- Não existe staging homologado, backup/restore operacional comprovado, assinatura de instalador validada nem release V1.0.0. Não utilizar dados financeiros reais como teste.

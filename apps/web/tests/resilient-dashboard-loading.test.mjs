@@ -17,7 +17,7 @@ test("dashboard core loading is independent from shopping lists and catalog", ()
 test("auxiliary loading has independent retry, loading and error states", () => {
   assert.match(app, /auxiliaryDataBusy/);
   assert.match(app, /auxiliaryDataError/);
-  assert.match(app, /Planejamento e catálogo não foram atualizados/);
+  assert.match(app, /podem estar desatualizados/);
   assert.match(app, /onClick=\{\(\)=>void loadAuxiliaryData\(\)\}/);
 });
 
@@ -31,5 +31,5 @@ test("auxiliary session expiry returns the app to authentication instead of part
 test("dashboard refresh preserves the currently applied server-side movement filters", () => {
   assert.match(app, /new URLSearchParams\(activeTransactionFilters\)/);
   assert.match(app, /setActiveTransactionFilters\(filters\)/);
-  assert.match(app, /loadAuxiliaryData,activeTransactionFilters/);
+  assert.match(app, /activeTransactionFiltersRef\.current/);\n  assert.match(app, /activeTransactionFiltersRef\.current=filters/);
 });

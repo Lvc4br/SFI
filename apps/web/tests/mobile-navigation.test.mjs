@@ -19,3 +19,21 @@ test("mobile More menu remains reachable and adapts to safe areas", () => {
   assert.match(styles, /env\(safe-area-inset-bottom\)/);
   assert.match(styles, /grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
 });
+
+
+test("dashboard exposes safe quick actions and does not render unloaded balances as zero", () => {
+  assert.match(app, /dashboard-action-strip/);
+  assert.match(app, /setFormType\("expense"\)/);
+  assert.match(app, /setFormType\("income"\)/);
+  assert.match(app, /accounts\.filter\(item=>item\.account_type!==\"credit\"\)\.length<2/);
+  assert.match(app, /!summary\?"—":totals\?money\(totals\.income_total\)/);
+  assert.match(app, /!summary\?"—":showBalance\?money\(totalBalance\)/);
+});
+
+test("dashboard guides first-time budget setup without inventing financial data", () => {
+  assert.match(app, /summary&&budgetTotals\.length===0/);
+  assert.match(app, /Criar orçamento/);
+  assert.match(app, /Criar categoria primeiro/);
+  assert.match(css, /\.budget-empty-card/);
+  assert.match(css, /\.dashboard-action-strip/);
+});

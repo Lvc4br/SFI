@@ -122,6 +122,8 @@ def postgres_test_runner(monkeypatch):
         "credit_card_purchases",
         "credit_card_installments",
         "credit_card_invoice_payments",
+        "credit_card_purchase_reversals",
+        "credit_card_purchase_reversal_allocations",
     )
 
     def run_scenario(scenario):

@@ -337,7 +337,30 @@ async def reverse_card_purchase(
         CreditCardPurchaseReversal.purchase_id == purchase.id,
     ))
     if existing_reversal is not None:
-        raise HTTPException(status_code=409, detail="Esta compra já possui estorno registrado.")
+        if existing_reversal.idempotency_key != idempotency_key or existing_reversal.reason != payload.reason:
+            raise HTTPException(status_code=409, detail="Esta compra já possui estorno registrado.")
+        rows = (await session.execute(
+            select(CreditCardPurchaseReversalAllocation, CreditCardInstallment)
+            .join(CreditCardInstallment, CreditCardInstallment.id == CreditCardPurchaseReversalAllocation.installment_id)
+            .where(
+                CreditCardPurchaseReversalAllocation.user_id == user.id,
+                CreditCardPurchaseReversalAllocation.reversal_id == existing_reversal.id,
+            )
+            .order_by(CreditCardPurchaseReversalAllocation.invoice_id, CreditCardPurchaseReversalAllocation.installment_id)
+        )).all()
+        response.status_code = status.HTTP_200_OK
+        return CreditCardPurchaseReversalResponse(
+            id=existing_reversal.id, purchase_id=existing_reversal.purchase_id,
+            amount=existing_reversal.amount, currency=existing_reversal.currency,
+            reason=existing_reversal.reason, reversed_at=_utc(existing_reversal.reversed_at),
+            allocations=[
+                CreditCardPurchaseReversalAllocationResponse(
+                    installment_id=allocation.installment_id, invoice_id=allocation.invoice_id,
+                    installment_number=installment.installment_number, amount=allocation.amount,
+                )
+                for allocation, installment in rows
+            ],
+        )
 
     installments = list((await session.scalars(select(CreditCardInstallment).where(
         CreditCardInstallment.user_id == user.id,

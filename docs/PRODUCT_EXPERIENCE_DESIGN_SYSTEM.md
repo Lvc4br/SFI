@@ -330,3 +330,10 @@ A página inicial passa a apresentar até quatro ocorrências futuras retornadas
 A área de cartões apresenta um resumo do cartão selecionado com três grandezas separadas: limite cadastrado, soma pendente nas faturas retornadas pela API e soma já paga nessas faturas. Os valores de fatura são agregados somente a partir dos registros recebidos; a interface não subtrai a dívida do limite nem chama o resultado de “limite disponível”, pois o contrato atual não confirma compras ainda não faturadas, autorizações pendentes ou a semântica de utilização total do limite. O resumo é ocultado durante a atualização das faturas e a tela comunica explicitamente o carregamento. A moeda vem da conta vinculada ao cartão. Nenhum cálculo de crédito, endpoint, dado persistido ou fluxo de pagamento foi alterado.
 
 Validação pendente: build/typecheck, teste automatizado do agregado e renderização responsiva; conferir a semântica de completude da lista de faturas no contrato da API antes de qualquer indicador de limite disponível.
+
+
+### Movimentações — atomicidade entre filtros e paginação
+
+A aplicação dos filtros só atualiza os parâmetros usados pela paginação depois que a API retorna a primeira página com sucesso. Da mesma forma, “Limpar filtros” só limpa os controles e o estado de consulta ativa depois que a página sem filtros foi carregada. Se a requisição falhar ou uma resposta antiga chegar fora de ordem, a consulta anterior permanece coerente e a paginação não passa a buscar páginas com parâmetros que não correspondem aos itens exibidos. A alteração não muda o contrato da API nem os critérios financeiros; protege apenas a consistência do estado de interface.
+
+Teste de contrato adicionado para assegurar a ordem das atualizações e o comportamento esperado em falhas. Execução real do conjunto de testes e validação E2E continuam pendentes.

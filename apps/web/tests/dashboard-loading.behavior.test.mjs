@@ -15,7 +15,7 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-test("a shopping-list failure rejects only the auxiliary group, not the independent financial task", async () => {
+test("a shopping-list failure is isolated from a concurrently completing core load", async () => {
   let financialLoaded = false;
   const auxiliary = loadAuxiliaryDashboardResources(async (path) => {
     if (path === "/planning/shopping-lists") throw new Error("shopping service unavailable");
@@ -27,25 +27,29 @@ test("a shopping-list failure rejects only the auxiliary group, not the independ
     return { balance: "123.45" };
   });
 
-  await assert.rejects(auxiliary, /shopping service unavailable/);
-  assert.deepEqual(await financial, { balance: "123.45" });
+  const outcomes = await Promise.allSettled([financial, auxiliary]);
+  assert.deepEqual(outcomes[0], { status: "fulfilled", value: { balance: "123.45" } });
+  assert.equal(outcomes[1].status, "rejected");
+  assert.match(outcomes[1].reason.message, /shopping service unavailable/);
   assert.equal(financialLoaded, true);
 });
 
-test("a catalog failure rejects only the auxiliary group, leaving core data available", async () => {
+test("a catalog failure is isolated from the core account load", async () => {
   const core = Promise.resolve({ accounts: [{ id: "account-1" }] });
   const auxiliary = loadAuxiliaryDashboardResources(async (path) => {
     if (path === "/catalog/products?limit=100") throw new Error("catalog unavailable");
     return [];
   });
 
-  await assert.rejects(auxiliary, /catalog unavailable/);
-  assert.deepEqual(await core, { accounts: [{ id: "account-1" }] });
+  const outcomes = await Promise.allSettled([core, auxiliary]);
+  assert.deepEqual(outcomes[0], { status: "fulfilled", value: { accounts: [{ id: "account-1" }] } });
+  assert.equal(outcomes[1].status, "rejected");
+  assert.match(outcomes[1].reason.message, /catalog unavailable/);
 });
 
 test("a retry can recover the auxiliary group without reloading financial data", async () => {
   let attempts = 0;
-  let financialLoads = 1;
+  const financialLoads = 1;
   const request = async (path) => {
     attempts += 1;
     if (attempts === 1) throw new Error("temporary outage");

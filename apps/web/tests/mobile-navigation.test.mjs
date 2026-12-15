@@ -58,3 +58,12 @@ test("mobile More menu supports arrow, Home and End keyboard navigation", () => 
 test("opening the mobile More menu moves focus to its first action", () => {
   assert.match(app, /querySelector<HTMLButtonElement>\('\[role="menuitem"\]'\)\?\.focus\(\)/);
 });
+
+
+test("dashboard discloses non-BRL cash accounts excluded from the BRL headline balance", () => {
+  assert.match(app, /nonBrlCashAccountCount=useMemo\(\(\)=>accounts\.filter\(item=>item\.currency!==\"BRL\"&&item\.account_type!==\"credit\"\)\.length/);
+  assert.match(app, /conta em outra moeda não entra/);
+  assert.match(app, /contas em outras moedas não entram/);
+  assert.match(app, /className=\"balance-currency-note\"/);
+  assert.match(styles, /\.balance-currency-note\{/);
+});

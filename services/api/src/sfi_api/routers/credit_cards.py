@@ -117,7 +117,7 @@ async def _invoice_totals(session: AsyncSession, user_id, invoice: CreditCardInv
     outstanding = max(total_amount - paid_amount, Decimal("0.00")).quantize(CENT)
     credit_amount = max(paid_amount - total_amount, Decimal("0.00")).quantize(CENT)
     now = datetime.now(UTC)
-    if outstanding == 0 and total_amount > 0:
+    if outstanding == 0 and (total_amount > 0 or reversal_amount > 0):
         invoice_status = "paid"
     elif outstanding > 0 and now > _utc(invoice.due_date):
         invoice_status = "overdue"

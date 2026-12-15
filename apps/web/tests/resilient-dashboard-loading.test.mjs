@@ -17,7 +17,7 @@ test("dashboard core loading is independent from shopping lists and catalog", ()
 });
 
 test("financial values are explicitly marked potentially stale when core refresh fails", () => {
-  assert.match(app, /Os valores exibidos podem estar desatualizados/);
+  assert.match(dashboardLoading, /valores exibidos podem estar desatualizados/);
 });
 
 test("auxiliary loading has independent retry, loading and error states", () => {

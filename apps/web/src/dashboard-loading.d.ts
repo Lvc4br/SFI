@@ -1,4 +1,4 @@
-export type DashboardRequest<T> = (path: string) => Promise<T>;
+export type DashboardRequest = <T>(path: string) => Promise<T>;
 
 export interface RequestSequence {
   next(): number;
@@ -12,5 +12,5 @@ export function loadAuxiliaryDashboardResources<
   ShoppingLists = unknown[],
   CatalogProducts = unknown[],
 >(
-  request: DashboardRequest<ShoppingLists | CatalogProducts>,
+  request: DashboardRequest,
 ): Promise<{ shoppingLists: ShoppingLists; catalogProducts: CatalogProducts }>;

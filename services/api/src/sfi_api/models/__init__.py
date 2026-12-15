@@ -55,7 +55,7 @@ __all__ = [
     "FiscalDocument", "FiscalDocumentItem", "FiscalReturnReview", "EconomicIndicatorObservation",
     "InvestmentEvent", "InvestmentInstrumentMapping", "InvestmentPosition", "InvestmentValuation",
     "InvestmentQuoteObservation", "CreditCardInvoice", "CreditCardInvoicePayment",
-    "CreditCardInstallment", "CreditCardPurchase", "Debt", "DebtPayment", "GoalContribution",
+    "CreditCardInstallment", "CreditCardPurchase", "CreditCardPurchaseReversal",\n    "CreditCardPurchaseReversalAllocation", "Debt", "DebtPayment", "GoalContribution",
     "PatrimonyItem", "PantryLot", "PantryMovement", "PantryNotificationPreference",
     "PantryOperation", "PantryProduct", "SavingsGoal", "RateLimitBucket", "Recurrence",
     "PasswordResetToken", "PrivateObject", "PdfExtractionResult", "RefreshToken", "ShoppingList", "ShoppingListItem",

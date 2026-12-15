@@ -186,3 +186,24 @@ test("an older movement response cannot commit or clear the current loading stat
   await work;
   assert.deepEqual(calls, []);
 });
+
+
+test("financial dashboard refresh rebuilds the first page from last successfully applied filters", async () => {
+  const appliedFilters = new URLSearchParams({ search: "rent", transaction_type: "expense", account_id: "cash-1" }).toString();
+  const url = buildMovementPageUrl(appliedFilters);
+  const parsed = new URL(url, "https://sfi.test");
+  assert.equal(parsed.pathname, "/finance/transactions/page");
+  assert.equal(parsed.searchParams.get("search"), "rent");
+  assert.equal(parsed.searchParams.get("transaction_type"), "expense");
+  assert.equal(parsed.searchParams.get("account_id"), "cash-1");
+  assert.equal(parsed.searchParams.get("limit"), "200");
+  assert.equal(parsed.searchParams.get("offset"), "0");
+});
+
+test("financial dashboard refresh starts unfiltered only when no filters were successfully applied", () => {
+  const parsed = new URL(buildMovementPageUrl(""), "https://sfi.test");
+  assert.equal(parsed.pathname, "/finance/transactions/page");
+  assert.equal(parsed.searchParams.get("limit"), "200");
+  assert.equal(parsed.searchParams.get("offset"), "0");
+  assert.equal(parsed.searchParams.has("search"), false);
+});

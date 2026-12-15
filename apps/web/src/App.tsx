@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ApiError, dateLabel, money, navigation, parseMoney, readTheme, request } from "./api";
+import { createRequestSequence, loadAuxiliaryDashboardResources } from "./dashboard-loading.js";
 import { CatalogPanel } from "./CatalogPanel";
 import { CreditCardsPanel } from "./CreditCardsPanel";
 import { FiscalDocumentsPanel } from "./FiscalDocumentsPanel";
@@ -119,23 +120,20 @@ function App(){
     };
   },[activeModalKey]);
   const loadDataSequence=useRef(0);
-  const auxiliaryDataSequence=useRef(0);
+  const auxiliaryDataSequence=useRef(createRequestSequence());
   const movementRequestSequence=useRef(0);
   const activeTransactionFiltersRef=useRef("");
   const loadAuxiliaryData=useCallback(async()=>{
-    const sequence=++auxiliaryDataSequence.current;
+    const sequence=auxiliaryDataSequence.current.next();
     setAuxiliaryDataBusy(true);setAuxiliaryDataError("");
     try{
-      const [lists,products]=await Promise.all([
-        request<ShoppingList[]>("/planning/shopping-lists"),
-        request<CatalogProduct[]>("/catalog/products?limit=100")
-      ]);
-      if(sequence!==auxiliaryDataSequence.current)return;
+      const {shoppingLists:lists,catalogProducts:products}=await loadAuxiliaryDashboardResources<ShoppingList[],CatalogProduct[]>(request);
+      if(!auxiliaryDataSequence.current.isCurrent(sequence))return;
       setShoppingLists(lists);
       setShoppingBudgetDrafts(current=>{const next={...current};for(const list of lists)if(next[list.id]===undefined)next[list.id]=list.budget_limit??"";return next});
       setCatalogProducts(products);
     }catch(error){
-      if(sequence!==auxiliaryDataSequence.current)return;
+      if(!auxiliaryDataSequence.current.isCurrent(sequence))return;
       const message=error instanceof Error?error.message:"Não foi possível atualizar listas e catálogo.";
       setAuxiliaryDataError(message);
       if(error instanceof Error&&"status" in error&&(error as Error&{status?:number}).status===401){
@@ -143,7 +141,7 @@ function App(){
         setUser(null);
       }
     }finally{
-      if(sequence===auxiliaryDataSequence.current)setAuxiliaryDataBusy(false);
+      if(auxiliaryDataSequence.current.isCurrent(sequence))setAuxiliaryDataBusy(false);
     }
   },[]);
   const loadData=useCallback(async()=>{

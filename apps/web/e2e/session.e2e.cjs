@@ -132,7 +132,8 @@ async function waitForAuthenticated(page) {
       `Web Locks should serialize concurrent refreshes across tabs; got ${refreshCalls.length}`,
     );
 
-    // Exercise the documented same-tab fallback in a browser context without Web Locks.
+    // Browsers without Web Locks must fail closed when an access token expires:
+    // a per-tab promise cannot prevent another tab from rotating the same cookie.
     refreshSucceeded = false;
     const fallbackPage = await context.newPage();
     await fallbackPage.addInitScript(() => {
@@ -146,8 +147,15 @@ async function waitForAuthenticated(page) {
     );
     assert.equal(fallbackLockAvailable, false, "fallback test must disable Web Locks");
     await fallbackPage.goto(FRONTEND_URL, { waitUntil: "domcontentloaded" });
-    await waitForAuthenticated(fallbackPage);
-    assert.equal(refreshCalls.length, 2, "same-tab fallback must refresh without Web Locks");
+    await fallbackPage.getByRole("button", { name: "Criar conta", exact: true }).waitFor({
+      state: "visible",
+      timeout: 20000,
+    });
+    assert.equal(
+      refreshCalls.length,
+      1,
+      "the client must not rotate a refresh token without cross-tab coordination",
+    );
 
     const logoutResponsePromise = secondPage.waitForResponse((response) =>
       response.url().includes("/api/v1/auth/session/logout") &&

@@ -44,6 +44,7 @@ function App(){
   const [summary,setSummary]=useState<Summary|null>(null); const [previousSummary,setPreviousSummary]=useState<Summary|null>(null); const [reportingBasis,setReportingBasis]=useState<"historical"|"adjusted">("historical"); const [dashboardPeriod,setDashboardPeriod]=useState(()=>{const now=new Date();return now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")}); const [transactions,setTransactions]=useState<Transaction[]>([]); const [budgets,setBudgets]=useState<Budget[]>([]);
   const [accounts,setAccounts]=useState<Account[]>([]); const [categories,setCategories]=useState<Category[]>([]); const [transfers,setTransfers]=useState<TransferHistory[]>([]); const [recurrences,setRecurrences]=useState<Recurrence[]>([]); const [forecast,setForecast]=useState<Forecast|null>(null);
   const [dataBusy,setDataBusy]=useState(false); const [dataError,setDataError]=useState("");
+  const [auxiliaryDataBusy,setAuxiliaryDataBusy]=useState(false); const [auxiliaryDataError,setAuxiliaryDataError]=useState("");
   const [showBalance,setShowBalance]=useState(true);
   const [accountOpen,setAccountOpen]=useState(false); const [accountName,setAccountName]=useState(""); const [accountType,setAccountType]=useState("checking"); const [openingBalance,setOpeningBalance]=useState("0"); const [accountError,setAccountError]=useState(""); const [accountSaving,setAccountSaving]=useState(false);
   const [formOpen,setFormOpen]=useState(false); const [formType,setFormType]=useState<"income"|"expense">("expense");
@@ -118,12 +119,38 @@ function App(){
     };
   },[activeModalKey]);
   const loadDataSequence=useRef(0);
+  const auxiliaryDataSequence=useRef(0);
   const movementRequestSequence=useRef(0);
+  const loadAuxiliaryData=useCallback(async()=>{
+    const sequence=++auxiliaryDataSequence.current;
+    setAuxiliaryDataBusy(true);setAuxiliaryDataError("");
+    try{
+      const [lists,products]=await Promise.all([
+        request<ShoppingList[]>("/planning/shopping-lists"),
+        request<CatalogProduct[]>("/catalog/products?limit=100")
+      ]);
+      if(sequence!==auxiliaryDataSequence.current)return;
+      setShoppingLists(lists);
+      setShoppingBudgetDrafts(current=>{const next={...current};for(const list of lists)if(next[list.id]===undefined)next[list.id]=list.budget_limit??"";return next});
+      setCatalogProducts(products);
+    }catch(error){
+      if(sequence!==auxiliaryDataSequence.current)return;
+      const message=error instanceof Error?error.message:"Não foi possível atualizar listas e catálogo.";
+      setAuxiliaryDataError(message);
+      if(error instanceof Error&&"status" in error&&(error as Error&{status?:number}).status===401){
+        setDataError("Sua sessão expirou. Entre novamente para continuar.");
+        setUser(null);
+      }
+    }finally{
+      if(sequence===auxiliaryDataSequence.current)setAuxiliaryDataBusy(false);
+    }
+  },[]);
   const loadData=useCallback(async()=>{
     const sequence=++loadDataSequence.current;
     movementRequestSequence.current+=1;
     setLoadingMore(false);
     setDataBusy(true);setDataError("");
+    void loadAuxiliaryData();
     try{
       const now=new Date(),[selectedYear,selectedMonth]=dashboardPeriod.split("-").map(Number);
       const start=new Date(selectedYear,selectedMonth-1,1),periodEnd=new Date(selectedYear,selectedMonth,0);
@@ -131,7 +158,7 @@ function App(){
       const date=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
       const period=dashboardPeriod;
       const forecastEnd=new Date(now);forecastEnd.setDate(forecastEnd.getDate()+30);
-      const [s,ps,t,a,c,b,r,f,tr,sl,cp]=await Promise.all([
+      const [s,ps,t,a,c,b,r,f,tr]=await Promise.all([
         request<Summary>("/finance/summary?start_date="+date(start)+"&end_date="+date(periodEnd)+"&basis="+reportingBasis),
         request<Summary>("/finance/summary?start_date="+date(previousStart)+"&end_date="+date(previousEnd)+"&basis="+reportingBasis),
         request<TransactionPage>("/finance/transactions/page?limit=200&offset=0"),
@@ -139,15 +166,13 @@ function App(){
         request<Budget[]>("/finance/budgets?period="+period),
         request<Recurrence[]>("/finance/recurrences?active_only=false"),
         request<Forecast>("/finance/cash-flow/forecast?start_date="+date(now)+"&end_date="+date(forecastEnd)),
-        request<TransferHistory[]>("/finance/transfers?limit=100&offset=0"),
-        request<ShoppingList[]>("/planning/shopping-lists"),
-        request<CatalogProduct[]>("/catalog/products?limit=100")
+        request<TransferHistory[]>("/finance/transfers?limit=100&offset=0")
       ]);
       if(sequence!==loadDataSequence.current)return;
-      setSummary(s);setPreviousSummary(ps);setTransactions(t.items);setTransactionTotal(t.total);setActiveTransactionFilters("");setHasMore(t.offset+t.items.length<t.total);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingLists(sl);setShoppingBudgetDrafts(current=>{const next={...current};for(const list of sl)if(next[list.id]===undefined)next[list.id]=list.budget_limit??"";return next});setCatalogProducts(cp);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
+      setSummary(s);setPreviousSummary(ps);setTransactions(t.items);setTransactionTotal(t.total);setHasMore(t.offset+t.items.length<t.total);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
     }catch(error){if(sequence===loadDataSequence.current)setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.")}
     finally{if(sequence===loadDataSequence.current)setDataBusy(false)}
-  },[reportingBasis,dashboardPeriod]);
+  },[reportingBasis,dashboardPeriod,loadAuxiliaryData]);
   useEffect(()=>{
     request<User>("/auth/me").then(setUser).catch(()=>setUser(null)).finally(()=>setAuthReady(true));
   },[]);

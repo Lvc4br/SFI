@@ -305,7 +305,7 @@ async def reverse_card_purchase(
             duplicate.purchase_id != purchase_id
             or duplicate_purchase is None
             or duplicate.reason != payload.reason
-            or (payload.reversed_at is not None and _utc(duplicate.reversed_at) != payload.reversed_at)
+            or (payload.reversed_at is not None and _utc(duplicate.reversed_at) != _utc(payload.reversed_at))
         ):
             raise HTTPException(status_code=409, detail="Chave de idempotência já utilizada com outros dados.")
         rows = (await session.execute(
@@ -345,7 +345,7 @@ async def reverse_card_purchase(
         if (
             existing_reversal.idempotency_key != idempotency_key
             or existing_reversal.reason != payload.reason
-            or (payload.reversed_at is not None and _utc(existing_reversal.reversed_at) != payload.reversed_at)
+            or (payload.reversed_at is not None and _utc(existing_reversal.reversed_at) != _utc(payload.reversed_at))
         ):
             raise HTTPException(status_code=409, detail="Esta compra já possui estorno registrado.")
         rows = (await session.execute(

@@ -171,6 +171,7 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
         <article><span className="eyebrow">LIMITE CADASTRADO</span><strong>{money(selected.credit_limit,invoiceCurrency)}</strong><small>Limite informado no cadastro do cartão</small></article>
         <article><span className="eyebrow">PENDENTE NAS FATURAS</span><strong>{money(invoiceTotals.outstanding,invoiceCurrency)}</strong><small>{pendingInvoiceCount} {pendingInvoiceCount===1?"fatura com valor pendente":"faturas com valor pendente"}</small></article>
         <article><span className="eyebrow">PAGO NAS FATURAS</span><strong>{money(invoiceTotals.paid,invoiceCurrency)}</strong><small>Pagamentos registrados nas faturas listadas</small></article>
+        <article><span className="eyebrow">CRÉDITO NAS FATURAS</span><strong>{money(invoiceTotals.credit,invoiceCurrency)}</strong><small>Crédito excedente vinculado às faturas originais</small></article>
       </section>}
       <article className="feature-card credit-purchase-panel"><span className="eyebrow">NOVA MOVIMENTAÇÃO</span><h3>Registrar compra no {selected.name}</h3>
         <form className="credit-card-form credit-purchase-form" onSubmit={createPurchase}>

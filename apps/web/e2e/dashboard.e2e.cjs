@@ -1,0 +1,133 @@
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+
+const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
+const apiUrl = process.env.API_URL || "http://127.0.0.1:8000";
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage();
+  let shoppingFailures = 1;
+  let catalogUnauthorized = false;
+  let summaryFailures = 0;
+  let financialLoads = 0;
+  const movementUrls = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\\/api\\/v1/, "");
+    const method = request.method();
+    const json = (status, body) => route.fulfill({
+      status,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+
+    if (path === "/auth/me" && method === "GET") return json(401, { detail: "Sessão ausente" });
+    if (path === "/auth/session/csrf" && method === "GET") return json(200, { csrf_token: "e2e-csrf-token" });
+    if (path === "/auth/session/login" && method === "POST") {
+      return json(200, {
+        expires_in: 900,
+        user: { id: "user-e2e", email: "dashboard-e2e@example.test", is_active: true, created_at: "2026-12-01T00:00:00Z" },
+      });
+    }
+    if (path === "/planning/shopping-lists" && method === "GET") {
+      if (shoppingFailures > 0) {
+        shoppingFailures -= 1;
+        return json(503, { detail: "Falha simulada nas listas" });
+      }
+      return json(200, []);
+    }
+    if (path === "/catalog/products" && method === "GET") {
+      if (catalogUnauthorized) return json(401, { detail: "Sessão expirada no catálogo" });
+      return json(200, []);
+    }
+    if (path.startsWith("/finance/summary") && method === "GET") {
+      financialLoads += 1;
+      if (summaryFailures > 0) {
+        summaryFailures -= 1;
+        return json(503, { detail: "Falha simulada no resumo financeiro" });
+      }
+      return json(200, {
+        start_date: "2026-12-01",
+        end_date: "2026-12-31",
+        reporting_basis: "historical",
+        totals_by_currency: [{ currency: "BRL", income_total: "5000.00", expense_total: "1200.00", net_flow: "3800.00" }],
+        account_balances: [{ account_id: "account-e2e", name: "Conta principal", account_type: "checking", currency: "BRL", opening_balance: "1000.00", income_total: "5000.00", expense_total: "1200.00", balance: "4800.00", balance_kind: "cash" }],
+        spending_by_category: [],
+      });
+    }
+    if (path === "/finance/accounts" && method === "GET") {
+      return json(200, [{ id: "account-e2e", name: "Conta principal", account_type: "checking", currency: "BRL", opening_balance: "1000.00", created_at: "2026-12-01T00:00:00Z" }]);
+    }
+    if (path === "/finance/categories" && method === "GET") return json(200, []);
+    if (path.startsWith("/finance/budgets") && method === "GET") return json(200, []);
+    if (path.startsWith("/finance/recurrences") && method === "GET") return json(200, []);
+    if (path.startsWith("/finance/cash-flow/forecast") && method === "GET") {
+      return json(200, { start_date: "2026-12-15", end_date: "2027-01-14", occurrences: [], totals_by_currency: [] });
+    }
+    if (path.startsWith("/finance/transfers") && method === "GET") return json(200, []);
+    if (path === "/finance/transactions/page" && method === "GET") {
+      movementUrls.push(url);
+      const search = url.searchParams.get("search") || "";
+      const items = search.toLowerCase().includes("mercado") ? [{
+        id: "transaction-e2e",
+        transfer_id: null,
+        reversal_of_transaction_id: null,
+        account_id: "account-e2e",
+        category_id: null,
+        transaction_type: "expense",
+        amount: "75.00",
+        currency: "BRL",
+        description: "Mercado filtrado",
+        occurred_at: "2026-12-10T12:00:00Z",
+        created_at: "2026-12-10T12:00:00Z",
+      }] : [];
+      return json(200, { items, total: items.length, limit: Number(url.searchParams.get("limit") || 200), offset: Number(url.searchParams.get("offset") || 0) });
+    }
+
+    return json(200, []);
+  });
+
+  try {
+    await page.goto(frontendUrl, { waitUntil: "domcontentloaded" });
+    await page.getByLabel("E-mail").fill("dashboard-e2e@example.test");
+    await page.getByLabel("Senha").fill("SenhaE2E123");
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.getByRole("heading", { name: "Seu dinheiro, com mais clareza." }).waitFor();
+
+    const auxiliaryNotice = page.getByRole("status").filter({ hasText: "dados de planejamento e catálogo" });
+    await auxiliaryNotice.waitFor();
+    const financialLoadsBeforeRetry = financialLoads;
+    await auxiliaryNotice.getByRole("button", { name: "Tentar novamente" }).click();
+    await auxiliaryNotice.waitFor({ state: "detached" });
+    assert.equal(financialLoads, financialLoadsBeforeRetry, "retry auxiliar não deve recarregar dados financeiros");
+
+    await page.getByRole("button", { name: "Movimentos", exact: true }).click();
+    await page.getByLabel("Buscar movimentações").fill("Mercado");
+    await page.getByRole("button", { name: "Aplicar filtros" }).click();
+    await page.getByText("Mercado filtrado", { exact: true }).waitFor();
+    assert.equal(movementUrls.at(-1).searchParams.get("search"), "Mercado");
+
+    summaryFailures = 1;
+    await page.getByLabel("Selecionar período do relatório").selectOption({ index: 1 });
+    const staleNotice = page.getByRole("alert").filter({ hasText: "valores exibidos podem estar desatualizados" });
+    await staleNotice.waitFor();
+    await staleNotice.getByRole("button", { name: "Tentar novamente" }).click();
+    await staleNotice.waitFor({ state: "detached" });
+    assert.equal(movementUrls.at(-1).searchParams.get("search"), "Mercado", "refresh financeiro deve preservar os filtros aplicados");
+
+    catalogUnauthorized = true;
+    await page.getByLabel("Selecionar período do relatório").selectOption({ index: 2 });
+    await page.getByRole("heading", { name: "Que bom ter você de volta." }).waitFor();
+    assert.ok(await page.getByLabel("E-mail").isVisible(), "401 auxiliar deve encerrar a sessão e retornar ao login");
+
+    process.stdout.write("Dashboard React E2E: carregamento independente, retry auxiliar, filtros no refresh, aviso de dados desatualizados e encerramento em 401 passaram.\\n");
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

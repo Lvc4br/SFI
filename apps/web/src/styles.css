@@ -1219,3 +1219,29 @@ button,input,select,textarea{font-family:inherit}
 :root:not([data-theme=dark]) .balance-panel .balance-side-item span{color:#c2e4cd}
 :root:not([data-theme=dark]) .balance-panel p,
 :root:not([data-theme=dark]) .balance-panel .balance-side-item small{color:#d2e5d7}
+
+
+/* Dashboard decision layer — quick actions, honest loading and first-budget guidance */
+.dashboard-action-strip{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 4px;
+  padding:13px;border:1px solid var(--border);border-radius:15px;
+  background:var(--surface);box-shadow:0 4px 16px rgba(22,48,31,.035)
+}
+.dashboard-action-strip .primary-button,.dashboard-action-strip .secondary-button{min-height:42px}
+.dashboard-action-strip button:disabled{cursor:not-allowed;opacity:.48;transform:none;box-shadow:none}
+.budget-empty-card{
+  display:flex;align-items:center;justify-content:space-between;gap:22px;margin-top:16px;padding:22px 24px;
+  border:1px dashed color-mix(in srgb,var(--primary) 42%,var(--border));border-radius:17px;
+  background:linear-gradient(115deg,var(--primary-soft),var(--surface) 72%)
+}
+.budget-empty-card h2{margin:8px 0 6px;font:700 17px Manrope;letter-spacing:-.35px;color:var(--text)}
+.budget-empty-card p{max-width:650px;margin:0;color:var(--muted);font-size:12px;line-height:1.65}
+.budget-empty-card .primary-button{flex:none}
+:root[data-theme=dark] .budget-empty-card{background:linear-gradient(115deg,#203b2b,var(--surface) 78%)}
+@media(max-width:700px){
+  .dashboard-action-strip{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;margin-top:14px}
+  .dashboard-action-strip .primary-button{grid-column:1/-1}
+  .dashboard-action-strip button{width:100%;padding:0 9px;font-size:11px}
+  .budget-empty-card{align-items:stretch;flex-direction:column;gap:15px;padding:18px}
+  .budget-empty-card .primary-button{width:100%}
+}

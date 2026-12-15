@@ -311,3 +311,10 @@ A apresentação é responsiva e mantém os contextos separados: orçamento segu
 7. **Release readiness:** run web build/typecheck, all unit tests and browser E2E on the PR head; perform authenticated manual QA against isolated test data; separately validate API, desktop packaging/signing, backup/restore and operational monitoring.
 
 The quick-action and empty-budget changes are implementation work, not a claim that the dashboard has passed visual QA or is ready for release.
+
+
+### Dashboard — transparência do escopo monetário
+
+O saldo em destaque é um total em BRL e exclui contas de crédito e contas de caixa em outras moedas. Quando houver contas não-credito em moedas diferentes de BRL, o dashboard informa explicitamente quantas ficaram fora do total. Isso evita sugerir conversão cambial ou consolidação de moedas que a aplicação ainda não oferece. Os saldos por moeda permanecem consultáveis nos dados de conta; não há taxa de câmbio inferida nem soma entre moedas. O aviso é contextual e desaparece quando não existem contas de caixa fora de BRL.
+
+Validação pendente: conferir a contagem com carteiras multi-moeda e contas de crédito em moeda estrangeira, além de revisar a quebra de linha em telas de 320 px e tema escuro.

@@ -67,3 +67,14 @@ test("dashboard discloses non-BRL cash accounts excluded from the BRL headline b
   assert.match(app, /className=\"balance-currency-note\"/);
   assert.match(styles, /\.balance-currency-note\{/);
 });
+
+
+test("dashboard previews upcoming recurring commitments with an explicit estimate disclaimer", () => {
+  assert.match(app, /forecast&&upcomingOccurrences\.length>0/);
+  assert.match(app, /O que vem pela frente/);
+  assert.match(app, /a partir das suas recorrências ativas/);
+  assert.match(app, /Ainda não são lançamentos realizados/);
+  assert.match(app, /setSection\("planejar"\)/);
+  assert.match(styles, /\.upcoming-preview\{/);
+  assert.match(styles, /@media\(max-width:640px\)\{\.upcoming-preview/);
+});

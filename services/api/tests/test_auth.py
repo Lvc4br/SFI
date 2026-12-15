@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -652,7 +653,14 @@ def test_password_forgot_ip_rate_limit_aggregates_distinct_emails(client):
 
 
 
-def test_register_ip_rate_limit_aggregates_distinct_emails(client):
+def test_register_ip_rate_limit_aggregates_distinct_emails(client, monkeypatch):
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 15, 12, 0, 0, tzinfo=tz or UTC)
+
+    monkeypatch.setattr("sfi_api.rate_limit.datetime", FrozenDateTime)
+
     for index in range(20):
         response = client.post(
             "/api/v1/auth/register",

@@ -100,6 +100,7 @@ class CreditCardInvoiceResponse(BaseModel):
     total_amount: Decimal
     paid_amount: Decimal
     outstanding_amount: Decimal
+    credit_amount: Decimal = Decimal("0.00")
     status: Literal["open", "closed", "partially_paid", "paid", "overdue"]
 
 

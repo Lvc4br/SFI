@@ -119,3 +119,40 @@ def test_budget_spending_excludes_reversed_expenses(client):
     assert budgets.status_code == 200
     assert budgets.json()[0]["spent_amount"] == "0.00"
     assert budgets.json()[0]["remaining_amount"] == "200.00"
+
+
+def test_transaction_page_uses_stable_id_tiebreaker_across_pages(client):
+    headers = {"Authorization": f"Bearer {register(client, 'transaction-stable-order@example.com')}"}
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta", "account_type": "checking"},
+    ).json()
+    occurred_at = "2026-12-01T12:00:00+00:00"
+    created_ids = []
+    for index in range(3):
+        response = client.post(
+            "/api/v1/finance/transactions",
+            headers=headers,
+            json={
+                "account_id": account["id"],
+                "transaction_type": "expense",
+                "amount": "1.00",
+                "description": f"Desempate {index}",
+                "occurred_at": occurred_at,
+                "idempotency_key": f"stable-order-transaction-{index:04d}",
+            },
+        )
+        assert response.status_code == 201
+        created_ids.append(response.json()["id"])
+
+    first = client.get(
+        "/api/v1/finance/transactions/page?limit=2&offset=0", headers=headers
+    )
+    second = client.get(
+        "/api/v1/finance/transactions/page?limit=2&offset=2", headers=headers
+    )
+    assert first.status_code == second.status_code == 200
+    returned_ids = [item["id"] for item in first.json()["items"] + second.json()["items"]]
+    assert returned_ids == sorted(created_ids, reverse=True)
+    assert len(set(returned_ids)) == 3

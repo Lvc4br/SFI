@@ -14,7 +14,7 @@ test("dashboard core loading is independent from shopping lists and catalog", ()
   assert.match(loader, /auxiliaryDataSequence/);
 });
 
-test("auxiliary loading has independent retry, loading and error states", () => {
+test("financial values are explicitly marked potentially stale when core refresh fails", () => {\n  assert.match(app, /Os valores exibidos podem estar desatualizados/);\n});\n\ntest("auxiliary loading has independent retry, loading and error states", () => {
   assert.match(app, /auxiliaryDataBusy/);
   assert.match(app, /auxiliaryDataError/);
   assert.match(app, /podem estar desatualizados/);

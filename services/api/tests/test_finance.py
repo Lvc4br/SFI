@@ -865,6 +865,59 @@ def test_csv_transaction_import_is_atomic_and_idempotent(client):
     assert transactions.json()[0]["amount"] == "1234.56"
 
 
+def test_csv_transaction_import_idempotency_survives_reordering_and_normalization(client):
+    token = register(client, "csv-reorder@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    account = client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta CSV", "account_type": "checking"},
+    )
+    account_id = account.json()["id"]
+    first_csv = (
+        "account_id;transaction_type;amount;description;occurred_at\n"
+        f'{account_id};expense;1.234,56; Compra A ;2026-11-15T10:00:00-03:00\n'
+        f'{account_id};expense;25,00;Compra B;2026-11-16T10:00:00-03:00\n'
+    )
+    first = client.post(
+        "/api/v1/finance/transactions/import-csv",
+        headers=headers,
+        content=first_csv.encode("utf-8"),
+    )
+    assert first.status_code == 201
+    assert first.json() == {"rows_processed": 2, "created": 2, "skipped": 0}
+
+    reordered_csv = (
+        "account_id,transaction_type,amount,description,occurred_at\n"
+        f'{account_id},expense,25.00,Compra B,2026-11-16T13:00:00Z\n'
+        f'{account_id},expense,1234.56,Compra A,2026-11-15T13:00:00Z\n'
+    )
+    reordered = client.post(
+        "/api/v1/finance/transactions/import-csv",
+        headers=headers,
+        content=reordered_csv.encode("utf-8"),
+    )
+    assert reordered.status_code == 200
+    assert reordered.json() == {"rows_processed": 2, "created": 0, "skipped": 2}
+
+    duplicated_csv = (
+        "account_id,transaction_type,amount,description,occurred_at\n"
+        f'{account_id},expense,1234.56,Compra A,2026-11-15T13:00:00Z\n'
+        f'{account_id},expense,1234.56,Compra A,2026-11-15T13:00:00Z\n'
+    )
+    duplicated = client.post(
+        "/api/v1/finance/transactions/import-csv",
+        headers=headers,
+        content=duplicated_csv.encode("utf-8"),
+    )
+    assert duplicated.status_code == 201
+    assert duplicated.json() == {"rows_processed": 2, "created": 1, "skipped": 1}
+
+    transactions = client.get("/api/v1/finance/transactions", headers=headers)
+    assert transactions.status_code == 200
+    assert len(transactions.json()) == 3
+
+
 def test_csv_transaction_import_rejects_invalid_row_without_partial_commit(client):
     token = register(client, "csv-atomic@example.com")
     headers = {"Authorization": f"Bearer {token}"}

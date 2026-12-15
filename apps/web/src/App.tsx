@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ApiError, dateLabel, money, navigation, parseMoney, readTheme, request } from "./api";
-import { createRequestSequence, loadAuxiliaryDashboardResources } from "./dashboard-loading.js";
+import { dateLabel, money, navigation, parseMoney, readTheme, request } from "./api";
+import { createRequestSequence, loadAuxiliaryDashboardResources, handleAuxiliaryDashboardError, handleCoreDashboardError, requestMovementPage } from "./dashboard-loading.js";
 import { CatalogPanel } from "./CatalogPanel";
 import { CreditCardsPanel } from "./CreditCardsPanel";
 import { FiscalDocumentsPanel } from "./FiscalDocumentsPanel";
@@ -133,13 +133,7 @@ function App(){
       setShoppingBudgetDrafts(current=>{const next={...current};for(const list of lists)if(next[list.id]===undefined)next[list.id]=list.budget_limit??"";return next});
       setCatalogProducts(products);
     }catch(error){
-      if(!auxiliaryDataSequence.current.isCurrent(sequence))return;
-      const message=error instanceof Error?error.message:"Não foi possível atualizar listas e catálogo.";
-      setAuxiliaryDataError(message);
-      if(error instanceof Error&&"status" in error&&(error as Error&{status?:number}).status===401){
-        setDataError("Sua sessão expirou. Entre novamente para continuar.");
-        setUser(null);
-      }
+      handleAuxiliaryDashboardError(error,()=>auxiliaryDataSequence.current.isCurrent(sequence),{setAuxiliaryDataError,setDataError,setUser});
     }finally{
       if(auxiliaryDataSequence.current.isCurrent(sequence))setAuxiliaryDataBusy(false);
     }
@@ -169,7 +163,7 @@ function App(){
       ]);
       if(sequence!==loadDataSequence.current)return;
       setSummary(s);setPreviousSummary(ps);setTransactions(t.items);setTransactionTotal(t.total);setHasMore(t.offset+t.items.length<t.total);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
-    }catch(error){if(sequence===loadDataSequence.current){const message=error instanceof Error?error.message:"Erro ao carregar seus dados.";setDataError("Não foi possível atualizar os dados financeiros. Os valores exibidos podem estar desatualizados. "+message);if(error instanceof ApiError&&error.status===401)setUser(null)}}
+    }catch(error){handleCoreDashboardError(error,()=>sequence===loadDataSequence.current,{setDataError,setUser})}
     finally{if(sequence===loadDataSequence.current)setDataBusy(false)}
   },[reportingBasis,dashboardPeriod,loadAuxiliaryData]);
   useEffect(()=>{
@@ -413,27 +407,33 @@ function App(){
     const filters=params.toString();
     params.set("limit","200");params.set("offset","0");
     setLoadingMore(true);
-    try{
-      const page=await request<TransactionPage>("/finance/transactions/page?"+params.toString());
-      if(sequence!==movementRequestSequence.current)return;
-      activeTransactionFiltersRef.current=filters;
-      setActiveTransactionFilters(filters);
-      setTransactions(page.items);setTransactionTotal(page.total);setHasMore(page.offset+page.items.length<page.total);
-    }catch(error){if(sequence===movementRequestSequence.current)setDataError(error instanceof Error?error.message:"Não foi possível aplicar os filtros.")}
-    finally{if(sequence===movementRequestSequence.current)setLoadingMore(false)}
+    await requestMovementPage<TransactionPage>({
+      loadPage:()=>request<TransactionPage>("/finance/transactions/page?"+params.toString()),
+      isCurrent:()=>sequence===movementRequestSequence.current,
+      onSuccess:(page)=>{
+        activeTransactionFiltersRef.current=filters;
+        setActiveTransactionFilters(filters);
+        setTransactions(page.items);setTransactionTotal(page.total);setHasMore(page.offset+page.items.length<page.total);
+      },
+      onError:(error)=>setDataError(error instanceof Error?error.message:"Não foi possível aplicar os filtros."),
+      onSettled:()=>setLoadingMore(false),
+    });
   }
   async function clearMovementFilters(){
     const sequence=++movementRequestSequence.current;
     setLoadingMore(true);setDataError("");
-    try{
-      const page=await request<TransactionPage>("/finance/transactions/page?limit=200&offset=0");
-      if(sequence!==movementRequestSequence.current)return;
-      setMovementSearch("");setMovementType("all");setMovementAccount("all");setMovementCategory("all");setMovementStartDate("");setMovementEndDate("");setMovementMinAmount("");setMovementMaxAmount("");
-      activeTransactionFiltersRef.current="";
-      setActiveTransactionFilters("");
-      setTransactions(page.items);setTransactionTotal(page.total);setHasMore(page.offset+page.items.length<page.total);
-    }catch(error){if(sequence===movementRequestSequence.current)setDataError(error instanceof Error?error.message:"Não foi possível limpar os filtros.")}
-    finally{if(sequence===movementRequestSequence.current)setLoadingMore(false)}
+    await requestMovementPage<TransactionPage>({
+      loadPage:()=>request<TransactionPage>("/finance/transactions/page?limit=200&offset=0"),
+      isCurrent:()=>sequence===movementRequestSequence.current,
+      onSuccess:(page)=>{
+        setMovementSearch("");setMovementType("all");setMovementAccount("all");setMovementCategory("all");setMovementStartDate("");setMovementEndDate("");setMovementMinAmount("");setMovementMaxAmount("");
+        activeTransactionFiltersRef.current="";
+        setActiveTransactionFilters("");
+        setTransactions(page.items);setTransactionTotal(page.total);setHasMore(page.offset+page.items.length<page.total);
+      },
+      onError:(error)=>setDataError(error instanceof Error?error.message:"Não foi possível limpar os filtros."),
+      onSettled:()=>setLoadingMore(false),
+    });
   }
 
   async function submitTransfer(event:FormEvent){

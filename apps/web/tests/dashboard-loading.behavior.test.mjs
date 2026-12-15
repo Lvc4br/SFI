@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import {
   createRequestSequence,
   loadAuxiliaryDashboardResources,
+  handleAuxiliaryDashboardError,
+  handleCoreDashboardError,
+  requestMovementPage,
 } from "../src/dashboard-loading.js";
 
 function deferred() {
@@ -93,3 +96,93 @@ test("a newer request invalidates an older in-flight response", async () => {
   assert.deepEqual(committed, ["new"]);
 });
 
+
+test("a failed financial refresh marks retained values as potentially stale", async () => {
+  const messages = [];
+  const users = [];
+  handleCoreDashboardError(new Error("network unavailable"), () => true, {
+    setDataError: (message) => messages.push(message),
+    setUser: (user) => users.push(user),
+  });
+  assert.match(messages[0], /valores exibidos podem estar desatualizados/);
+  assert.deepEqual(users, []);
+});
+
+test("a core HTTP 401 shows the stale warning and ends the session", () => {
+  const messages = [];
+  const users = [];
+  const unauthorized = Object.assign(new Error("unauthorized"), { status: 401 });
+  handleCoreDashboardError(unauthorized, () => true, {
+    setDataError: (message) => messages.push(message),
+    setUser: (user) => users.push(user),
+  });
+  assert.match(messages[0], /dados financeiros/);
+  assert.deepEqual(users, [null]);
+});
+
+test("an auxiliary HTTP 401 ends the session instead of presenting partial success", () => {
+  const auxiliaryErrors = [];
+  const dataErrors = [];
+  const users = [];
+  const unauthorized = Object.assign(new Error("unauthorized"), { status: 401 });
+  handleAuxiliaryDashboardError(unauthorized, () => true, {
+    setAuxiliaryDataError: (message) => auxiliaryErrors.push(message),
+    setDataError: (message) => dataErrors.push(message),
+    setUser: (user) => users.push(user),
+  });
+  assert.deepEqual(users, [null]);
+  assert.match(dataErrors[0], /sessão expirou/);
+  assert.match(auxiliaryErrors[0], /unauthorized/);
+});
+
+test("a stale core error cannot replace current dashboard state", () => {
+  const calls = [];
+  handleCoreDashboardError(new Error("late failure"), () => false, {
+    setDataError: (message) => calls.push(message),
+    setUser: (user) => calls.push(user),
+  });
+  assert.deepEqual(calls, []);
+});
+
+test("movement filters are committed only after a successful current page response", async () => {
+  const state = { filters: "old", rows: ["old"], busy: true };
+  await requestMovementPage({
+    loadPage: async () => ({ items: ["new"], total: 1, offset: 0 }),
+    isCurrent: () => true,
+    onSuccess: (page) => { state.filters = "new"; state.rows = page.items; },
+    onError: () => assert.fail("unexpected error"),
+    onSettled: () => { state.busy = false; },
+  });
+  assert.deepEqual(state, { filters: "new", rows: ["new"], busy: false });
+});
+
+test("clearing filters leaves controls and results untouched when the unfiltered page fails", async () => {
+  const state = { filters: "search=rent", rows: ["filtered"], busy: true };
+  await requestMovementPage({
+    loadPage: async () => { throw new Error("service unavailable"); },
+    isCurrent: () => true,
+    onSuccess: () => assert.fail("must not clear on failed request"),
+    onError: (error) => { state.error = error.message; },
+    onSettled: () => { state.busy = false; },
+  });
+  assert.deepEqual(state, {
+    filters: "search=rent", rows: ["filtered"], busy: false, error: "service unavailable",
+  });
+});
+
+test("an older movement response cannot commit or clear the current loading state", async () => {
+  const pending = deferred();
+  let current = false;
+  const calls = [];
+  const work = requestMovementPage({
+    loadPage: () => pending.promise,
+    isCurrent: () => current,
+    onSuccess: () => calls.push("success"),
+    onError: () => calls.push("error"),
+    onSettled: () => calls.push("settled"),
+  });
+  current = false;
+  pending.resolve({ items: [], total: 0, offset: 0 });
+  await work;
+  assert.deepEqual(calls, []);
+});

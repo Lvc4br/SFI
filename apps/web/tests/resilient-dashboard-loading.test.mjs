@@ -17,7 +17,7 @@ test("dashboard core loading is independent from shopping lists and catalog", ()
 });
 
 test("financial values are explicitly marked potentially stale when core refresh fails", () => {
-  assert.match(app, /Os valores exibidos podem estar desatualizados/);
+  assert.match(dashboardLoading, /valores exibidos podem estar desatualizados/);
 });
 
 test("auxiliary loading has independent retry, loading and error states", () => {
@@ -30,8 +30,9 @@ test("auxiliary loading has independent retry, loading and error states", () => 
 test("auxiliary session expiry returns the app to authentication instead of partial success", () => {
   assert.match(api, /export class ApiError extends Error/);
   assert.match(api, /throw new ApiError\(message, response\.status\)/);
-  assert.match(app, /error instanceof ApiError&&error\.status===401/);
-  assert.match(app, /setUser\(null\)/);
+  assert.match(app, /handleAuxiliaryDashboardError/);
+  assert.match(dashboardLoading, /error\.status === 401/);
+  assert.match(dashboardLoading, /setUser\(null\)/);
 });
 
 test("dashboard refresh preserves the currently applied server-side movement filters", () => {

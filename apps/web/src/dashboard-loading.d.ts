@@ -13,3 +13,36 @@ export function loadAuxiliaryDashboardResources<
 >(
   request: DashboardRequest,
 ): Promise<{ shoppingLists: ShoppingLists; catalogProducts: CatalogProducts }>;
+
+export interface MovementPage<T> {
+  items: T[];
+  total: number;
+  offset: number;
+}
+export function requestMovementPage<TPage>({
+  loadPage,
+  isCurrent,
+  onSuccess,
+  onError,
+  onSettled,
+}: {
+  loadPage: () => Promise<TPage>;
+  isCurrent: () => boolean;
+  onSuccess: (page: TPage) => void;
+  onError: (error: unknown) => void;
+  onSettled: () => void;
+}): Promise<void>;
+export function handleCoreDashboardError(
+  error: unknown,
+  isCurrent: () => boolean,
+  callbacks: { setDataError: (message: string) => void; setUser: (user: null) => void },
+): void;
+export function handleAuxiliaryDashboardError(
+  error: unknown,
+  isCurrent: () => boolean,
+  callbacks: {
+    setAuxiliaryDataError: (message: string) => void;
+    setDataError: (message: string) => void;
+    setUser: (user: null) => void;
+  },
+): void;

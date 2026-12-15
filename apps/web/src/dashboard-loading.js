@@ -13,9 +13,6 @@ export function createRequestSequence() {
     isCurrent(sequence) {
       return sequence === current;
     },
-    invalidate() {
-      current += 1;
-    },
   };
 }
 

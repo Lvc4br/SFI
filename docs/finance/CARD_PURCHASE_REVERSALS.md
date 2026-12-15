@@ -1,6 +1,6 @@
 # Estorno de compras no cartão — contrato de domínio
 
-Status: proposta técnica para a issue #237. Este documento define o comportamento contábil antes da implementação; não altera dados nem habilita o endpoint.
+Status: implementação candidata na PR #238, ainda sem homologação. O contrato, a migration 0041, os modelos, o endpoint e a interface Web estão na branch; a integração em `main` depende de CI, E2E, CodeQL e revisão final.
 
 ## 1. Modelo financeiro existente
 
@@ -34,7 +34,7 @@ O estorno de compra é um **crédito do estabelecimento no cartão**, não um es
 
 ## 3. Registros e invariantes necessários
 
-A implementação deverá introduzir registros append-only, com ownership composto:
+A implementação introduz registros append-only, com ownership composto:
 - cabeçalho de estorno: usuário, compra, chave idempotente, valor, moeda, data, motivo opcional e timestamp de criação;
 - alocações de estorno: usuário, estorno, parcela, fatura e valor alocado; a FK composta garante que a fatura corresponde à parcela;
 - triggers PostgreSQL rejeitam UPDATE/DELETE nos registros de estorno e alocação, tornando o histórico imutável também no banco;
@@ -62,7 +62,7 @@ Ordem de bloqueio transacional:
 4. recalcular pagamentos não revertidos e alocações já existentes;
 5. inserir estorno e alocações atomicamente.
 
-O endpoint deve:
+O endpoint implementa os seguintes controles:
 - exigir chave idempotente de 16–100 caracteres;
 - retornar o mesmo estorno para repetição com a mesma chave e mesma compra;
 - rejeitar chave já usada com outra compra;
@@ -85,14 +85,17 @@ A data pode ser omitida e assumir o instante atual. Não aceitar valor/moeda no 
 
 O endpoint genérico `/finance/transactions/{id}/reverse` continuará recusando transações `card-purchase:` e apontará para o fluxo específico.
 
-## 6. Plano de implementação e testes obrigatórios
+## 6. Implementação e validação
 
-1. Migração aditiva para cabeçalho/alocações de estorno e índices/restrições compostas de ownership.
-2. Cálculo centralizado de total líquido, pago, pendente e crédito da fatura; atualizar respostas e linhas da fatura sem quebrar clientes atuais.
-3. Endpoint transacional com bloqueios estáveis e idempotência PostgreSQL.
-4. Testes PostgreSQL: compra à vista e parcelada; faturas aberta/fechada/parcial/paga; parcelas em múltiplas faturas; crédito excedente por fatura; retry igual e chave divergente; dois estornos concorrentes; estorno concorrente com pagamento; estorno concorrente com reversão de pagamento; ownership e histórico inconsistente.
-5. Verificar que saldo da conta de crédito é reduzido pelo crédito do estorno uma única vez e que conta bancária não recebe crédito artificial.
-6. Atualizar documentação/API e depois integrar UX Web para ação de estorno, confirmação e histórico.
+- [x] Migration aditiva 0041, FKs compostas, unicidade, RLS forçado e triggers de imutabilidade.
+- [x] Modelos de estorno e alocação; cálculo de total líquido, pagamento efetivo, pendência e crédito excedente.
+- [x] Endpoint transacional com bloqueios estáveis e idempotência PostgreSQL.
+- [x] Interface Web com confirmação, histórico e indicadores de crédito.
+- [x] Atualização da exportação de dados, verificadores RLS e documentação.
+- [x] Testes API para compra paga parcialmente, histórico, idempotência, ownership, valores de fatura e saldo bancário.
+- [x] Testes PostgreSQL adicionados para retry concorrente e corrida entre pagamento e estorno.
+- [ ] CI, Browser Session E2E e CodeQL aprovados no SHA final.
+- [ ] Auditoria dos resultados, revisão final e merge por PR.
 
 ## 7. Fora do escopo
 

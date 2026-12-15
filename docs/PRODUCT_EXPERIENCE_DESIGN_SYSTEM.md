@@ -318,3 +318,8 @@ The quick-action and empty-budget changes are implementation work, not a claim t
 O saldo em destaque é um total em BRL e exclui contas de crédito e contas de caixa em outras moedas. Quando houver contas não-credito em moedas diferentes de BRL, o dashboard informa explicitamente quantas ficaram fora do total. Isso evita sugerir conversão cambial ou consolidação de moedas que a aplicação ainda não oferece. Os saldos por moeda permanecem consultáveis nos dados de conta; não há taxa de câmbio inferida nem soma entre moedas. O aviso é contextual e desaparece quando não existem contas de caixa fora de BRL.
 
 Validação pendente: conferir a contagem com carteiras multi-moeda e contas de crédito em moeda estrangeira, além de revisar a quebra de linha em telas de 320 px e tema escuro.
+
+
+### Dashboard — próximos compromissos
+
+A página inicial passa a apresentar até quatro ocorrências futuras retornadas pelo forecast existente, somente quando a resposta de previsão está disponível e há ocorrências. Cada item mantém descrição, data, conta, moeda e sinal conforme o tipo. A interface declara que os itens vêm de recorrências ativas e ainda não são lançamentos realizados; não estima saldo final nem duplica esses eventos no histórico. O acesso ao planejamento continua disponível para consultar a previsão completa. O bloco é responsivo e não aparece quando não há dados de forecast ou compromissos.

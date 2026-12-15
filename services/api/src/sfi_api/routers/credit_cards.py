@@ -301,7 +301,12 @@ async def reverse_card_purchase(
             CreditCardPurchase.credit_card_id == card.id,
             CreditCardPurchase.user_id == user.id,
         ))
-        if duplicate.purchase_id != purchase_id or duplicate_purchase is None or duplicate.reason != payload.reason:
+        if (
+            duplicate.purchase_id != purchase_id
+            or duplicate_purchase is None
+            or duplicate.reason != payload.reason
+            or (payload.reversed_at is not None and _utc(duplicate.reversed_at) != payload.reversed_at)
+        ):
             raise HTTPException(status_code=409, detail="Chave de idempotência já utilizada com outros dados.")
         rows = (await session.execute(
             select(CreditCardPurchaseReversalAllocation, CreditCardInstallment)
@@ -337,7 +342,11 @@ async def reverse_card_purchase(
         CreditCardPurchaseReversal.purchase_id == purchase.id,
     ))
     if existing_reversal is not None:
-        if existing_reversal.idempotency_key != idempotency_key or existing_reversal.reason != payload.reason:
+        if (
+            existing_reversal.idempotency_key != idempotency_key
+            or existing_reversal.reason != payload.reason
+            or (payload.reversed_at is not None and _utc(existing_reversal.reversed_at) != payload.reversed_at)
+        ):
             raise HTTPException(status_code=409, detail="Esta compra já possui estorno registrado.")
         rows = (await session.execute(
             select(CreditCardPurchaseReversalAllocation, CreditCardInstallment)
@@ -392,10 +401,11 @@ async def reverse_card_purchase(
     if account is None or account.account_type != "credit" or original is None:
         raise HTTPException(status_code=409, detail="Lançamento financeiro original inconsistente; estorno bloqueado.")
 
+    reversal_at = payload.reversed_at or datetime.now(UTC)
     reversal = CreditCardPurchaseReversal(
         user_id=user.id, purchase_id=purchase.id, amount=purchase.amount,
         currency=purchase.currency, idempotency_key=idempotency_key,
-        reason=payload.reason, reversed_at=payload.reversed_at,
+        reason=payload.reason, reversed_at=reversal_at,
     )
     session.add(reversal)
     try:
@@ -413,7 +423,7 @@ async def reverse_card_purchase(
             transaction_type="income", amount=purchase.amount, currency=purchase.currency,
             description=f"Estorno de compra no cartão: {purchase.description}",
             idempotency_key=f"card-purchase-reversal:{reversal.id}",
-            occurred_at=payload.reversed_at,
+            occurred_at=reversal_at,
         ))
         await session.commit()
         await session.refresh(reversal)

@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import io
+import json
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -425,6 +426,7 @@ async def import_transactions_csv(
     category_cache: dict[uuid.UUID, Category] = {}
     pending: list[Transaction] = []
     skipped = 0
+    canonical_occurrences: dict[str, int] = {}
 
     for row_number, row in enumerate(normalized_rows, start=2):
         try:
@@ -435,17 +437,6 @@ async def import_transactions_csv(
                 raw_amount = raw_amount.replace(".", "").replace(",", ".")
             elif "," in raw_amount:
                 raw_amount = raw_amount.replace(",", ".")
-            canonical = "|".join((
-                str(account_id),
-                str(category_id or ""),
-                row["transaction_type"].lower(),
-                raw_amount,
-                row["description"],
-                row["occurred_at"],
-            ))
-            key = hashlib.sha256(
-                f"{user.id}:{row_number}:{canonical}".encode()
-            ).hexdigest()
             payload = TransactionCreate.model_validate({
                 "account_id": account_id,
                 "category_id": category_id,
@@ -453,8 +444,26 @@ async def import_transactions_csv(
                 "amount": raw_amount,
                 "description": row["description"],
                 "occurred_at": row["occurred_at"],
-                "idempotency_key": key,
+                "idempotency_key": "csv-import-placeholder-key",
             })
+            canonical = json.dumps(
+                [
+                    str(payload.account_id),
+                    str(payload.category_id or ""),
+                    payload.transaction_type,
+                    format(payload.amount, "f"),
+                    payload.description,
+                    payload.occurred_at.isoformat(),
+                ],
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+            occurrence = canonical_occurrences.get(canonical, 0)
+            canonical_occurrences[canonical] = occurrence + 1
+            key = hashlib.sha256(
+                f"{user.id}:{canonical}:{occurrence}".encode()
+            ).hexdigest()
+            payload = payload.model_copy(update={"idempotency_key": key})
         except (KeyError, ValueError, TypeError, ValidationError):
             raise HTTPException(
                 status_code=422,

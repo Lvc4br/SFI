@@ -278,6 +278,10 @@ class CreditCardInstallment(Base):
     __tablename__ = "credit_card_installments"
     __table_args__ = (
         UniqueConstraint("id", "user_id", name="uq_credit_card_installments_id_user"),
+        UniqueConstraint(
+            "id", "user_id", "invoice_id",
+            name="uq_credit_card_installments_id_user_invoice",
+        ),
         UniqueConstraint("user_id", "purchase_id", "installment_number", name="uq_credit_card_installment_number"),
         ForeignKeyConstraint(
             ["purchase_id", "user_id"], ["credit_card_purchases.id", "credit_card_purchases.user_id"],
@@ -371,8 +375,12 @@ class CreditCardPurchaseReversalAllocation(Base):
             name="fk_cc_purchase_reversal_alloc_reversal_owner", ondelete="RESTRICT",
         ),
         ForeignKeyConstraint(
-            ["installment_id", "user_id"],
-            ["credit_card_installments.id", "credit_card_installments.user_id"],
+            ["installment_id", "user_id", "invoice_id"],
+            [
+                "credit_card_installments.id",
+                "credit_card_installments.user_id",
+                "credit_card_installments.invoice_id",
+            ],
             name="fk_cc_purchase_reversal_alloc_installment_owner", ondelete="RESTRICT",
         ),
         ForeignKeyConstraint(

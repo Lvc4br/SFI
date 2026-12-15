@@ -328,3 +328,105 @@ def test_credit_card_available_limit_includes_opening_balance(test_client):
         },
     )
     assert rejected.status_code == 422
+
+
+def test_card_purchase_reversal_creates_credit_without_reversing_bank_payment(test_client):
+    headers = _register(test_client, "card-purchase-reversal@example.com")
+    _, card = _create_card(test_client, headers)
+    bank = test_client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta corrente", "account_type": "checking", "opening_balance": "1000.00"},
+    )
+    assert bank.status_code == 201
+    purchase = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra a devolver",
+            "amount": "120.00",
+            "installments_count": 1,
+            "purchased_at": "2026-11-20T12:00:00-03:00",
+            "idempotency_key": "card-reversal-purchase-0001",
+        },
+    )
+    assert purchase.status_code == 201
+    invoice = test_client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers,
+    ).json()[0]
+    payment = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/payments",
+        headers=headers,
+        json={
+            "source_account_id": bank.json()["id"],
+            "amount": "40.00",
+            "paid_at": "2026-11-25T12:00:00-03:00",
+            "idempotency_key": "card-reversal-payment-0001",
+        },
+    )
+    assert payment.status_code == 201
+
+    reversal = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-request-0001"},
+        json={"reason": "Estabelecimento cancelou a compra"},
+    )
+    assert reversal.status_code == 201
+    assert reversal.json()["amount"] == "120.00"
+    assert len(reversal.json()["allocations"]) == 1
+
+    invoices = test_client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers,
+    )
+    updated = next(item for item in invoices.json() if item["id"] == invoice["id"])
+    assert updated["total_amount"] == "0.00"
+    assert updated["paid_amount"] == "40.00"
+    assert updated["outstanding_amount"] == "0.00"
+    assert updated["credit_amount"] == "40.00"
+
+    transactions = test_client.get("/api/v1/finance/transactions", headers=headers)
+    assert transactions.status_code == 200
+    assert len([item for item in transactions.json() if item["description"] == "Compra a devolver"]) == 1
+    assert len([item for item in transactions.json() if "Estorno de compra no cartão" in item["description"]]) == 1
+
+    retry = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-request-0001"},
+        json={"reason": "Estabelecimento cancelou a compra"},
+    )
+    assert retry.status_code == 200
+    assert retry.json()["id"] == reversal.json()["id"]
+
+    conflict = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-request-0002"},
+        json={"reason": "Outro pedido"},
+    )
+    assert conflict.status_code == 409
+
+
+def test_card_purchase_reversal_isolated_between_users(test_client):
+    owner = _register(test_client, "card-reversal-owner@example.com")
+    other = _register(test_client, "card-reversal-other@example.com")
+    _, card = _create_card(test_client, owner)
+    purchase = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=owner,
+        json={
+            "description": "Compra privada",
+            "amount": "30.00",
+            "installments_count": 1,
+            "idempotency_key": "card-reversal-private-001",
+        },
+    )
+    assert purchase.status_code == 201
+    denied = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=other,
+        params={"idempotency_key": "card-reversal-foreign-001"},
+        json={"reason": "Tentativa externa"},
+    )
+    assert denied.status_code == 404

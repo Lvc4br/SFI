@@ -33,9 +33,9 @@ from sfi_api.schemas.credit_cards import (
     CreditCardInvoiceResponse,
     CreditCardPurchaseCreate,
     CreditCardPurchaseResponse,
+    CreditCardPurchaseReversalAllocationResponse,
     CreditCardPurchaseReversalCreate,
     CreditCardPurchaseReversalResponse,
-    CreditCardPurchaseReversalAllocationResponse,
     CreditCardResponse,
 )
 

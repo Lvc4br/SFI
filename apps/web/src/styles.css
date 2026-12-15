@@ -1261,3 +1261,11 @@ button,input,select,textarea{font-family:inherit}
 .upcoming-preview-item .transaction-description{flex:1;min-width:0}
 .upcoming-preview-item .transaction-description strong,.upcoming-preview-item .transaction-description small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:640px){.upcoming-preview{padding:16px;margin:16px 0}.upcoming-preview-heading{display:block}.upcoming-preview-heading>.text-action{margin-top:10px}.upcoming-preview-item{gap:9px}.upcoming-preview-item>.amount{font-size:13px}}
+
+
+/* Card overview: keep registered limit distinct from invoice debt and payments. */
+.credit-card-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0}
+.credit-card-overview article{display:flex;flex-direction:column;gap:9px;min-width:0;padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.credit-card-overview article>strong{font-size:clamp(1.25rem,2vw,1.8rem);font-variant-numeric:tabular-nums;letter-spacing:-.035em;overflow-wrap:anywhere}
+.credit-card-overview article>small{color:var(--muted);line-height:1.45}
+@media(max-width:700px){.credit-card-overview{grid-template-columns:1fr;gap:10px}.credit-card-overview article{padding:16px}}

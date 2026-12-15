@@ -27,7 +27,7 @@ This is a product-quality target, not a claim that the current release is alread
 Primary destinations:
 - Início: overview, alerts, cash position, upcoming activity, quick actions.
 - Movimentações: searchable ledger, filters, detail, import and reconciliation status.
-- Cartões: cards, invoices, due dates, available/used limits and payment history.
+- Cartões: cards, invoices, due dates, registered credit limits, invoice balances and payment history. Show available credit only when the backend contract accounts for all pending authorizations and purchases.
 - Patrimônio: assets, liabilities, net worth and investment information.
 - Conciliação: imported statement lines, match suggestions, evidence and human confirmation.
 - Economia: official indicators, source/date and context.

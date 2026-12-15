@@ -9,6 +9,7 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
   let shoppingFailures = 1;
   let catalogUnauthorized = false;
   let summaryFailures = 0;
+  let unfilteredMovementFailures = 0;
   let financialLoads = 0;
   const movementUrls = [];
 
@@ -70,6 +71,10 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
     if (path === "/finance/transactions/page" && method === "GET") {
       movementUrls.push(url);
       const search = url.searchParams.get("search") || "";
+      if (!search && unfilteredMovementFailures > 0) {
+        unfilteredMovementFailures -= 1;
+        return json(503, { detail: "Falha simulada ao limpar filtros" });
+      }
       const items = search.toLowerCase().includes("mercado") ? [{
         id: "transaction-e2e",
         transfer_id: null,
@@ -105,17 +110,41 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
 
     await page.getByRole("button", { name: "Movimentos", exact: true }).click();
     await page.getByLabel("Buscar movimentações").fill("Mercado");
+    const filteredPage = page.waitForResponse((response) => response.url().includes("/finance/transactions/page") && response.request().method() === "GET");
     await page.getByRole("button", { name: "Aplicar filtros" }).click();
+    await filteredPage;
     await page.getByText("Mercado filtrado", { exact: true }).waitFor();
     assert.equal(movementUrls.at(-1).searchParams.get("search"), "Mercado");
 
+    unfilteredMovementFailures = 1;
+    await page.getByRole("button", { name: "Limpar filtros" }).click();
+    await page.getByRole("alert").filter({ hasText: "Falha simulada ao limpar filtros" }).waitFor();
+    assert.equal(await page.getByLabel("Buscar movimentações").inputValue(), "Mercado", "falha ao limpar deve preservar os controles");
+    await page.getByText("Mercado filtrado", { exact: true }).waitFor();
+
+    const clearPage = page.waitForResponse((response) => response.url().includes("/finance/transactions/page") && response.request().method() === "GET");
+    await page.getByRole("button", { name: "Limpar filtros" }).click();
+    await clearPage;
+    assert.equal(await page.getByLabel("Buscar movimentações").inputValue(), "", "limpeza bem-sucedida deve atualizar os controles");
+
+    await page.getByLabel("Buscar movimentações").fill("Mercado");
+    const reappliedPage = page.waitForResponse((response) => response.url().includes("/finance/transactions/page") && response.request().method() === "GET");
+    await page.getByRole("button", { name: "Aplicar filtros" }).click();
+    await reappliedPage;
+
     summaryFailures = 1;
+    const failedRefreshPage = page.waitForResponse((response) => response.url().includes("/finance/transactions/page") && response.request().method() === "GET");
     await page.getByLabel("Selecionar período do relatório").selectOption({ index: 1 });
+    await failedRefreshPage;
     const staleNotice = page.getByRole("alert").filter({ hasText: "valores exibidos podem estar desatualizados" });
     await staleNotice.waitFor();
-    await staleNotice.getByRole("button", { name: "Tentar novamente" }).click();
-    await staleNotice.waitFor({ state: "detached" });
     assert.equal(movementUrls.at(-1).searchParams.get("search"), "Mercado", "refresh financeiro deve preservar os filtros aplicados");
+
+    const retryRefreshPage = page.waitForResponse((response) => response.url().includes("/finance/transactions/page") && response.request().method() === "GET");
+    await staleNotice.getByRole("button", { name: "Tentar novamente" }).click();
+    await retryRefreshPage;
+    await staleNotice.waitFor({ state: "detached" });
+    assert.equal(movementUrls.at(-1).searchParams.get("search"), "Mercado");
 
     catalogUnauthorized = true;
     await page.getByLabel("Selecionar período do relatório").selectOption({ index: 2 });

@@ -406,7 +406,8 @@ def test_card_purchase_reversal_creates_credit_without_reversing_bank_payment(te
     )
     assert bank_balance.status_code == card_balance.status_code == 200
     assert bank_balance.json()["balance"] == "960.00"
-    assert card_balance.json()["balance"] == "40.00"
+    # Credit-card account balances use the liability convention: a credit reduces the amount owed, so it is negative.
+    assert card_balance.json()["balance"] == "-40.00"
 
     retry = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",

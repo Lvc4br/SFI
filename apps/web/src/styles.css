@@ -1209,3 +1209,13 @@ button,input,select,textarea{font-family:inherit}
   html{scroll-behavior:auto}
   .nav-item:hover,.metric-grid article:hover,.primary-button:hover,.icon-button:hover{transform:none}
 }
+
+/* Keep the premium forest-green balance surface above legacy light-theme overrides. */
+:root:not([data-theme=dark]) .balance-panel{
+  background:radial-gradient(circle at 82% 18%,rgba(135,208,158,.20),transparent 28%),linear-gradient(118deg,#153d2a 0%,#1d5b3b 58%,#17452f 100%);
+  color:#f0f6f1;border-color:#285a40;box-shadow:0 18px 40px rgba(21,66,42,.15)
+}
+:root:not([data-theme=dark]) .balance-panel .panel-label,
+:root:not([data-theme=dark]) .balance-panel .balance-side-item span{color:#c2e4cd}
+:root:not([data-theme=dark]) .balance-panel p,
+:root:not([data-theme=dark]) .balance-panel .balance-side-item small{color:#d2e5d7}

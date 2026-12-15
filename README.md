@@ -86,7 +86,7 @@ O script confirma o host de destino e pede que você digite `APLICAR`; depois ex
 
 ## Estado de entrega
 
-- Main atual: `563825f6a83cca236eaba368d46c961963c9fd11` (15/12/2026, após integração das PRs #218, #219 e #220).
+- Main atual: `8c9a9550c9811c806b77e19ea270f2f677257a73` (15/12/2026, após integração das PRs #218–#230; PR #225 encerrada após validação comportamental pós-merge).
 - PR #203 integrada por squash: a tela local de configuração usa a API oficial `@tauri-apps/api` 2.13.0 empacotada localmente; `withGlobalTauri` está desabilitado e não há dependência de CDN.
 - PR #205 integrada por squash (`0bd40969`): a persistência de `server.json` no Desktop usa arquivo temporário e backup, com rollback e recuperação na inicialização; testes cobrem criação, substituição, arquivo corrompido e interrupção.
 - PR #207 integrada por squash (`9cf8a09a`): a ação nativa de limpar servidor remove também os artefatos `.json.bak` e `.json.tmp` antes de apagar a configuração principal, impedindo a restauração acidental de endpoint antigo. Foram adicionados testes para limpeza completa e idempotência.

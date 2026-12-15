@@ -37,3 +37,12 @@ test("dashboard guides first-time budget setup without inventing financial data"
   assert.match(styles, /\.budget-empty-card/);
   assert.match(styles, /\.dashboard-action-strip/);
 });
+
+test("mobile More menu uses menu semantics and closes on outside interaction or Escape", () => {
+  assert.match(app, /mobileMoreRef=useRef<HTMLDivElement\|null>\(null\)/);
+  assert.match(app, /role="menu" aria-label="Mais áreas"/);
+  assert.match(app, /role="menuitem"/);
+  assert.match(app, /document\.addEventListener\("pointerdown",closeOutside\)/);
+  assert.match(app, /event\.key!=="Escape"/);
+  assert.match(app, /mobileMoreRef\.current\?\.querySelector<HTMLButtonElement>\("button"\)\?\.focus\(\)/);
+});

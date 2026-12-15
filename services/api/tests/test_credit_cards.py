@@ -384,6 +384,7 @@ def test_card_purchase_reversal_creates_credit_without_reversing_bank_payment(te
     assert updated["paid_amount"] == "40.00"
     assert updated["outstanding_amount"] == "0.00"
     assert updated["credit_amount"] == "40.00"
+    assert updated["status"] == "paid"
 
     transactions = test_client.get("/api/v1/finance/transactions", headers=headers)
     assert transactions.status_code == 200

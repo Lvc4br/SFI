@@ -323,3 +323,10 @@ Validação pendente: conferir a contagem com carteiras multi-moeda e contas de 
 ### Dashboard — próximos compromissos
 
 A página inicial passa a apresentar até quatro ocorrências futuras retornadas pelo forecast existente, somente quando a resposta de previsão está disponível e há ocorrências. Cada item mantém descrição, data, conta, moeda e sinal conforme o tipo. A interface declara que os itens vêm de recorrências ativas e ainda não são lançamentos realizados; não estima saldo final nem duplica esses eventos no histórico. O acesso ao planejamento continua disponível para consultar a previsão completa. O bloco é responsivo e não aparece quando não há dados de forecast ou compromissos.
+
+
+### Cartões — resumo financeiro sem inferir limite disponível
+
+A área de cartões apresenta um resumo do cartão selecionado com três grandezas separadas: limite cadastrado, soma pendente nas faturas retornadas pela API e soma já paga nessas faturas. Os valores de fatura são agregados somente a partir dos registros recebidos; a interface não subtrai a dívida do limite nem chama o resultado de “limite disponível”, pois o contrato atual não confirma compras ainda não faturadas, autorizações pendentes ou a semântica de utilização total do limite. O resumo é ocultado durante a atualização das faturas e a tela comunica explicitamente o carregamento. A moeda vem da conta vinculada ao cartão. Nenhum cálculo de crédito, endpoint, dado persistido ou fluxo de pagamento foi alterado.
+
+Validação pendente: build/typecheck, teste automatizado do agregado e renderização responsiva; conferir a semântica de completude da lista de faturas no contrato da API antes de qualquer indicador de limite disponível.

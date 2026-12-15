@@ -14,6 +14,11 @@ depends_on = None
 
 
 def upgrade() -> None:
+    op.create_unique_constraint(
+        "uq_credit_card_installments_id_user_invoice",
+        "credit_card_installments",
+        ["id", "user_id", "invoice_id"],
+    )
     op.create_table(
         "credit_card_purchase_reversals",
         sa.Column("id", postgresql.UUID(as_uuid=True), nullable=False),
@@ -53,8 +58,12 @@ def upgrade() -> None:
             name="fk_cc_purchase_reversal_alloc_reversal_owner", ondelete="RESTRICT",
         ),
         sa.ForeignKeyConstraint(
-            ["installment_id", "user_id"],
-            ["credit_card_installments.id", "credit_card_installments.user_id"],
+            ["installment_id", "user_id", "invoice_id"],
+            [
+                "credit_card_installments.id",
+                "credit_card_installments.user_id",
+                "credit_card_installments.invoice_id",
+            ],
             name="fk_cc_purchase_reversal_alloc_installment_owner", ondelete="RESTRICT",
         ),
         sa.ForeignKeyConstraint(
@@ -72,6 +81,27 @@ def upgrade() -> None:
         "credit_card_purchase_reversal_allocations",
         ["user_id", "invoice_id"],
     )
+    op.execute("""
+        CREATE FUNCTION sfi_reject_card_purchase_reversal_mutation()
+        RETURNS trigger
+        LANGUAGE plpgsql
+        AS $
+        BEGIN
+            RAISE EXCEPTION 'Card purchase reversal history is immutable'
+                USING ERRCODE = '55000';
+        END;
+        $
+    """)
+    op.execute("""
+        CREATE TRIGGER trg_cc_purchase_reversals_immutable
+        BEFORE UPDATE OR DELETE ON credit_card_purchase_reversals
+        FOR EACH ROW EXECUTE FUNCTION sfi_reject_card_purchase_reversal_mutation()
+    """)
+    op.execute("""
+        CREATE TRIGGER trg_cc_purchase_reversal_allocations_immutable
+        BEFORE UPDATE OR DELETE ON credit_card_purchase_reversal_allocations
+        FOR EACH ROW EXECUTE FUNCTION sfi_reject_card_purchase_reversal_mutation()
+    """)
     for table in ("credit_card_purchase_reversals", "credit_card_purchase_reversal_allocations"):
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
         op.execute(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
@@ -90,3 +120,9 @@ def downgrade() -> None:
     op.drop_index("ix_cc_purchase_reversal_alloc_invoice", table_name="credit_card_purchase_reversal_allocations")
     op.drop_table("credit_card_purchase_reversal_allocations")
     op.drop_table("credit_card_purchase_reversals")
+    op.execute("DROP FUNCTION IF EXISTS sfi_reject_card_purchase_reversal_mutation()")
+    op.drop_constraint(
+        "uq_credit_card_installments_id_user_invoice",
+        "credit_card_installments",
+        type_="unique",
+    )

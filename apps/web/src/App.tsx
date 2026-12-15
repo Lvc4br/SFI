@@ -386,23 +386,25 @@ function App(){
     if(movementStartDate&&movementEndDate&&movementEndDate<movementStartDate){setDataError("A data final não pode ser anterior à data inicial.");return}
     if(movementMinAmount.trim()&&movementMaxAmount.trim()&&parseMoney(movementMaxAmount)<parseMoney(movementMinAmount)){setDataError("O valor máximo não pode ser menor que o mínimo.");return}
     const sequence=++movementRequestSequence.current;
-    const filters=params.toString();setActiveTransactionFilters(filters);
+    const filters=params.toString();
     params.set("limit","200");params.set("offset","0");
     setLoadingMore(true);
     try{
       const page=await request<TransactionPage>("/finance/transactions/page?"+params.toString());
       if(sequence!==movementRequestSequence.current)return;
+      setActiveTransactionFilters(filters);
       setTransactions(page.items);setTransactionTotal(page.total);setHasMore(page.offset+page.items.length<page.total);
     }catch(error){if(sequence===movementRequestSequence.current)setDataError(error instanceof Error?error.message:"Não foi possível aplicar os filtros.")}
     finally{if(sequence===movementRequestSequence.current)setLoadingMore(false)}
   }
   async function clearMovementFilters(){
     const sequence=++movementRequestSequence.current;
-    setMovementSearch("");setMovementType("all");setMovementAccount("all");setMovementCategory("all");setMovementStartDate("");setMovementEndDate("");setMovementMinAmount("");setMovementMaxAmount("");
-    setActiveTransactionFilters("");setLoadingMore(true);setDataError("");
+    setLoadingMore(true);setDataError("");
     try{
       const page=await request<TransactionPage>("/finance/transactions/page?limit=200&offset=0");
       if(sequence!==movementRequestSequence.current)return;
+      setMovementSearch("");setMovementType("all");setMovementAccount("all");setMovementCategory("all");setMovementStartDate("");setMovementEndDate("");setMovementMinAmount("");setMovementMaxAmount("");
+      setActiveTransactionFilters("");
       setTransactions(page.items);setTransactionTotal(page.total);setHasMore(page.offset+page.items.length<page.total);
     }catch(error){if(sequence===movementRequestSequence.current)setDataError(error instanceof Error?error.message:"Não foi possível limpar os filtros.")}
     finally{if(sequence===movementRequestSequence.current)setLoadingMore(false)}

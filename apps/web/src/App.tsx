@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ApiError, dateLabel, money, navigation, parseMoney, readTheme, request } from "./api";
+import { dateLabel, money, navigation, parseMoney, readTheme, request } from "./api";
 import { createRequestSequence, loadAuxiliaryDashboardResources, handleAuxiliaryDashboardError, handleCoreDashboardError, requestMovementPage } from "./dashboard-loading.js";
 import { CatalogPanel } from "./CatalogPanel";
 import { CreditCardsPanel } from "./CreditCardsPanel";

@@ -87,3 +87,18 @@ Nomes e detalhes finais podem mudar na implementação após verificar o esquema
 8. Atualizar documentação, OpenAPI e roadmap.
 
 A implementação inicial está em andamento na PR #70. Ela inclui migration 0014, modelos SQLAlchemy, RLS, endpoints de cartão/compra/fatura/itens/pagamento e testes API. A reversão compensatória de uma transferência de pagamento restaura o saldo pendente da fatura; o estorno genérico de uma compra de cartão é bloqueado até existir um fluxo de ajuste auditável. Permanecem fora deste primeiro corte: interface Web, estornos de compra/pagamento, ajustes auditáveis de fatura fechada e integração automática de extratos. A fase só será considerada concluída quando as invariantes acima estiverem cobertas por testes, a interface estiver integrada e os fluxos completos forem aprovados no CI.
+
+
+## Estorno integral de compra (implementação em revisão na PR #238)
+
+O endpoint específico `POST /api/v1/credit-cards/{card_id}/purchases/{purchase_id}/reverse?idempotency_key=...` registra um crédito integral no cartão. Ele preserva a compra, parcelas e pagamentos originais, grava cabeçalho e alocações append-only e cria uma transação de entrada na conta de crédito para reduzir o passivo.
+
+A fatura calcula:
+- `total_amount`: parcelas originais menos créditos alocados;
+- `paid_amount`: pagamentos efetivos não revertidos, preservados como histórico;
+- `outstanding_amount`: máximo entre total líquido menos pagamentos e zero;
+- `credit_amount`: máximo entre pagamentos históricos menos total líquido e zero.
+
+O excedente permanece vinculado à fatura original e é informativo nesta primeira versão. Não há transporte automático de crédito entre ciclos. Estornos parciais, múltiplos reembolsos por compra e devolução em conta bancária não fazem parte deste fluxo.
+
+A migration `0041_card_purchase_reversals` cria as tabelas com FKs compostas de ownership, restrições de unicidade e RLS forçado. A PR #238 permanece em revisão; a funcionalidade não deve ser considerada homologada até que CI, testes PostgreSQL concorrentes, Browser E2E e CodeQL estejam aprovados.

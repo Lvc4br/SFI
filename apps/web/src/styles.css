@@ -1268,7 +1268,7 @@ button,input,select,textarea{font-family:inherit}
 
 
 /* Card overview: keep registered limit distinct from invoice debt and payments. */
-.credit-card-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}
+.credit-card-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0}
 .credit-card-overview article{display:flex;flex-direction:column;gap:9px;min-width:0;padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
 .credit-card-overview article>strong{font-size:clamp(1.25rem,2vw,1.8rem);font-variant-numeric:tabular-nums;letter-spacing:-.035em;overflow-wrap:anywhere}
 .credit-card-overview article>small{color:var(--muted);line-height:1.45}

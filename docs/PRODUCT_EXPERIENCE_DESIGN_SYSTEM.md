@@ -279,3 +279,13 @@ A tela de previsão também passou a apresentar todas as moedas retornadas pela 
 A apresentação é responsiva e mantém os contextos separados: orçamento segue o mês/período escolhido; previsão segue a janela móvel de 30 dias a partir da data atual; saldo atual continua vindo do serviço de saldos. Não há nova regra financeira, alteração de API, migration, gravação de transação, execução de pagamento ou integração bancária.
 
 **Validação pendente:** build/typecheck, testes de unidade e browser, conferência de múltiplas moedas, ausência de recorrências e períodos sem orçamento. GitHub Actions continuam pausadas até o retorno dos créditos em janeiro de 2027; nenhum workflow foi iniciado nesta alteração.
+
+
+## Implementation record — Fintech Experience iteration 1
+
+- The Web shell now uses a consolidated forest-green fintech palette, clearer surface hierarchy, refined dashboard balance panel, consistent interaction states, and stronger responsive spacing.
+- Desktop navigation receives clearer active states and more consistent sizing.
+- Mobile navigation exposes four frequent destinations directly and groups the remaining four under an accessible **Mais** menu. The menu reports its expanded state, exposes its controlled region, closes after destination selection, and respects the device safe area.
+- The change is presentation/navigation only: it does not alter financial calculations, API contracts, persistence, or account data.
+- A focused contract test protects the mobile navigation split and safe-area styling.
+- Validation still required: Web build, unit tests, browser E2E, visual review at narrow/mobile/tablet/desktop widths, keyboard-only operation, screen-reader announcement, dark theme contrast, and WebView2 rendering. No claim of visual parity or superiority over banking apps is made before those checks.

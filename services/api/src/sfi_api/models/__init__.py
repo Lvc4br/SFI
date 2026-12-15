@@ -22,6 +22,8 @@ from sfi_api.models.finance import (
     CreditCardInvoice,
     CreditCardInvoicePayment,
     CreditCardPurchase,
+    CreditCardPurchaseReversal,
+    CreditCardPurchaseReversalAllocation,
     Transaction,
     Transfer,
 )

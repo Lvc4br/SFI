@@ -34,6 +34,6 @@ test("dashboard guides first-time budget setup without inventing financial data"
   assert.match(app, /summary&&budgetTotals\.length===0/);
   assert.match(app, /Criar orçamento/);
   assert.match(app, /Criar categoria primeiro/);
-  assert.match(css, /\.budget-empty-card/);
-  assert.match(css, /\.dashboard-action-strip/);
+  assert.match(styles, /\.budget-empty-card/);
+  assert.match(styles, /\.dashboard-action-strip/);
 });

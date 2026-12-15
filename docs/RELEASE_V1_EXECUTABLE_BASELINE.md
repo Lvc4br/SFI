@@ -1,7 +1,7 @@
 # Baseline de entrega executável — SFI V1.0.0
 
 **Data da auditoria:** 15/12/2026  
-**Main auditada nesta atualização:** `563825f6a83cca236eaba368d46c961963c9fd11`  
+**Main auditada nesta atualização:** `8c9a9550c9811c806b77e19ea270f2f677257a73`  
 **Decisão:** não liberar V1.0.0 enquanto os gates abaixo não tiverem evidência reproduzível.
 
 Este documento é o ponto de controle para transformar o repositório em um produto instalável, inicializável e utilizável. CI verde é necessária, mas não equivale a instalação, staging ou operação homologados.
@@ -137,3 +137,13 @@ A PR #198 integrou a política de navegação restrita. A homologação manual W
 - A experiência Web recebeu a atualização visual, menu mobile acessível, ações rápidas, estados de carregamento mais honestos, compromissos previstos e resumo de cartões sem inferir limite disponível. Isso não representa homologação visual ou aprovação de usabilidade em dispositivos reais.
 - A branch `main` continua sem proteção (`protected=false`). Issues #156, #47 e #22 permanecem abertas.
 - Não existe staging homologado, backup/restore operacional comprovado, assinatura de instalador validada nem release V1.0.0. Não utilizar dados financeiros reais como teste.
+
+
+## Atualização pós-PR #229 e #230 — 15/12/2026
+
+- Main: `8c9a9550c9811c806b77e19ea270f2f677257a73`.
+- PR #229 estabilizou a ordenação paginada de movimentações e transferências com desempate único por ID; testes verificam ausência de duplicidade/perda entre páginas com mesma data de ocorrência.
+- PR #230 integrou teste Playwright/Chromium da aplicação React real para falhas/retry de dados auxiliares, filtros, refresh, aviso de dados desatualizados e encerramento de sessão em HTTP 401.
+- Issue #225 foi encerrada após a integração da #230 e validação pós-merge: CI [49575415665](https://github.com/Lvc4br/SFI/actions/runs/49575415665) passou em API/PostgreSQL, Web, Worker, PDF Parser, PDF Sandbox e Desktop Windows/NSIS; CodeQL [49575415575](https://github.com/Lvc4br/SFI/actions/runs/49575415575) também passou.
+- O job Desktop gerou o instalador NSIS como artefato de CI. Isso não é assinatura, release, instalação real nem homologação Windows/WebView2.
+- Issues #22 (homologação Desktop), #47 (proxy/rate limit operacional) e #156 (proteção da main) continuam abertas. Não há staging homologado, backup/restore operacional comprovado ou release V1.0.0.

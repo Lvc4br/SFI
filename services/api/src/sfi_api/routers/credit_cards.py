@@ -455,13 +455,23 @@ async def list_invoice_installments(
     if invoice is None:
         raise HTTPException(status_code=404, detail="Fatura não encontrada.")
     result = await session.execute(
-        select(CreditCardInstallment, CreditCardPurchase)
+        select(
+            CreditCardInstallment,
+            CreditCardPurchase,
+            func.coalesce(func.sum(CreditCardPurchaseReversalAllocation.amount), 0),
+        )
         .join(CreditCardPurchase, CreditCardPurchase.id == CreditCardInstallment.purchase_id)
+        .outerjoin(
+            CreditCardPurchaseReversalAllocation,
+            (CreditCardPurchaseReversalAllocation.installment_id == CreditCardInstallment.id)
+            & (CreditCardPurchaseReversalAllocation.user_id == user.id),
+        )
         .where(
             CreditCardInstallment.user_id == user.id,
             CreditCardInstallment.invoice_id == invoice.id,
             CreditCardPurchase.credit_card_id == card.id,
         )
+        .group_by(CreditCardInstallment.id, CreditCardPurchase.id)
         .order_by(
             CreditCardInstallment.installment_number.asc(),
             CreditCardPurchase.purchased_at.asc(),
@@ -473,11 +483,13 @@ async def list_invoice_installments(
             purchase_id=purchase.id,
             installment_number=installment.installment_number,
             amount=installment.amount,
+            reversed_amount=Decimal(reversed_amount).quantize(CENT),
+            net_amount=max(installment.amount - Decimal(reversed_amount), Decimal("0.00")).quantize(CENT),
             description=purchase.description,
             purchased_at=purchase.purchased_at,
             category_id=purchase.category_id,
         )
-        for installment, purchase in result.all()
+        for installment, purchase, reversed_amount in result.all()
     ]
 
 

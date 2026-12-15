@@ -47,7 +47,7 @@ async def list_transfers(
             ),
         )
         .where(Transfer.user_id == user.id)
-        .order_by(Transfer.occurred_at.desc(), Transfer.created_at.desc())
+        .order_by(Transfer.occurred_at.desc(), Transfer.id.desc())
         .limit(limit)
         .offset(offset)
     )

@@ -603,7 +603,7 @@ async def list_transactions(
         query = query.where(Transaction.amount <= max_amount)
 
     result = await session.scalars(
-        query.order_by(Transaction.occurred_at.desc(), Transaction.created_at.desc())
+        query.order_by(Transaction.occurred_at.desc(), Transaction.id.desc())
         .limit(limit)
         .offset(offset)
     )
@@ -660,7 +660,7 @@ async def page_transactions(
     result = await session.scalars(
         select(Transaction)
         .where(*conditions)
-        .order_by(Transaction.occurred_at.desc(), Transaction.created_at.desc())
+        .order_by(Transaction.occurred_at.desc(), Transaction.id.desc())
         .limit(limit)
         .offset(offset)
     )

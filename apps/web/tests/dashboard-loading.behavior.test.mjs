@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import {
   createRequestSequence,
   loadAuxiliaryDashboardResources,
+  handleAuxiliaryDashboardError,
+  handleCoreDashboardError,
+  requestMovementPage,
 } from "../src/dashboard-loading.js";
 
 function deferred() {
@@ -95,7 +98,6 @@ test("a newer request invalidates an older in-flight response", async () => {
 
 
 test("a failed financial refresh marks retained values as potentially stale", async () => {
-  const { handleCoreDashboardError } = await import("../src/dashboard-loading.js");
   const messages = [];
   const users = [];
   handleCoreDashboardError(new Error("network unavailable"), () => true, {
@@ -107,7 +109,6 @@ test("a failed financial refresh marks retained values as potentially stale", as
 });
 
 test("a core HTTP 401 shows the stale warning and ends the session", () => {
-  const { handleCoreDashboardError } = await import("../src/dashboard-loading.js");
   const messages = [];
   const users = [];
   const unauthorized = Object.assign(new Error("unauthorized"), { status: 401 });
@@ -120,7 +121,6 @@ test("a core HTTP 401 shows the stale warning and ends the session", () => {
 });
 
 test("an auxiliary HTTP 401 ends the session instead of presenting partial success", () => {
-  const { handleAuxiliaryDashboardError } = await import("../src/dashboard-loading.js");
   const auxiliaryErrors = [];
   const dataErrors = [];
   const users = [];
@@ -136,7 +136,6 @@ test("an auxiliary HTTP 401 ends the session instead of presenting partial succe
 });
 
 test("a stale core error cannot replace current dashboard state", () => {
-  const { handleCoreDashboardError } = await import("../src/dashboard-loading.js");
   const calls = [];
   handleCoreDashboardError(new Error("late failure"), () => false, {
     setDataError: (message) => calls.push(message),
@@ -146,7 +145,6 @@ test("a stale core error cannot replace current dashboard state", () => {
 });
 
 test("movement filters are committed only after a successful current page response", async () => {
-  const { requestMovementPage } = await import("../src/dashboard-loading.js");
   const state = { filters: "old", rows: ["old"], busy: true };
   await requestMovementPage({
     loadPage: async () => ({ items: ["new"], total: 1, offset: 0 }),
@@ -159,7 +157,6 @@ test("movement filters are committed only after a successful current page respon
 });
 
 test("clearing filters leaves controls and results untouched when the unfiltered page fails", async () => {
-  const { requestMovementPage } = await import("../src/dashboard-loading.js");
   const state = { filters: "search=rent", rows: ["filtered"], busy: true };
   await requestMovementPage({
     loadPage: async () => { throw new Error("service unavailable"); },
@@ -174,7 +171,6 @@ test("clearing filters leaves controls and results untouched when the unfiltered
 });
 
 test("an older movement response cannot commit or clear the current loading state", async () => {
-  const { requestMovementPage } = await import("../src/dashboard-loading.js");
   const pending = deferred();
   let current = false;
   const calls = [];

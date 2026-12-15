@@ -46,3 +46,11 @@ test("mobile More menu uses menu semantics and closes on outside interaction or 
   assert.match(app, /event\.key!=="Escape"/);
   assert.match(app, /mobileMoreRef\.current\?\.querySelector<HTMLButtonElement>\("button"\)\?\.focus\(\)/);
 });
+
+test("mobile More menu supports arrow, Home and End keyboard navigation", () => {
+  assert.match(app, /ArrowDown/);
+  assert.match(app, /ArrowUp/);
+  assert.match(app, /event\.key==="Home"/);
+  assert.match(app, /event\.key==="End"/);
+  assert.match(app, /items\[next\]\?\.focus\(\)/);
+});

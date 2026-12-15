@@ -28,9 +28,9 @@ O estorno de compra é um **crédito do estabelecimento no cartão**, não um es
 ### Exemplos
 
 - Compra de R$ 120,00, fatura ainda aberta e sem pagamento: crédito de R$ 120,00 reduz o total líquido da fatura a zero.
-- Compra de R$ 120,00 em três parcelas, primeira fatura paga e duas futuras abertas: o crédito é alocado às três parcelas originais. A parcela já paga gera crédito do cartão; as futuras deixam de compor o valor devido.
+- Compra de R$ 120,00 em três parcelas, primeira fatura paga e duas futuras abertas: o crédito é alocado às três parcelas originais. A fatura da parcela já paga passa a exibir `credit_amount`; as parcelas futuras deixam de compor o valor devido em suas faturas de origem.
 - Compra de R$ 120,00 com fatura integralmente paga: o pagamento original permanece. A fatura passa a exibir `credit_amount` de R$ 120,00; não há compensação automática em ciclos posteriores nesta primeira entrega.
-- Compra parcelada em que parte das parcelas já foi paga: o crédito de cada parcela paga compõe crédito disponível; parcelas ainda não pagas são compensadas na respectiva fatura. Nenhum pagamento bancário é apagado ou revertido.
+- Compra parcelada em que parte das parcelas já foi paga: o crédito de cada parcela paga aparece na `credit_amount` da respectiva fatura; parcelas ainda não pagas são compensadas na respectiva fatura. Nenhum pagamento bancário é apagado ou revertido.
 
 ## 3. Registros e invariantes necessários
 
@@ -41,7 +41,7 @@ A implementação introduz registros append-only, com ownership composto:
 - crédito remanescente de cartão derivado de alocações sobre parcelas já pagas ou saldo não absorvido por obrigações abertas.
 
 Invariantes:
-- soma das alocações por parcela = valor do estorno; o crédito remanescente é uma parcela dessas alocações cuja obrigação já foi paga ou não pode mais ser absorvida por faturas abertas, portanto não deve ser somado novamente ao total alocado;
+- soma de todas as alocações = valor integral do estorno;
 - soma dos estornos de uma compra nunca excede o valor original; no contrato integral, no máximo um estorno por compra;
 - uma parcela não pode receber alocação superior ao valor original ainda não estornado;
 - total líquido de fatura = soma das parcelas - créditos alocados às parcelas;
@@ -81,7 +81,7 @@ Corpo inicial:
 { "reason": "Compra cancelada pelo estabelecimento", "reversed_at": "2026-12-15T12:00:00Z" }
 ```
 
-A data pode ser omitida e assumir o instante atual. Não aceitar valor/moeda no payload: o estorno V1 é integral e usa o valor/moeda imutáveis da compra. Resposta deve conter IDs da compra/estorno, valor/moeda, timestamp, alocações por fatura e crédito remanescente. Repetição idempotente retorna HTTP 200; criação retorna HTTP 201; compra inexistente/fora do usuário retorna 404; conflito de chave, compra já estornada ou histórico inconsistente retorna 409.
+A data pode ser omitida e assumir o instante atual. Não aceitar valor/moeda no payload: o estorno V1 é integral e usa o valor/moeda imutáveis da compra. Resposta deve conter IDs da compra/estorno, valor/moeda, timestamp, alocações por fatura e valores `credit_amount` resultantes. Repetição idempotente retorna HTTP 200; criação retorna HTTP 201; compra inexistente/fora do usuário retorna 404; conflito de chave, compra já estornada ou histórico inconsistente retorna 409.
 
 O endpoint genérico `/finance/transactions/{id}/reverse` continuará recusando transações `card-purchase:` e apontará para o fluxo específico.
 

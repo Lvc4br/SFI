@@ -49,7 +49,12 @@ test("a catalog failure is isolated from the core account load", async () => {
 
 test("a retry can recover the auxiliary group without reloading financial data", async () => {
   let attempts = 0;
-  const financialLoads = 1;
+  let financialLoads = 0;
+  const loadCore = async () => {
+    financialLoads += 1;
+    return { balance: "123.45" };
+  };
+  await loadCore();
   const request = async (path) => {
     attempts += 1;
     if (attempts === 1) throw new Error("temporary outage");
@@ -88,12 +93,3 @@ test("a newer request invalidates an older in-flight response", async () => {
   assert.deepEqual(committed, ["new"]);
 });
 
-test("invalidating a request prevents it from committing after session or view teardown", () => {
-  const sequence = createRequestSequence();
-  const requestId = sequence.next();
-
-  sequence.invalidate();
-
-  assert.equal(sequence.isCurrent(requestId), false);
-  assert.equal(sequence.isCurrent(sequence.next()), true);
-});

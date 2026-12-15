@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { dateLabel, money, navigation, parseMoney, readTheme, request } from "./api";
+import { ApiError, dateLabel, money, navigation, parseMoney, readTheme, request } from "./api";
 import { CatalogPanel } from "./CatalogPanel";
 import { CreditCardsPanel } from "./CreditCardsPanel";
 import { FiscalDocumentsPanel } from "./FiscalDocumentsPanel";
@@ -161,7 +161,7 @@ function App(){
       const [s,ps,t,a,c,b,r,f,tr]=await Promise.all([
         request<Summary>("/finance/summary?start_date="+date(start)+"&end_date="+date(periodEnd)+"&basis="+reportingBasis),
         request<Summary>("/finance/summary?start_date="+date(previousStart)+"&end_date="+date(previousEnd)+"&basis="+reportingBasis),
-        request<TransactionPage>("/finance/transactions/page?limit=200&offset=0"),
+        request<TransactionPage>("/finance/transactions/page?"+(()=>{const params=new URLSearchParams(activeTransactionFilters);params.set("limit","200");params.set("offset","0");return params.toString()})()),
         request<Account[]>("/finance/accounts"),request<Category[]>("/finance/categories"),
         request<Budget[]>("/finance/budgets?period="+period),
         request<Recurrence[]>("/finance/recurrences?active_only=false"),
@@ -170,9 +170,9 @@ function App(){
       ]);
       if(sequence!==loadDataSequence.current)return;
       setSummary(s);setPreviousSummary(ps);setTransactions(t.items);setTransactionTotal(t.total);setHasMore(t.offset+t.items.length<t.total);setAccounts(a);setCategories(c);setBudgets(b);setRecurrences(r);setForecast(f);setTransfers(tr);setShoppingAccount(current=>current||a.find(x=>x.account_type!=="credit")?.id||a[0]?.id||"");setTransferSource(current=>current||a.find(x=>x.account_type!=="credit")?.id||"");setTransferDestination(current=>current||a.find(x=>x.account_type!=="credit"&&x.id!==a.find(y=>y.account_type!=="credit")?.id)?.id||"");setAccountId(current=>current||a[0]?.id||"");
-    }catch(error){if(sequence===loadDataSequence.current)setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.")}
+    }catch(error){if(sequence===loadDataSequence.current){setDataError(error instanceof Error?error.message:"Erro ao carregar seus dados.");if(error instanceof ApiError&&error.status===401)setUser(null)}}
     finally{if(sequence===loadDataSequence.current)setDataBusy(false)}
-  },[reportingBasis,dashboardPeriod,loadAuxiliaryData]);
+  },[reportingBasis,dashboardPeriod,loadAuxiliaryData,activeTransactionFilters]);
   useEffect(()=>{
     request<User>("/auth/me").then(setUser).catch(()=>setUser(null)).finally(()=>setAuthReady(true));
   },[]);
@@ -619,6 +619,8 @@ function App(){
       <div className="page-content">
         <section className="welcome"><div><span className="eyebrow">VISÃO GERAL</span><h1>{section==="inicio"?"Seu dinheiro, com mais clareza.":title}</h1><p>{section==="inicio"?"Acompanhe o que entra, o que sai e o que fica.":"Consulte e organize suas informações financeiras."}</p></div><label className="period-picker"><span>Período do relatório</span><select value={dashboardPeriod} onChange={event=>setDashboardPeriod(event.target.value)} aria-label="Selecionar período do relatório">{periodOptions.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></label></section>
         {dataError&&<div className="notice error" role="alert">{dataError}<button onClick={()=>void loadData()}>Tentar novamente</button></div>}
+        {auxiliaryDataError&&<div className="notice" role="status">Planejamento e catálogo não foram atualizados: {auxiliaryDataError}<button onClick={()=>void loadAuxiliaryData()}>Tentar novamente</button></div>}
+        {!auxiliaryDataError&&auxiliaryDataBusy&&<p className="muted" role="status">Atualizando listas de compras e catálogo…</p>}
         {section==="inicio"&&<>
           {accounts.length===0?<section className="empty-panel first-account-panel"><span className="empty-symbol">＋</span><h2>Vamos configurar sua primeira conta.</h2><p>Cadastre uma conta ou carteira para começar a registrar receitas, despesas e acompanhar seu saldo real.</p><div className="quick-actions"><button className="primary-button" onClick={()=>setAccountOpen(true)}>Criar primeira conta</button><button className="secondary-button" onClick={()=>setCategoryOpen(true)}>Criar categorias</button></div></section>:<>
           <section className="balance-panel"><div className="balance-copy"><span className="panel-label">SALDO DISPONÍVEL ATUAL · CONTAS EM R$</span>

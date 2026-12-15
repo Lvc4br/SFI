@@ -1,7 +1,7 @@
 # Baseline de entrega executável — SFI V1.0.0
 
-**Data da auditoria:** 14/12/2026  
-**Main auditada nesta atualização:** `978a274fa0a4d30a9f4b40841c1d24e4d96b8b16`  
+**Data da auditoria:** 15/12/2026  
+**Main auditada nesta atualização:** `563825f6a83cca236eaba368d46c961963c9fd11`  
 **Decisão:** não liberar V1.0.0 enquanto os gates abaixo não tiverem evidência reproduzível.
 
 Este documento é o ponto de controle para transformar o repositório em um produto instalável, inicializável e utilizável. CI verde é necessária, mas não equivale a instalação, staging ou operação homologados.
@@ -130,10 +130,10 @@ A PR #198 integrou a política de navegação restrita. A homologação manual W
 
 ## Atualização de entrega — 15/12/2026
 
-- Main: `0d9b5346a43612f5280a6858c76a6c5e7dfd299e`, após integração da PR #219 (experiência fintech e navegação mobile) e PR #218 (renovação de sessão fail-closed sem Web Locks).
-- Checks pós-merge da PR #218 foram concluídos com sucesso em API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows e análise Python/TypeScript.
-- A PR #219 foi integrada após CI, Browser Session E2E e CodeQL aprovados no seu HEAD. Os checks pós-merge da nova revisão da main foram iniciados; no momento desta atualização API, Desktop Windows e análise Python/TypeScript ainda estavam em execução.
-- A antiga PR #217 foi fechada como supersedida. A mesma correção de mensagem/contrato do endpoint Desktop foi reapresentada como PR #220, agora baseada na main atual, com testes adicionais. Seus checks ainda estão em execução.
+- Main: `563825f6a83cca236eaba368d46c961963c9fd11`, após integração das PRs #218 (renovação de sessão fail-closed sem Web Locks), #219 (experiência Web fintech e navegação mobile) e #220 (mensagem de validação do endpoint Desktop alinhada ao contrato real).
+- Checks pós-merge da PR #218 concluídos com sucesso em API, Web, Worker, PDF Parser, PDF Sandbox, Desktop Windows e análise Python/TypeScript.
+- A PR #219 foi integrada após CI, Browser Session E2E e CodeQL aprovados no HEAD; os checks pós-merge da main também concluíram com sucesso em CI e CodeQL.
+- A antiga PR #217 foi fechada como supersedida. A PR #220 foi integrada por squash após CI, Browser Session E2E e CodeQL aprovados no HEAD. O ajuste remove a alegação incorreta de que o cliente comprova roteabilidade pública do endpoint; homologação Windows/WebView2 continua pendente na issue #22.
 - A experiência Web recebeu a atualização visual, menu mobile acessível, ações rápidas, estados de carregamento mais honestos, compromissos previstos e resumo de cartões sem inferir limite disponível. Isso não representa homologação visual ou aprovação de usabilidade em dispositivos reais.
 - A branch `main` continua sem proteção (`protected=false`). Issues #156, #47 e #22 permanecem abertas.
 - Não existe staging homologado, backup/restore operacional comprovado, assinatura de instalador validada nem release V1.0.0. Não utilizar dados financeiros reais como teste.

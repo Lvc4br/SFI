@@ -102,7 +102,7 @@ async def export_user_data(
 ) -> JSONResponse:
     exported_at = datetime.now(UTC)
     data = {
-        "schema_version": "1.1",
+        "schema_version": "1.2",
         "exported_at": exported_at,
         "user": {
             "id": user.id,

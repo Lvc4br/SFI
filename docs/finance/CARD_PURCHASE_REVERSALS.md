@@ -36,7 +36,8 @@ O estorno de compra é um **crédito do estabelecimento no cartão**, não um es
 
 A implementação deverá introduzir registros append-only, com ownership composto:
 - cabeçalho de estorno: usuário, compra, chave idempotente, valor, moeda, data, motivo opcional e timestamp de criação;
-- alocações de estorno: usuário, estorno, parcela, fatura e valor alocado;
+- alocações de estorno: usuário, estorno, parcela, fatura e valor alocado; a FK composta garante que a fatura corresponde à parcela;
+- triggers PostgreSQL rejeitam UPDATE/DELETE nos registros de estorno e alocação, tornando o histórico imutável também no banco;
 - crédito remanescente de cartão derivado de alocações sobre parcelas já pagas ou saldo não absorvido por obrigações abertas.
 
 Invariantes:

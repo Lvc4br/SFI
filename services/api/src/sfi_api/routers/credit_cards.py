@@ -598,5 +598,5 @@ async def pay_card_invoice(
     totals = await _invoice_totals(session, user.id, invoice)
     return CreditCardInvoicePaymentResponse(
         invoice_id=invoice.id, transfer_id=transfer.id, amount=payload.amount,
-        paid_at=payload.paid_at, outstanding_amount=totals[2], status=totals[3],
+        paid_at=payload.paid_at, outstanding_amount=totals[2], status=totals[4],
     )

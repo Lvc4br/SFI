@@ -157,10 +157,6 @@ def test_adjusted_finance_summary_excludes_reversed_card_purchase_but_preserves_
     assert historical_totals[0]["expense_total"] == "80.00"
     assert historical.json()["spending_by_category"][0]["amount"] == "80.00"
 
-    adjusted_totals = adjusted.json()["totals_by_currency"]
-    assert len(adjusted_totals) == 1
-    assert adjusted_totals[0]["income_total"] == "0.00"
-    assert adjusted_totals[0]["expense_total"] == "0.00"
-    assert adjusted_totals[0]["net_flow"] == "0.00"
+    assert adjusted.json()["totals_by_currency"] == []
     assert adjusted.json()["spending_by_category"] == []
     assert adjusted.json()["reporting_basis"] == "adjusted"

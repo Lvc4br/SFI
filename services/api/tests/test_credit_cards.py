@@ -400,8 +400,9 @@ def test_card_purchase_reversal_creates_credit_without_reversing_bank_payment(te
 
     transactions = test_client.get("/api/v1/finance/transactions", headers=headers)
     assert transactions.status_code == 200
-    assert len([item for item in transactions.json() if item["description"] == "Compra a devolver"]) == 1
-    assert len([item for item in transactions.json() if "Estorno de compra no cartão" in item["description"]]) == 1
+    original_entry = next(item for item in transactions.json() if item["description"] == "Compra a devolver")
+    reversal_entry = next(item for item in transactions.json() if "Estorno de compra no cartão" in item["description"])
+    assert reversal_entry["reversal_of_transaction_id"] == original_entry["id"]
     bank_balance = test_client.get(
         f"/api/v1/finance/accounts/{bank.json()['id']}/balance", headers=headers,
     )
@@ -412,6 +413,15 @@ def test_card_purchase_reversal_creates_credit_without_reversing_bank_payment(te
     assert bank_balance.json()["balance"] == "960.00"
     # Credit-card account balances use the liability convention: a credit reduces the amount owed, so it is negative.
     assert card_balance.json()["balance"] == "-40.00"
+
+    net_worth = test_client.get("/api/v1/wealth/net-worth", headers=headers)
+    assert net_worth.status_code == 200
+    brl = net_worth.json()["totals_by_currency"][0]
+    # The R$40 credit balance offsets the R$40 cash payment; the reversed purchase
+    # must not leave a residual card liability or change the user's net worth.
+    assert brl["assets"] == "1000.00"
+    assert brl["liabilities"] == "0.00"
+    assert brl["net_worth"] == "1000.00"
 
     retry = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
@@ -605,3 +615,48 @@ def test_card_purchase_reversal_allocates_each_installment_to_its_original_invoi
     assert len(original_invoices) == 3
     assert all(item["total_amount"] == "0.00" for item in original_invoices)
     assert all(item["outstanding_amount"] == "0.00" for item in original_invoices)
+
+
+def test_card_purchase_reversal_is_excluded_from_category_budget(test_client):
+    headers = _register(test_client, "card-reversal-budget@example.com")
+    _, card = _create_card(test_client, headers)
+    category = test_client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Compras online", "category_type": "expense"},
+    )
+    assert category.status_code == 201
+
+    purchase = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "category_id": category.json()["id"],
+            "description": "Compra para orçamento",
+            "amount": "80.00",
+            "installments_count": 1,
+            "purchased_at": "2026-11-20T12:00:00-03:00",
+            "idempotency_key": "card-reversal-budget-purchase-001",
+        },
+    )
+    assert purchase.status_code == 201
+
+    reversal = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-budget-request-001"},
+        json={"reason": "Compra devolvida"},
+    )
+    assert reversal.status_code == 201
+
+    budget = test_client.post(
+        "/api/v1/finance/budgets",
+        headers=headers,
+        json={
+            "category_id": category.json()["id"],
+            "period": "2026-11",
+            "limit_amount": "100.00",
+        },
+    )
+    assert budget.status_code == 201
+    assert budget.json()["spent_amount"] == "0.00"

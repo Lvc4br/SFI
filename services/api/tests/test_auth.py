@@ -591,7 +591,16 @@ def test_registration_rate_limit_blocks_repeated_attempts(client):
     assert int(blocked.headers["retry-after"]) > 0
 
 
-def test_refresh_rate_limit_blocks_repeated_invalid_tokens(client):
+def test_refresh_rate_limit_blocks_repeated_invalid_tokens(client, monkeypatch):
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 15, 12, 0, 0, tzinfo=tz or UTC)
+
+    # The rate limiter uses fixed 60-second windows. Keep this test independent
+    # of wall-clock minute boundaries while exercising the actual threshold.
+    monkeypatch.setattr("sfi_api.rate_limit.datetime", FrozenDateTime)
+
     payload = {"refresh_token": "invalid-refresh-token-" + "x" * 48}
     for _ in range(30):
         response = client.post("/api/v1/auth/refresh", json=payload)

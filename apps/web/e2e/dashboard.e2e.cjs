@@ -11,6 +11,8 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
   let summaryFailures = 0;
   let unfilteredMovementFailures = 0;
   let financialLoads = 0;
+  let reversalRequests = 0;
+  let reversalRecorded = false;
   const movementUrls = [];
 
   await page.route("**/api/v1/**", async (route) => {
@@ -31,6 +33,31 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
         expires_in: 900,
         user: { id: "user-e2e", email: "dashboard-e2e@example.test", is_active: true, created_at: "2026-12-01T00:00:00Z" },
       });
+    }
+    if (path === "/credit-cards" && method === "GET") {
+      return json(200, [{ id: "card-e2e", account_id: "credit-account-e2e", name: "Cartão E2E", credit_limit: "3000.00", closing_day: 25, due_day: 5, timezone: "America/Sao_Paulo" }]);
+    }
+    if (path === "/credit-cards/card-e2e/invoices" && method === "GET") {
+      return json(200, [{
+        id: "invoice-e2e", credit_card_id: "card-e2e",
+        period_start: "2026-12-01", period_end: "2026-12-31", due_date: "2027-01-05",
+        total_amount: reversalRecorded ? "0.00" : "100.00",
+        paid_amount: "0.00", outstanding_amount: reversalRecorded ? "0.00" : "100.00",
+        credit_amount: "0.00", status: reversalRecorded ? "paid" : "open",
+      }]);
+    }
+    if (path === "/credit-cards/card-e2e/invoices/invoice-e2e/installments" && method === "GET") {
+      return json(200, [{
+        id: "installment-e2e", purchase_id: "purchase-e2e", installment_number: 1,
+        amount: "100.00", reversed_amount: reversalRecorded ? "100.00" : "0.00",
+        net_amount: reversalRecorded ? "0.00" : "100.00",
+        description: "Compra de teste", purchased_at: "2026-12-10T12:00:00Z", category_id: null,
+      }]);
+    }
+    if (path === "/credit-cards/card-e2e/purchases/purchase-e2e/reverse" && method === "POST") {
+      reversalRequests += 1;
+      reversalRecorded = true;
+      return json(201, { id: "reversal-e2e", amount: "100.00", status: "reversed", allocations: [{ invoice_id: "invoice-e2e", amount: "100.00" }] });
     }
     if (path === "/planning/shopping-lists" && method === "GET") {
       if (shoppingFailures > 0) {
@@ -59,7 +86,10 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
       });
     }
     if (path === "/finance/accounts" && method === "GET") {
-      return json(200, [{ id: "account-e2e", name: "Conta principal", account_type: "checking", currency: "BRL", opening_balance: "1000.00", created_at: "2026-12-01T00:00:00Z" }]);
+      return json(200, [
+        { id: "account-e2e", name: "Conta principal", account_type: "checking", currency: "BRL", opening_balance: "1000.00", created_at: "2026-12-01T00:00:00Z" },
+        { id: "credit-account-e2e", name: "Cartão E2E", account_type: "credit", currency: "BRL", opening_balance: "0.00", created_at: "2026-12-01T00:00:00Z" },
+      ]);
     }
     if (path === "/finance/categories" && method === "GET") return json(200, []);
     if (path.startsWith("/finance/budgets") && method === "GET") return json(200, []);
@@ -145,6 +175,32 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
     await retryRefreshPage;
     await staleNotice.waitFor({ state: "detached" });
     assert.equal(movementUrls.at(-1).searchParams.get("search"), "Mercado");
+
+    await page.getByRole("button", { name: "Cartões", exact: true }).click();
+    await page.getByRole("heading", { name: "Cartões e faturas" }).waitFor();
+    await page.getByRole("button", { name: "Ver itens da fatura", exact: true }).click();
+    await page.getByText("Compra de teste", { exact: true }).waitFor();
+    const reversalButton = page.getByRole("button", { name: "Estornar compra", exact: true });
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await reversalButton.click();
+    assert.equal(reversalRequests, 0, "cancelar a confirmação não deve enviar o estorno");
+    page.once("dialog", (dialog) => dialog.accept());
+    const reversalResponse = page.waitForResponse((response) =>
+      response.url().includes("/credit-cards/card-e2e/purchases/purchase-e2e/reverse") &&
+      response.request().method() === "POST",
+    );
+    await reversalButton.click();
+    const reversalResult = await reversalResponse;
+    assert.equal(reversalResult.status(), 201);
+    assert.equal(reversalRequests, 1, "confirmar deve enviar exatamente um estorno");
+    const reversalUrl = new URL(reversalResult.url());
+    assert.ok(reversalUrl.searchParams.get("idempotency_key"), "estorno deve enviar chave de idempotência");
+    await page.getByRole("status").filter({ hasText: "Estorno registrado" }).waitFor();
+    await page.getByText("Total líquido", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Ocultar itens", exact: true }).click();
+    await page.getByRole("button", { name: "Ver itens da fatura", exact: true }).click();
+    await page.getByRole("button", { name: "Estornada", exact: true }).waitFor();
+    assert.equal(reversalRequests, 1, "recarregar a fatura não deve repetir o estorno");
 
     catalogUnauthorized = true;
     await page.getByLabel("Selecionar período do relatório").selectOption({ index: 2 });

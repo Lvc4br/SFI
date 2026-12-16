@@ -4,11 +4,13 @@ const { chromium } = require("playwright");
 const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
 const creditCardRequests = [];
 const browserPageErrors = [];
+const browserConsoleErrors = [];
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   page.on("pageerror", (error) => browserPageErrors.push(error.stack || error.message));
+  page.on("console", (message) => { if (message.type() === "error") browserConsoleErrors.push(message.text()); });
   let shoppingFailures = 1;
   let catalogUnauthorized = false;
   let summaryFailures = 0;
@@ -188,7 +190,14 @@ const browserPageErrors = [];
       response.request().method() === "GET",
     );
     assert.equal(installmentsResponse.status(), 200, "itens da fatura devem carregar com sucesso");
-    await page.getByText("Compra de teste", { exact: true }).waitFor();
+    const installmentsPayload = await installmentsResponse.json();
+    assert.ok(Array.isArray(installmentsPayload), "API de parcelas deve retornar uma lista");
+    assert.equal(installmentsPayload[0]?.description, "Compra de teste", "API deve retornar a compra simulada");
+    await page.getByText("Compra de teste", { exact: true }).waitFor().catch(async (error) => {
+      console.error("Invoice lines DOM:", await page.locator(".invoice-lines").allTextContents());
+      console.error("Visible card panel text:", (await page.locator("body").innerText()).slice(-5000));
+      throw error;
+    });
     const reversalButton = page.getByRole("button", { name: "Estornar compra", exact: true });
     page.once("dialog", (dialog) => dialog.dismiss());
     await reversalButton.click();
@@ -223,5 +232,7 @@ const browserPageErrors = [];
 })().catch((error) => {
   console.error(error);
   console.error("Credit-card E2E requests:", creditCardRequests);
+  console.error("Browser page errors:", browserPageErrors);
+  console.error("Browser console errors:", browserConsoleErrors);
   process.exitCode = 1;
 });

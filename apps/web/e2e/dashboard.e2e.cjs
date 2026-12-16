@@ -14,12 +14,14 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
   let reversalRequests = 0;
   let reversalRecorded = false;
   const movementUrls = [];
+  const creditCardRequests = [];
 
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace(/^\/api\/v1/, "");
     const method = request.method();
+    if (path.startsWith("/credit-cards")) creditCardRequests.push({ method, path });
     const json = (status, body) => route.fulfill({
       status,
       contentType: "application/json",
@@ -179,6 +181,10 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
     await page.getByRole("button", { name: "Cartões", exact: true }).click();
     await page.getByRole("heading", { name: "Cartões e faturas" }).waitFor();
     await page.getByRole("button", { name: "Ver itens da fatura", exact: true }).click();
+    await page.waitForResponse((response) =>
+      response.url().includes("/credit-cards/card-e2e/invoices/invoice-e2e/installments") &&
+      response.request().method() === "GET",
+    );
     await page.getByText("Compra de teste", { exact: true }).waitFor();
     const reversalButton = page.getByRole("button", { name: "Estornar compra", exact: true });
     page.once("dialog", (dialog) => dialog.dismiss());
@@ -213,5 +219,6 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
   }
 })().catch((error) => {
   console.error(error);
+  console.error("Credit-card E2E requests:", creditCardRequests);
   process.exitCode = 1;
 });

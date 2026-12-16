@@ -32,3 +32,21 @@ test("switching cards clears the previous card invoice context before loading th
   assert.match(panel, /setInvoices\(\[\]\);setExpandedInvoiceId\(""\);setError\(""\);setInvoiceLoading\(true\);setSelectedId\(card\.id\)/);
   assert.match(panel, /setInvoices\(\[\]\);setExpandedInvoiceId\(""\);setInvoiceLoading\(true\);setSelectedId\(created\.id\)/);
 });
+
+
+test("credit card purchase reversal requires confirmation and preserves payment history", () => {
+  assert.match(panel, /Estornar integralmente/);
+  assert.match(panel, /os pagamentos bancários já feitos não serão desfeitos/);
+  assert.match(panel, /\/purchases\/.*\/reverse\?idempotency_key=/);
+  assert.match(panel, /crypto\.randomUUID\(\)/);
+  assert.match(panel, /Estorno registrado/);
+  assert.match(panel, /Crédito aplicado:/);
+  assert.match(panel, /Estornada/);
+});
+
+test("credit card invoice overview exposes credit balance and tablet layout", () => {
+  assert.match(panel, /CRÉDITO NAS FATURAS/);
+  assert.match(panel, /invoiceTotals\.credit/);
+  assert.match(panel, /credit_amount/);
+  assert.match(styles, /@media\(max-width:1000px\)\{\.credit-card-overview\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\}/);
+});

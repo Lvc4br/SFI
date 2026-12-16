@@ -193,11 +193,10 @@ const browserConsoleErrors = [];
     const installmentsPayload = await installmentsResponse.json();
     assert.ok(Array.isArray(installmentsPayload), "API de parcelas deve retornar uma lista");
     assert.equal(installmentsPayload[0]?.description, "Compra de teste", "API deve retornar a compra simulada");
-    await page.getByText("Compra de teste", { exact: true }).waitFor().catch(async (error) => {
-      console.error("Invoice lines DOM:", await page.locator(".invoice-lines").allTextContents());
-      console.error("Visible card panel text:", (await page.locator("body").innerText()).slice(-5000));
-      throw error;
-    });
+    const purchaseLine = page.locator(".invoice-line").filter({ hasText: "Compra de teste" });
+    await purchaseLine.waitFor();
+    assert.match(await purchaseLine.innerText(), /1ª parcela/);
+    assert.match(await purchaseLine.innerText(), /R\$\s*100,00/);
     const reversalButton = page.getByRole("button", { name: "Estornar compra", exact: true });
     page.once("dialog", (dialog) => dialog.dismiss());
     await reversalButton.click();

@@ -3,10 +3,12 @@ const { chromium } = require("playwright");
 
 const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
 const creditCardRequests = [];
+const browserPageErrors = [];
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
+  page.on("pageerror", (error) => browserPageErrors.push(error.stack || error.message));
   let shoppingFailures = 1;
   let catalogUnauthorized = false;
   let summaryFailures = 0;
@@ -181,10 +183,11 @@ const creditCardRequests = [];
     await page.getByRole("button", { name: "Cartões", exact: true }).click();
     await page.getByRole("heading", { name: "Cartões e faturas" }).waitFor();
     await page.getByRole("button", { name: "Ver itens da fatura", exact: true }).click();
-    await page.waitForResponse((response) =>
+    const installmentsResponse = await page.waitForResponse((response) =>
       response.url().includes("/credit-cards/card-e2e/invoices/invoice-e2e/installments") &&
       response.request().method() === "GET",
     );
+    assert.equal(installmentsResponse.status(), 200, "itens da fatura devem carregar com sucesso");
     await page.getByText("Compra de teste", { exact: true }).waitFor();
     const reversalButton = page.getByRole("button", { name: "Estornar compra", exact: true });
     page.once("dialog", (dialog) => dialog.dismiss());

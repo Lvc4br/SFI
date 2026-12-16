@@ -414,6 +414,15 @@ def test_card_purchase_reversal_creates_credit_without_reversing_bank_payment(te
     # Credit-card account balances use the liability convention: a credit reduces the amount owed, so it is negative.
     assert card_balance.json()["balance"] == "-40.00"
 
+    net_worth = test_client.get("/api/v1/wealth/net-worth", headers=headers)
+    assert net_worth.status_code == 200
+    brl = net_worth.json()["totals_by_currency"][0]
+    # The R$40 credit balance offsets the R$40 cash payment; the reversed purchase
+    # must not leave a residual card liability or change the user's net worth.
+    assert brl["assets"] == "1000.00"
+    assert brl["liabilities"] == "0.00"
+    assert brl["net_worth"] == "1000.00"
+
     retry = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
         headers=headers,

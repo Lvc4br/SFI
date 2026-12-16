@@ -606,3 +606,48 @@ def test_card_purchase_reversal_allocates_each_installment_to_its_original_invoi
     assert len(original_invoices) == 3
     assert all(item["total_amount"] == "0.00" for item in original_invoices)
     assert all(item["outstanding_amount"] == "0.00" for item in original_invoices)
+
+
+def test_card_purchase_reversal_is_excluded_from_category_budget(test_client):
+    headers = _register(test_client, "card-reversal-budget@example.com")
+    _, card = _create_card(test_client, headers)
+    category = test_client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Compras online", "category_type": "expense"},
+    )
+    assert category.status_code == 201
+
+    purchase = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "category_id": category.json()["id"],
+            "description": "Compra para orçamento",
+            "amount": "80.00",
+            "installments_count": 1,
+            "purchased_at": "2026-11-20T12:00:00-03:00",
+            "idempotency_key": "card-reversal-budget-purchase-001",
+        },
+    )
+    assert purchase.status_code == 201
+
+    reversal = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-budget-request-001"},
+        json={"reason": "Compra devolvida"},
+    )
+    assert reversal.status_code == 201
+
+    budget = test_client.post(
+        "/api/v1/finance/budgets",
+        headers=headers,
+        json={
+            "category_id": category.json()["id"],
+            "period": "2026-11",
+            "limit_amount": "100.00",
+        },
+    )
+    assert budget.status_code == 201
+    assert budget.json()["spent_amount"] == "0.00"

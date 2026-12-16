@@ -400,8 +400,9 @@ def test_card_purchase_reversal_creates_credit_without_reversing_bank_payment(te
 
     transactions = test_client.get("/api/v1/finance/transactions", headers=headers)
     assert transactions.status_code == 200
-    assert len([item for item in transactions.json() if item["description"] == "Compra a devolver"]) == 1
-    assert len([item for item in transactions.json() if "Estorno de compra no cartão" in item["description"]]) == 1
+    original_entry = next(item for item in transactions.json() if item["description"] == "Compra a devolver")
+    reversal_entry = next(item for item in transactions.json() if "Estorno de compra no cartão" in item["description"])
+    assert reversal_entry["reversal_of_transaction_id"] == original_entry["id"]
     bank_balance = test_client.get(
         f"/api/v1/finance/accounts/{bank.json()['id']}/balance", headers=headers,
     )

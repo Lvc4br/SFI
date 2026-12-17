@@ -97,7 +97,9 @@ A fatura calcula:
 - `total_amount`: parcelas originais menos créditos alocados;
 - `paid_amount`: pagamentos efetivos não revertidos, preservados como histórico;
 - `outstanding_amount`: máximo entre total líquido menos pagamentos e zero;
-- `credit_amount`: máximo entre pagamentos históricos menos total líquido e zero.\n- `status`: `credited` quando estornos zeram a obrigação ou geram crédito excedente; `paid` somente quando o total líquido positivo foi quitado sem excedente. Faturas mistas com outras parcelas ainda pendentes mantêm o estado normal de cobrança.\n- Atraso só começa no dia seguinte à data de vencimento no fuso IANA configurado no cartão; o próprio dia do vencimento permanece dentro do prazo.
+- `credit_amount`: máximo entre pagamentos históricos menos total líquido e zero.
+- `status`: `credited` quando estornos zeram a obrigação ou geram crédito excedente; `paid` somente quando o total líquido positivo foi quitado sem excedente. Faturas mistas com outras parcelas ainda pendentes mantêm o estado normal de cobrança.
+- Atraso só começa no dia seguinte à data de vencimento no fuso IANA configurado no cartão; o próprio dia do vencimento permanece dentro do prazo.
 
 O excedente permanece vinculado à fatura original e é informativo nesta primeira versão. Não há transporte automático de crédito entre ciclos. Estornos parciais, múltiplos reembolsos por compra e devolução em conta bancária não fazem parte deste fluxo.
 

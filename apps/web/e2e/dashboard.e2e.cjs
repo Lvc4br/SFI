@@ -216,7 +216,8 @@ const browserConsoleErrors = [];
     await page.getByText("Total líquido", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Ocultar itens", exact: true }).click();
     await page.getByRole("button", { name: "Ver itens da fatura", exact: true }).click();
-    await page.getByRole("button", { name: "Estornada", exact: true }).waitFor();\n    await page.locator(".invoice-status.credited").filter({ hasText: "Com crédito" }).waitFor();
+    await page.getByRole("button", { name: "Estornada", exact: true }).waitFor();
+    await page.locator(".invoice-status.credited").filter({ hasText: "Com crédito" }).waitFor();
     assert.equal(reversalRequests, 1, "recarregar a fatura não deve repetir o estorno");
 
     catalogUnauthorized = true;

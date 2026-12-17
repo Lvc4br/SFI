@@ -465,6 +465,12 @@ def test_card_purchase_reversal_isolated_between_users(test_client):
 def test_card_purchase_reversal_of_open_unpaid_invoice_closes_obligation(test_client):
     headers = _register(test_client, "card-reversal-open@example.com")
     _, card = _create_card(test_client, headers)
+    bank = test_client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta de pagamento", "account_type": "checking", "opening_balance": "100.00"},
+    )
+    assert bank.status_code == 201
     purchase = test_client.post(
         f"/api/v1/credit-cards/{card['id']}/purchases",
         headers=headers,
@@ -501,6 +507,18 @@ def test_card_purchase_reversal_of_open_unpaid_invoice_closes_obligation(test_cl
     assert updated["outstanding_amount"] == "0.00"
     assert updated["credit_amount"] == "0.00"
     assert updated["status"] == "credited"
+    payment_after_credit = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/payments",
+        headers=headers,
+        json={
+            "source_account_id": bank.json()["id"],
+            "amount": "1.00",
+            "paid_at": datetime.now(UTC).isoformat(),
+            "idempotency_key": "card-credited-payment-001",
+        },
+    )
+    assert payment_after_credit.status_code == 409
+    assert payment_after_credit.json()["detail"] == "A fatura não possui saldo pendente para pagamento."
 
 
 def test_card_purchase_reversal_of_fully_paid_invoice_preserves_payment_and_creates_credit(test_client):
@@ -644,6 +662,9 @@ def test_invoice_status_distinguishes_reversal_credit_from_payment():
     assert _status_for_test(
         total="50.00", paid="0.00", reversal="100.00", due_date=due, now=now,
     ) == "open"
+    assert _status_for_test(
+        total="50.00", paid="20.00", reversal="100.00", due_date=due, now=now,
+    ) == "partially_paid
 
 
 def test_invoice_status_uses_card_local_due_date_not_midnight_utc():
@@ -660,6 +681,10 @@ def test_invoice_status_uses_card_local_due_date_not_midnight_utc():
         total="50.00", paid="0.00", reversal="0.00", due_date=due_sp,
         now=datetime(2026, 12, 7, 3, tzinfo=UTC),
     ) == "overdue"
+    assert _status_for_test(
+        total="50.00", paid="20.00", reversal="0.00", due_date=due_sp,
+        now=datetime(2026, 12, 7, 3, tzinfo=UTC),
+    ) == "overdue
 
 
 def test_invoice_status_respects_non_sao_paulo_card_timezone():

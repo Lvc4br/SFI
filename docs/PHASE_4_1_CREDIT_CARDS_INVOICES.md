@@ -29,7 +29,7 @@ Adicionar um domínio de cartão de crédito integrado ao livro financeiro exist
 ### Faturas
 
 - A fatura representa o ciclo de cobrança de um cartão e tem período de competência, fechamento, vencimento e estado derivado/gerenciado.
-- Estados: `open`, `closed`, `partially_paid`, `paid`, `overdue`. `overdue` é derivado da data de vencimento e saldo pendente; não é uma transição manual.
+- Estados: `open`, `closed`, `partially_paid`, `paid`, `credited`, `overdue`. `paid` indica quitação do valor líquido devido; `credited` indica obrigação zerada ou crédito excedente causado por estorno. `overdue` é derivado da data local de vencimento do cartão e da existência de saldo pendente; não é uma transição manual.
 - Uma parcela pertence a uma única fatura. Parcela comprada até o fechamento entra no ciclo atual; após o fechamento entra no próximo.
 - Faturas abertas podem receber novas parcelas. Faturas fechadas preservam seu conjunto de parcelas; correções posteriores entram como ajustes/estornos explícitos.
 - O total da fatura é a soma de parcelas e ajustes, não uma nova despesa no resultado financeiro.
@@ -97,7 +97,7 @@ A fatura calcula:
 - `total_amount`: parcelas originais menos créditos alocados;
 - `paid_amount`: pagamentos efetivos não revertidos, preservados como histórico;
 - `outstanding_amount`: máximo entre total líquido menos pagamentos e zero;
-- `credit_amount`: máximo entre pagamentos históricos menos total líquido e zero.
+- `credit_amount`: máximo entre pagamentos históricos menos total líquido e zero.\n- `status`: `credited` quando estornos zeram a obrigação ou geram crédito excedente; `paid` somente quando o total líquido positivo foi quitado sem excedente. Faturas mistas com outras parcelas ainda pendentes mantêm o estado normal de cobrança.\n- Atraso só começa no dia seguinte à data de vencimento no fuso IANA configurado no cartão; o próprio dia do vencimento permanece dentro do prazo.
 
 O excedente permanece vinculado à fatura original e é informativo nesta primeira versão. Não há transporte automático de crédito entre ciclos. Estornos parciais, múltiplos reembolsos por compra e devolução em conta bancária não fazem parte deste fluxo.
 

@@ -101,7 +101,7 @@ class CreditCardInvoiceResponse(BaseModel):
     paid_amount: Decimal
     outstanding_amount: Decimal
     credit_amount: Decimal = Decimal("0.00")
-    status: Literal["open", "closed", "partially_paid", "paid", "overdue"]
+    status: Literal["open", "closed", "partially_paid", "paid", "credited", "overdue"]
 
 
 class CreditCardPurchaseReversalCreate(BaseModel):
@@ -163,4 +163,4 @@ class CreditCardInvoicePaymentResponse(BaseModel):
     amount: Decimal
     paid_at: datetime
     outstanding_amount: Decimal
-    status: Literal["open", "closed", "partially_paid", "paid", "overdue"]
+    status: Literal["open", "closed", "partially_paid", "paid", "credited", "overdue"]

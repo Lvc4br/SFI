@@ -96,7 +96,24 @@ async def _get_or_create_invoice(session: AsyncSession, user_id, card: CreditCar
     return invoice
 
 
-async def _invoice_totals(session: AsyncSession, user_id, invoice: CreditCardInvoice):
+def _invoice_status(total_amount, paid_amount, outstanding, credit_amount, reversal_amount, invoice, card, now):
+    timezone = ZoneInfo(card.timezone)
+    today_local = now.astimezone(timezone).date()
+    due_date_local = _utc(invoice.due_date).astimezone(timezone).date()
+    if outstanding == 0 and reversal_amount > 0 and (total_amount == 0 or credit_amount > 0):
+        return "credited"
+    if outstanding == 0 and total_amount > 0:
+        return "paid"
+    if outstanding > 0 and today_local > due_date_local:
+        return "overdue"
+    if paid_amount > 0:
+        return "partially_paid"
+    if invoice.closed_at is None and now <= _utc(invoice.period_end):
+        return "open"
+    return "closed"
+
+
+async def _invoice_totals(session: AsyncSession, user_id, invoice: CreditCardInvoice, card: CreditCard):
     gross_total = await session.scalar(select(func.coalesce(func.sum(CreditCardInstallment.amount), 0)).where(
         CreditCardInstallment.user_id == user_id,
         CreditCardInstallment.invoice_id == invoice.id,
@@ -116,17 +133,10 @@ async def _invoice_totals(session: AsyncSession, user_id, invoice: CreditCardInv
     paid_amount = Decimal(paid or 0).quantize(CENT)
     outstanding = max(total_amount - paid_amount, Decimal("0.00")).quantize(CENT)
     credit_amount = max(paid_amount - total_amount, Decimal("0.00")).quantize(CENT)
-    now = datetime.now(UTC)
-    if outstanding == 0 and (total_amount > 0 or reversal_amount > 0):
-        invoice_status = "paid"
-    elif outstanding > 0 and now > _utc(invoice.due_date):
-        invoice_status = "overdue"
-    elif paid_amount > 0:
-        invoice_status = "partially_paid"
-    elif invoice.closed_at is None and now <= _utc(invoice.period_end):
-        invoice_status = "open"
-    else:
-        invoice_status = "closed"
+    invoice_status = _invoice_status(
+        total_amount, paid_amount, outstanding, credit_amount, reversal_amount,
+        invoice, card, datetime.now(UTC),
+    )
     return total_amount, paid_amount, outstanding, credit_amount, invoice_status
 
 
@@ -468,7 +478,7 @@ async def list_card_invoices(
         CreditCardInvoice.credit_card_id == card.id,
     ).order_by(CreditCardInvoice.period_start.desc()))
     return [
-        _invoice_response(invoice, await _invoice_totals(session, user.id, invoice))
+        _invoice_response(invoice, await _invoice_totals(session, user.id, invoice, card))
         for invoice in invoices.all()
     ]
 
@@ -573,7 +583,7 @@ async def pay_card_invoice(
             or _utc(original_transfer.occurred_at) != payload.paid_at
         ):
             raise HTTPException(status_code=409, detail="Chave de idempotência já utilizada.")
-        totals = await _invoice_totals(session, user.id, invoice)
+        totals = await _invoice_totals(session, user.id, invoice, card)
         response.status_code = status.HTTP_200_OK
         return CreditCardInvoicePaymentResponse(
             invoice_id=invoice.id, transfer_id=duplicate.transfer_id,
@@ -581,9 +591,9 @@ async def pay_card_invoice(
             outstanding_amount=totals[2], status=totals[4],
         )
 
-    _, _, outstanding, _, _ = await _invoice_totals(session, user.id, invoice)
+    _, _, outstanding, _, _ = await _invoice_totals(session, user.id, invoice, card)
     if outstanding <= 0:
-        raise HTTPException(status_code=409, detail="Esta fatura já está totalmente paga.")
+        raise HTTPException(status_code=409, detail="A fatura não possui saldo pendente para pagamento.")
     if payload.amount > outstanding:
         raise HTTPException(status_code=422, detail="O pagamento não pode superar o saldo pendente da fatura.")
 
@@ -633,7 +643,7 @@ async def pay_card_invoice(
     except IntegrityError:
         await session.rollback()
         raise HTTPException(status_code=409, detail="Conflito ao registrar pagamento; confira a chave de idempotência.") from None
-    totals = await _invoice_totals(session, user.id, invoice)
+    totals = await _invoice_totals(session, user.id, invoice, card)
     return CreditCardInvoicePaymentResponse(
         invoice_id=invoice.id, transfer_id=transfer.id, amount=payload.amount,
         paid_at=payload.paid_at, outstanding_amount=totals[2], status=totals[4],

@@ -1,7 +1,10 @@
 from datetime import UTC, datetime
 from decimal import Decimal
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
+
+from sfi_api.routers.credit_cards import _invoice_status
 
 
 def _register(test_client: TestClient, email: str) -> dict[str, str]:
@@ -388,7 +391,7 @@ def test_card_purchase_reversal_creates_credit_without_reversing_bank_payment(te
     assert updated["paid_amount"] == "40.00"
     assert updated["outstanding_amount"] == "0.00"
     assert updated["credit_amount"] == "40.00"
-    assert updated["status"] == "paid"
+    assert updated["status"] == "credited"
     invoice_lines = test_client.get(
         f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/installments",
         headers=headers,
@@ -497,7 +500,7 @@ def test_card_purchase_reversal_of_open_unpaid_invoice_closes_obligation(test_cl
     assert updated["paid_amount"] == "0.00"
     assert updated["outstanding_amount"] == "0.00"
     assert updated["credit_amount"] == "0.00"
-    assert updated["status"] == "paid"
+    assert updated["status"] == "credited"
 
 
 def test_card_purchase_reversal_of_fully_paid_invoice_preserves_payment_and_creates_credit(test_client):
@@ -553,7 +556,7 @@ def test_card_purchase_reversal_of_fully_paid_invoice_preserves_payment_and_crea
     assert updated["paid_amount"] == "95.00"
     assert updated["outstanding_amount"] == "0.00"
     assert updated["credit_amount"] == "95.00"
-    assert updated["status"] == "paid"
+    assert updated["status"] == "credited"
 
     bank_balance = test_client.get(
         f"/api/v1/finance/accounts/{bank.json()['id']}/balance", headers=headers,
@@ -605,3 +608,74 @@ def test_card_purchase_reversal_allocates_each_installment_to_its_original_invoi
     assert len(original_invoices) == 3
     assert all(item["total_amount"] == "0.00" for item in original_invoices)
     assert all(item["outstanding_amount"] == "0.00" for item in original_invoices)
+
+
+
+def _status_for_test(*, total, paid, reversal, due_date, now, timezone="America/Sao_Paulo", closed_at=None):
+    total_amount = Decimal(total)
+    paid_amount = Decimal(paid)
+    reversal_amount = Decimal(reversal)
+    outstanding = max(total_amount - paid_amount, Decimal("0.00"))
+    credit_amount = max(paid_amount - total_amount, Decimal("0.00"))
+    invoice = SimpleNamespace(
+        due_date=due_date,
+        period_end=datetime(2027, 1, 1, tzinfo=UTC),
+        closed_at=closed_at,
+    )
+    card = SimpleNamespace(timezone=timezone)
+    return _invoice_status(
+        total_amount, paid_amount, outstanding, credit_amount,
+        reversal_amount, invoice, card, now,
+    )
+
+
+def test_invoice_status_distinguishes_reversal_credit_from_payment():
+    due = datetime(2027, 1, 5, 3, tzinfo=UTC)
+    now = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    assert _status_for_test(
+        total="0.00", paid="0.00", reversal="85.00", due_date=due, now=now,
+    ) == "credited"
+    assert _status_for_test(
+        total="50.00", paid="50.00", reversal="100.00", due_date=due, now=now,
+    ) == "paid"
+    assert _status_for_test(
+        total="50.00", paid="70.00", reversal="100.00", due_date=due, now=now,
+    ) == "credited"
+    assert _status_for_test(
+        total="50.00", paid="0.00", reversal="100.00", due_date=due, now=now,
+    ) == "open"
+
+
+def test_invoice_status_uses_card_local_due_date_not_midnight_utc():
+    due_sp = datetime(2026, 12, 6, 3, tzinfo=UTC)
+    assert _status_for_test(
+        total="50.00", paid="0.00", reversal="0.00", due_date=due_sp,
+        now=datetime(2026, 12, 6, 3, tzinfo=UTC),
+    ) == "open"
+    assert _status_for_test(
+        total="50.00", paid="0.00", reversal="0.00", due_date=due_sp,
+        now=datetime(2026, 12, 7, 2, 59, 59, tzinfo=UTC),
+    ) == "open"
+    assert _status_for_test(
+        total="50.00", paid="0.00", reversal="0.00", due_date=due_sp,
+        now=datetime(2026, 12, 7, 3, tzinfo=UTC),
+    ) == "overdue"
+
+
+def test_invoice_status_respects_non_sao_paulo_card_timezone():
+    due_ny = datetime(2026, 12, 6, 5, tzinfo=UTC)
+    assert _status_for_test(
+        total="50.00", paid="0.00", reversal="0.00", due_date=due_ny,
+        now=datetime(2026, 12, 7, 4, 59, 59, tzinfo=UTC),
+        timezone="America/New_York",
+    ) == "open"
+    assert _status_for_test(
+        total="50.00", paid="0.00", reversal="0.00", due_date=due_ny,
+        now=datetime(2026, 12, 7, 5, tzinfo=UTC),
+        timezone="America/New_York",
+    ) == "overdue"
+    assert _status_for_test(
+        total="0.00", paid="0.00", reversal="100.00", due_date=due_ny,
+        now=datetime(2026, 12, 8, 5, tzinfo=UTC),
+        timezone="America/New_York",
+    ) == "credited"

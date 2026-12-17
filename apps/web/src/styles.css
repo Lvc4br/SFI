@@ -204,7 +204,7 @@ button,a{touch-action:manipulation}
 .invoice-status{display:inline-flex;padding:6px 9px;border-radius:999px;background:var(--surface-muted);font-size:.75rem;font-weight:650}
 .invoice-status.paid{color:var(--primary)}
 .invoice-status.overdue{color:#c14d43}
-.invoice-status.partially_paid{color:var(--primary)}
+.invoice-status.partially_paid{color:var(--primary)}\n.invoice-status.credited{color:#3976a8}
 .invoice-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .invoice-totals div{display:grid;gap:5px}
 .invoice-totals span{font-size:.78rem;color:var(--muted)}
@@ -867,7 +867,7 @@ body{background:var(--bg)}
 .invoice-status{font-size:9px;font-weight:750;letter-spacing:.02em}
 .invoice-status.paid{background:var(--primary-soft);color:var(--primary)}
 .invoice-status.partially_paid{background:color-mix(in srgb,#c68a2d 14%,var(--surface));color:#98621a}
-.invoice-status.overdue{background:color-mix(in srgb,#c14d43 13%,var(--surface));color:#b74b42}
+.invoice-status.overdue{background:color-mix(in srgb,#c14d43 13%,var(--surface));color:#b74b42}\n.invoice-status.credited{background:color-mix(in srgb,#3976a8 14%,var(--surface));color:#28658f}\n:root[data-theme=dark] .invoice-status.credited{color:#8fc8f2}
 :root[data-theme=dark] .invoice-status.partially_paid{color:#f0c477}
 :root[data-theme=dark] .invoice-status.overdue{color:#ff9187}
 .invoice-totals{gap:8px}

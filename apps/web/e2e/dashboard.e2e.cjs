@@ -49,7 +49,7 @@ const browserConsoleErrors = [];
         period_start: "2026-12-01", period_end: "2026-12-31", due_date: "2027-01-05",
         total_amount: reversalRecorded ? "0.00" : "100.00",
         paid_amount: "0.00", outstanding_amount: reversalRecorded ? "0.00" : "100.00",
-        credit_amount: "0.00", status: reversalRecorded ? "paid" : "open",
+        credit_amount: "0.00", status: reversalRecorded ? "credited" : "open",
       }]);
     }
     if (path === "/credit-cards/card-e2e/invoices/invoice-e2e/installments" && method === "GET") {
@@ -216,7 +216,7 @@ const browserConsoleErrors = [];
     await page.getByText("Total líquido", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Ocultar itens", exact: true }).click();
     await page.getByRole("button", { name: "Ver itens da fatura", exact: true }).click();
-    await page.getByRole("button", { name: "Estornada", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Estornada", exact: true }).waitFor();\n    await page.locator(".invoice-status.credited").filter({ hasText: "Com crédito" }).waitFor();
     assert.equal(reversalRequests, 1, "recarregar a fatura não deve repetir o estorno");
 
     catalogUnauthorized = true;

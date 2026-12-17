@@ -5,7 +5,7 @@ import { money, request } from "./api";
 type Account = { id: string; name: string; account_type: string; currency: string };
 type Category = { id: string; name: string; category_type: string };
 type CreditCard = { id: string; account_id: string; name: string; credit_limit: string; closing_day: number; due_day: number; timezone: string };
-type Invoice = { id: string; credit_card_id: string; period_start: string; period_end: string; due_date: string; total_amount: string; paid_amount: string; outstanding_amount: string; credit_amount: string; status: "open"|"closed"|"partially_paid"|"paid"|"overdue" };
+type Invoice = { id: string; credit_card_id: string; period_start: string; period_end: string; due_date: string; total_amount: string; paid_amount: string; outstanding_amount: string; credit_amount: string; status: "open"|"closed"|"partially_paid"|"paid"|"credited"|"overdue" };
 type InvoiceLine = { id: string; purchase_id: string; installment_number: number; amount: string; reversed_amount: string; net_amount: string; description: string; purchased_at: string; category_id: string | null };
 const dateText = (value: string) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
 
@@ -144,7 +144,7 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
   const invoiceCurrency=selectedAccount?.currency||"BRL";
   const creditAccounts=accounts.filter(account=>account.account_type==="credit");
   const cashAccounts=accounts.filter(account=>account.account_type!=="credit");
-  const statusLabel:Record<Invoice["status"],string>={open:"Em aberto",closed:"Fechada",partially_paid:"Parcialmente paga",paid:"Paga",overdue:"Atrasada"};
+  const statusLabel:Record<Invoice["status"],string>={open:"Em aberto",closed:"Fechada",partially_paid:"Parcialmente paga",paid:"Paga",credited:"Com crédito",overdue:"Atrasada"};
 
   return <section className="credit-cards-page">
     <div className="section-heading"><div><span className="eyebrow">CRÉDITO E PARCELAMENTOS</span><h2>Cartões e faturas</h2><p>Registre compras, acompanhe parcelas e pague suas faturas sem duplicar despesas.</p></div></div>

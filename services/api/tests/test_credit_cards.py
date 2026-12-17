@@ -664,7 +664,7 @@ def test_invoice_status_distinguishes_reversal_credit_from_payment():
     ) == "open"
     assert _status_for_test(
         total="50.00", paid="20.00", reversal="100.00", due_date=due, now=now,
-    ) == "partially_paid
+    ) == "partially_paid"
 
 
 def test_invoice_status_uses_card_local_due_date_not_midnight_utc():
@@ -684,7 +684,7 @@ def test_invoice_status_uses_card_local_due_date_not_midnight_utc():
     assert _status_for_test(
         total="50.00", paid="20.00", reversal="0.00", due_date=due_sp,
         now=datetime(2026, 12, 7, 3, tzinfo=UTC),
-    ) == "overdue
+    ) == "overdue"
 
 
 def test_invoice_status_respects_non_sao_paulo_card_timezone():

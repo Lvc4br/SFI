@@ -1,9 +1,13 @@
 import asyncio
+import importlib.util
 import os
+from pathlib import Path
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -126,6 +130,24 @@ def postgres_test_runner(monkeypatch):
         "credit_card_purchase_reversal_allocations",
     )
 
+    def apply_card_reversal_integrity_migration(sync_connection):
+        migration_path = (
+            Path(__file__).resolve().parents[1]
+            / "migrations"
+            / "versions"
+            / "0042_card_purchase_reversal_integrity.py"
+        )
+        spec = importlib.util.spec_from_file_location(
+            "sfi_card_reversal_integrity_migration", migration_path
+        )
+        if spec is None or spec.loader is None:
+            raise RuntimeError("Não foi possível carregar a migration de integridade do estorno.")
+        migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migration)
+        context = MigrationContext.configure(sync_connection)
+        with Operations.context(context):
+            migration.upgrade()
+
     def run_scenario(scenario):
         async def execute():
             admin_engine = create_async_engine(database_url)
@@ -156,6 +178,7 @@ def postgres_test_runner(monkeypatch):
                     await connection.execute(text("DROP TABLE IF EXISTS private_objects CASCADE"))
                     await connection.run_sync(Base.metadata.drop_all)
                     await connection.run_sync(Base.metadata.create_all)
+                    await connection.run_sync(apply_card_reversal_integrity_migration)
                     await connection.execute(
                         text(
                             """

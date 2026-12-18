@@ -434,6 +434,7 @@ async def reverse_card_purchase(
             description=f"Estorno de compra no cartão: {purchase.description}",
             idempotency_key=f"card-purchase-reversal:{reversal.id}",
             occurred_at=reversal_at,
+            reversal_of_transaction_id=original.id,
         ))
         await session.commit()
         await session.refresh(reversal)

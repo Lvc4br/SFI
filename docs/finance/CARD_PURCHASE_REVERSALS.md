@@ -1,6 +1,6 @@
 # Estorno de compras no cartão — contrato de domínio
 
-Status: implementação candidata na PR #238, ainda sem homologação. O contrato, a migration 0041, os modelos, o endpoint e a interface Web estão na branch; a integração em `main` depende de CI, E2E, CodeQL e revisão final.
+Status: implementação candidata na PR #238. No SHA `4d9be496d33853ab97903e85e8ef677829ed9b27`, CI, Browser Session E2E e CodeQL foram aprovados. A PR continua Draft e sem integração em `main`; homologação operacional e revisão final ainda estão pendentes.
 
 ## 1. Modelo financeiro existente
 
@@ -70,9 +70,9 @@ O endpoint implementa os seguintes controles:
 - serializar com pagamento e estorno de pagamento de fatura usando o mesmo bloqueio de fatura;
 - validar ownership, moeda, integridade de parcelas e consistência da transação original antes de gravar.
 
-A idempotência deve ser garantida por restrições únicas no PostgreSQL, não apenas por consulta prévia.
+A idempotência é reforçada por restrições únicas no PostgreSQL, além das verificações da aplicação.
 
-## 5. API proposta
+## 5. API
 
 `POST /api/v1/credit-cards/{card_id}/purchases/{purchase_id}/reverse?idempotency_key=...`
 
@@ -81,9 +81,9 @@ Corpo inicial:
 { "reason": "Compra cancelada pelo estabelecimento", "reversed_at": "2026-12-15T12:00:00Z" }
 ```
 
-A data pode ser omitida e assumir o instante atual. Não aceitar valor/moeda no payload: o estorno V1 é integral e usa o valor/moeda imutáveis da compra. Resposta deve conter IDs da compra/estorno, valor/moeda, timestamp, alocações por fatura e valores `credit_amount` resultantes. Repetição idempotente retorna HTTP 200; criação retorna HTTP 201; compra inexistente/fora do usuário retorna 404; conflito de chave, compra já estornada ou histórico inconsistente retorna 409.
+A data pode ser omitida e assumir o instante atual. Não aceitar valor/moeda no payload: o estorno V1 é integral e usa o valor/moeda imutáveis da compra. Resposta contém IDs da compra/estorno, valor/moeda, timestamp, alocações por fatura e valores `credit_amount` resultantes. Repetição idempotente retorna HTTP 200; criação retorna HTTP 201; compra inexistente/fora do usuário retorna 404; conflito de chave, compra já estornada ou histórico inconsistente retorna 409.
 
-O endpoint genérico `/finance/transactions/{id}/reverse` continuará recusando transações `card-purchase:` e apontará para o fluxo específico.
+O endpoint genérico `/finance/transactions/{id}/reverse` continua recusando transações `card-purchase:` e aponta para o fluxo específico.
 
 ## 6. Implementação e validação
 
@@ -94,8 +94,10 @@ O endpoint genérico `/finance/transactions/{id}/reverse` continuará recusando 
 - [x] Atualização da exportação de dados, verificadores RLS e documentação.
 - [x] Testes API para compra paga parcialmente, histórico, idempotência, ownership, valores de fatura e saldo bancário.
 - [x] Testes PostgreSQL adicionados para retry concorrente e corrida entre pagamento e estorno.
-- [ ] CI, Browser Session E2E e CodeQL aprovados no SHA final.
-- [ ] Auditoria dos resultados, revisão final e merge por PR.
+- [x] CI aprovado no SHA `4d9be496d33853ab97903e85e8ef677829ed9b27` (API, web, worker, desktop Windows, PDF parser e PDF sandbox).
+- [x] Browser Session E2E aprovado no mesmo SHA, incluindo jornadas de dashboard e estorno de compra no cartão.
+- [x] CodeQL Python/TypeScript aprovado no mesmo SHA.
+- [ ] Revisão final, homologação operacional e merge por PR.
 
 ## 7. Fora do escopo
 
@@ -105,4 +107,4 @@ O endpoint genérico `/finance/transactions/{id}/reverse` continuará recusando 
 - Alteração retroativa de parcelas/faturas ou exclusão de lançamentos históricos.
 - Integração com adquirente/bandeira ou confirmação automática de reembolso do estabelecimento.
 
-Este contrato não declara a funcionalidade implementada. A issue só deve ser encerrada após migração, endpoint, testes PostgreSQL concorrentes, segurança e documentação estarem concluídos.
+A aprovação dos gates automatizados não equivale à homologação operacional nem declara o release concluído. A issue só deve ser encerrada após revisão final e validação dos gates de release aplicáveis.

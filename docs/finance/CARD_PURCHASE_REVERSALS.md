@@ -96,7 +96,7 @@ O endpoint genérico `/finance/transactions/{id}/reverse` continua recusando tra
 - [x] Atualização da exportação de dados, verificadores RLS e documentação.
 - [x] Testes API para compra paga parcialmente, histórico, idempotência, ownership, valores de fatura e saldo bancário.
 - [x] Testes PostgreSQL para retry concorrente e corrida entre pagamento e estorno.
-- [x] Teste PostgreSQL adicional para garantir que o banco rejeita alocações de outra compra e estornos sem alocação completa.
+- [x] Teste PostgreSQL adicional para garantir que o banco rejeita alocações de outra compra, alocações parciais e estornos sem alocação completa.
 - [x] CI, Browser Session E2E e CodeQL passaram no SHA documental anterior `97d086718eeff51f4624b9f3b0378bc4bafbb6b4`.
 - [ ] Reexecutar CI, Browser Session E2E e CodeQL após as migrations/testes de hardening adicionados nos commits seguintes.
 - [ ] Revisão final, homologação operacional e merge por PR.

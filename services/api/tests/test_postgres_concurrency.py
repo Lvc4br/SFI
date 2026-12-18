@@ -1821,6 +1821,32 @@ def test_postgres_card_purchase_reversal_constraints_reject_incomplete_or_foreig
 
         async with session_factory() as session:
             await set_tenant_context(session, user_id)
+            partial_reversal = CreditCardPurchaseReversal(
+                user_id=uuid.UUID(user_id),
+                purchase_id=uuid.UUID(second["id"]),
+                amount=Decimal("80.00"),
+                currency="BRL",
+                idempotency_key="pg-card-reversal-db-partial-001",
+                reason="Não deve aceitar alocação parcial",
+                reversed_at=datetime.now(UTC),
+            )
+            session.add(partial_reversal)
+            await session.flush()
+            session.add(
+                CreditCardPurchaseReversalAllocation(
+                    user_id=uuid.UUID(user_id),
+                    reversal_id=partial_reversal.id,
+                    installment_id=uuid.UUID(second_installment["id"]),
+                    invoice_id=uuid.UUID(second_invoice_id),
+                    amount=Decimal("79.99"),
+                )
+            )
+            with pytest.raises(DBAPIError):
+                await session.flush()
+            await session.rollback()
+
+        async with session_factory() as session:
+            await set_tenant_context(session, user_id)
             session.add(
                 CreditCardPurchaseReversal(
                     user_id=uuid.UUID(user_id),

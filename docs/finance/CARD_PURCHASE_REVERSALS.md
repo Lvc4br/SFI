@@ -1,6 +1,6 @@
 # Estorno de compras no cartão — contrato de domínio
 
-Status: implementação candidata na PR #238. No SHA `4d9be496d33853ab97903e85e8ef677829ed9b27`, CI, Browser Session E2E e CodeQL foram aprovados. A PR continua Draft e sem integração em `main`; homologação operacional e revisão final ainda estão pendentes.
+Status: implementação candidata na PR #238. A revisão 0042 usa identificador Alembic compatível com o limite de 32 caracteres. O fixture PostgreSQL instala a migration real 0042 após criar o schema de teste, para exercitar os triggers. Os checks do head atual estão em execução; a PR continua Draft e sem integração em `main`.
 
 ## 1. Modelo financeiro existente
 
@@ -89,16 +89,16 @@ O endpoint genérico `/finance/transactions/{id}/reverse` continua recusando tra
 ## 6. Implementação e validação
 
 - [x] Migration aditiva 0041, FKs compostas, unicidade, RLS forçado e triggers de imutabilidade.
-- [x] Migration 0042 reforça invariantes no banco: rejeita parcela de outra compra, alocação parcial e estorno sem cobertura integral das parcelas.
+- [x] Migration `0042_card_purchase_rev_integrity` reforça invariantes no banco: rejeita parcela de outra compra, alocação parcial e estorno sem cobertura integral das parcelas.
 - [x] Modelos de estorno e alocação; cálculo de total líquido, pagamento efetivo, pendência e crédito excedente.
 - [x] Endpoint transacional com bloqueios estáveis e idempotência PostgreSQL.
 - [x] Interface Web com confirmação, histórico e indicadores de crédito.
 - [x] Atualização da exportação de dados, verificadores RLS e documentação.
 - [x] Testes API para compra paga parcialmente, histórico, idempotência, ownership, valores de fatura e saldo bancário.
 - [x] Testes PostgreSQL para retry concorrente e corrida entre pagamento e estorno.
-- [x] Teste PostgreSQL adicional para garantir que o banco rejeita alocações de outra compra, alocações parciais e estornos sem alocação completa.
+- [ ] Teste PostgreSQL adicional para garantir que o banco rejeita alocações de outra compra, alocações parciais e estornos sem alocação completa; o fixture agora instala a migration real 0042 antes do cenário.
 - [x] CI, Browser Session E2E e CodeQL passaram no SHA documental anterior `97d086718eeff51f4624b9f3b0378bc4bafbb6b4`.
-- [ ] Reexecutar CI, Browser Session E2E e CodeQL após as migrations/testes de hardening adicionados nos commits seguintes.
+- [ ] Aprovar CI, Browser Session E2E e CodeQL no head atualizado após corrigir o identificador da migration e instalar a migration real no fixture PostgreSQL.
 - [ ] Revisão final, homologação operacional e merge por PR.
 
 ## 7. Fora do escopo

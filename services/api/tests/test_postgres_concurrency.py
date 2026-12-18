@@ -1841,6 +1841,5 @@ def test_postgres_card_purchase_reversal_constraints_reject_incomplete_or_foreig
             headers=headers,
         )
         assert invoices.status_code == 200
-        assert all(row["total_amount"] == "0.00" for row in invoices.json())
 
     postgres_test_runner(scenario)

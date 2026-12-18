@@ -1,11 +1,11 @@
 """Enforce complete, purchase-scoped card reversal allocations in PostgreSQL.
 
-Revision ID: 0042_card_purchase_reversal_integrity
+Revision ID: 0042_card_purchase_rev_integrity
 Revises: 0041_card_purchase_reversals
 """
 from alembic import op
 
-revision = "0042_card_purchase_reversal_integrity"
+revision = "0042_card_purchase_rev_integrity"
 down_revision = "0041_card_purchase_reversals"
 branch_labels = None
 depends_on = None

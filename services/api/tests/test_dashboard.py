@@ -84,6 +84,8 @@ def test_account_balance_aggregates_ledger_and_enforces_tenant_ownership(test_cl
     )
     assert hidden_balance.status_code == 404
 
+
+
 def test_adjusted_finance_summary_excludes_reversed_card_purchase_but_preserves_history(test_client):
     headers = {
         "Authorization": f"Bearer {register(test_client, 'dashboard-card-reversal@example.com')}"
@@ -111,6 +113,7 @@ def test_adjusted_finance_summary_excludes_reversed_card_purchase_but_preserves_
         },
     )
     assert card.status_code == 201
+
     purchase = test_client.post(
         f"/api/v1/credit-cards/{card.json()['id']}/purchases",
         headers=headers,
@@ -124,6 +127,7 @@ def test_adjusted_finance_summary_excludes_reversed_card_purchase_but_preserves_
         },
     )
     assert purchase.status_code == 201
+
     reversal = test_client.post(
         f"/api/v1/credit-cards/{card.json()['id']}/purchases/{purchase.json()['id']}/reverse",
         headers=headers,
@@ -134,6 +138,7 @@ def test_adjusted_finance_summary_excludes_reversed_card_purchase_but_preserves_
         },
     )
     assert reversal.status_code == 201
+
     params = {"start_date": "2026-11-01", "end_date": "2026-12-31"}
     historical = test_client.get(
         "/api/v1/finance/summary",
@@ -146,12 +151,14 @@ def test_adjusted_finance_summary_excludes_reversed_card_purchase_but_preserves_
         params={**params, "basis": "adjusted"},
     )
     assert historical.status_code == adjusted.status_code == 200
+
     historical_totals = historical.json()["totals_by_currency"]
     assert len(historical_totals) == 1
     assert historical_totals[0]["income_total"] == "80.00"
     assert historical_totals[0]["expense_total"] == "80.00"
     assert historical_totals[0]["net_flow"] == "0.00"
     assert historical.json()["spending_by_category"][0]["amount"] == "80.00"
+
     assert adjusted.json()["totals_by_currency"] == []
     assert adjusted.json()["spending_by_category"] == []
     assert adjusted.json()["reporting_basis"] == "adjusted"

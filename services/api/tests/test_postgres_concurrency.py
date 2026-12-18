@@ -1785,26 +1785,24 @@ def test_postgres_card_purchase_reversal_constraints_reject_incomplete_or_foreig
             f"/api/v1/credit-cards/{card.json()['id']}/invoices",
             headers=headers,
         )
-        second_invoice_id = next(
-            row["invoice_id"]
-            for row in (
-                await client.get(
-                    f"/api/v1/credit-cards/{card.json()['id']}/invoices/{second_invoices.json()[0]['id']}/installments",
-                    headers=headers,
-                )
-            ).json()
-            if row["purchase_id"] == second["id"]
-        )
-        second_installment = next(
-            row
-            for row in (
-                await client.get(
-                    f"/api/v1/credit-cards/{card.json()['id']}/invoices/{second_invoice_id}/installments",
-                    headers=headers,
-                )
-            ).json()
-            if row["purchase_id"] == second["id"]
-        )
+        second_invoice_id = None
+        second_installment = None
+        for invoice in second_invoices.json():
+            lines_response = await client.get(
+                f"/api/v1/credit-cards/{card.json()['id']}/invoices/{invoice['id']}/installments",
+                headers=headers,
+            )
+            assert lines_response.status_code == 200
+            match = next(
+                (row for row in lines_response.json() if row["purchase_id"] == second["id"]),
+                None,
+            )
+            if match is not None:
+                second_invoice_id = invoice["id"]
+                second_installment = match
+                break
+        assert second_invoice_id is not None
+        assert second_installment is not None
 
         async with session_factory() as session:
             await set_tenant_context(session, user_id)

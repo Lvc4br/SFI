@@ -176,6 +176,18 @@ def postgres_test_runner(monkeypatch):
                     """))
                     await connection.execute(text("DROP TABLE IF EXISTS pdf_extraction_results CASCADE"))
                     await connection.execute(text("DROP TABLE IF EXISTS private_objects CASCADE"))
+                    await connection.execute(
+                        text(
+                            "DROP FUNCTION IF EXISTS "
+                            "sfi_validate_card_purchase_reversal_complete() CASCADE"
+                        )
+                    )
+                    await connection.execute(
+                        text(
+                            "DROP FUNCTION IF EXISTS "
+                            "sfi_validate_card_purchase_reversal_allocation() CASCADE"
+                        )
+                    )
                     await connection.run_sync(Base.metadata.drop_all)
                     await connection.run_sync(Base.metadata.create_all)
                     await connection.run_sync(apply_card_reversal_integrity_migration)

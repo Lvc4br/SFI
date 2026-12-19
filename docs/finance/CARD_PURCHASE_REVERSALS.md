@@ -1,6 +1,6 @@
 # Estorno de compras no cartão — contrato de domínio
 
-Status: implementação candidata na PR #238. A revisão 0042 usa identificador Alembic compatível com o limite de 32 caracteres. O fixture PostgreSQL instala a migration real 0042 após criar o schema de teste, para exercitar os triggers. No head `ed482e37bb7e14af251aea75d1b3ed05e672c7c7`, CI, Browser Session E2E e CodeQL concluíram com sucesso; a PR continua Draft e sem integração em `main`. Os checks automatizados não substituem revisão e homologação operacional.
+Status: implementação candidata na PR #238. A revisão 0042 usa identificador Alembic compatível com o limite de 32 caracteres. O fixture PostgreSQL instala a migration real 0042 após criar o schema de teste, para exercitar os triggers. No head `32f030ed77684bcaca36847fba91a79909e0cba4`, CI `50429308258`, Browser Session E2E `50429308378` e CodeQL `50429308252` concluíram com sucesso; a PR continua Draft e sem integração em `main`. O CI validou API (pytest, smoke test Alembic, roles mínimas, RLS e revision), Web, Worker, PDF Parser e PDF Sandbox; Desktop Windows foi ignorado por não haver alteração nessa área. O E2E confirmou sessão por cookies/refresh entre abas e jornada de dashboard/estorno no navegador. Os checks automatizados não substituem revisão e homologação operacional.
 
 ## 1. Modelo financeiro existente
 
@@ -97,7 +97,7 @@ O endpoint genérico `/finance/transactions/{id}/reverse` continua recusando tra
 - [x] Testes API para compra paga parcialmente, histórico, idempotência, ownership, valores de fatura e saldo bancário.
 - [x] Testes PostgreSQL para retry concorrente e corrida entre pagamento e estorno.
 - [x] Teste PostgreSQL adicional garante que o banco rejeita alocações de outra compra, alocações parciais e estornos sem alocação completa; o fixture instala a migration real 0042 antes do cenário.
-- [x] CI `50366157280`, Browser Session E2E `50366157366` e CodeQL `50366157246` passaram no head `ed482e37bb7e14af251aea75d1b3ed05e672c7c7`.
+- [x] CI `50429308258`, Browser Session E2E `50429308378` e CodeQL `50429308252` passaram no head documental `32f030ed77684bcaca36847fba91a79909e0cba4`.
 - [ ] Revisão final, homologação operacional e merge por PR.
 
 ## 7. Fora do escopo

@@ -1,6 +1,6 @@
 # Estorno de compras no cartão — contrato de domínio
 
-Status: implementação candidata na PR #238. A revisão 0042 usa identificador Alembic compatível com o limite de 32 caracteres. O fixture PostgreSQL instala a migration real 0042 após criar o schema de teste, para exercitar os triggers. Os checks do head atual estão em execução; a PR continua Draft e sem integração em `main`.
+Status: implementação candidata na PR #238. A revisão 0042 usa identificador Alembic compatível com o limite de 32 caracteres. O fixture PostgreSQL instala a migration real 0042 após criar o schema de teste, para exercitar os triggers. No head `ed482e37bb7e14af251aea75d1b3ed05e672c7c7`, CI, Browser Session E2E e CodeQL concluíram com sucesso; a PR continua Draft e sem integração em `main`. Os checks automatizados não substituem revisão e homologação operacional.
 
 ## 1. Modelo financeiro existente
 
@@ -96,9 +96,8 @@ O endpoint genérico `/finance/transactions/{id}/reverse` continua recusando tra
 - [x] Atualização da exportação de dados, verificadores RLS e documentação.
 - [x] Testes API para compra paga parcialmente, histórico, idempotência, ownership, valores de fatura e saldo bancário.
 - [x] Testes PostgreSQL para retry concorrente e corrida entre pagamento e estorno.
-- [ ] Teste PostgreSQL adicional para garantir que o banco rejeita alocações de outra compra, alocações parciais e estornos sem alocação completa; o fixture agora instala a migration real 0042 antes do cenário.
-- [x] CI, Browser Session E2E e CodeQL passaram no SHA documental anterior `97d086718eeff51f4624b9f3b0378bc4bafbb6b4`.
-- [ ] Aprovar CI, Browser Session E2E e CodeQL no head atualizado após corrigir o identificador da migration e instalar a migration real no fixture PostgreSQL.
+- [x] Teste PostgreSQL adicional garante que o banco rejeita alocações de outra compra, alocações parciais e estornos sem alocação completa; o fixture instala a migration real 0042 antes do cenário.
+- [x] CI `50366157280`, Browser Session E2E `50366157366` e CodeQL `50366157246` passaram no head `ed482e37bb7e14af251aea75d1b3ed05e672c7c7`.
 - [ ] Revisão final, homologação operacional e merge por PR.
 
 ## 7. Fora do escopo

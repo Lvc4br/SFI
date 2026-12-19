@@ -10,6 +10,8 @@ class CreditCardInvoiceLineResponse(BaseModel):
     purchase_id: uuid.UUID
     installment_number: int
     amount: Decimal
+    reversed_amount: Decimal = Decimal("0.00")
+    net_amount: Decimal | None = None
     description: str
     purchased_at: datetime
     category_id: uuid.UUID | None

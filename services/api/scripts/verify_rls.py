@@ -25,6 +25,8 @@ TENANT_TABLES = (
     "credit_card_purchases",
     "credit_card_installments",
     "credit_card_invoice_payments",
+    "credit_card_purchase_reversals",
+    "credit_card_purchase_reversal_allocations",
     "debts",
     "debt_payments",
     "savings_goals",

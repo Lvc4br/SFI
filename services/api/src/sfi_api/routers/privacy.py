@@ -24,6 +24,8 @@ from sfi_api.models import (
     CreditCardInvoice,
     CreditCardInvoicePayment,
     CreditCardPurchase,
+    CreditCardPurchaseReversal,
+    CreditCardPurchaseReversalAllocation,
     Debt,
     DebtPayment,
     FiscalDocument,
@@ -100,7 +102,7 @@ async def export_user_data(
 ) -> JSONResponse:
     exported_at = datetime.now(UTC)
     data = {
-        "schema_version": "1.1",
+        "schema_version": "1.2",
         "exported_at": exported_at,
         "user": {
             "id": user.id,
@@ -130,6 +132,12 @@ async def export_user_data(
         ),
         "credit_card_invoice_payments": _serialize_rows(
             await _user_rows(session, CreditCardInvoicePayment, user.id)
+        ),
+        "credit_card_purchase_reversals": _serialize_rows(
+            await _user_rows(session, CreditCardPurchaseReversal, user.id)
+        ),
+        "credit_card_purchase_reversal_allocations": _serialize_rows(
+            await _user_rows(session, CreditCardPurchaseReversalAllocation, user.id)
         ),
         "debts": _serialize_rows(await _user_rows(session, Debt, user.id)),
         "debt_payments": _serialize_rows(await _user_rows(session, DebtPayment, user.id)),

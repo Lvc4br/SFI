@@ -19,6 +19,8 @@ from sfi_api.models.finance import (
     CreditCardInvoice,
     CreditCardInvoicePayment,
     CreditCardPurchase,
+    CreditCardPurchaseReversal,
+    CreditCardPurchaseReversalAllocation,
     Transaction,
     Transfer,
 )
@@ -31,6 +33,9 @@ from sfi_api.schemas.credit_cards import (
     CreditCardInvoiceResponse,
     CreditCardPurchaseCreate,
     CreditCardPurchaseResponse,
+    CreditCardPurchaseReversalAllocationResponse,
+    CreditCardPurchaseReversalCreate,
+    CreditCardPurchaseReversalResponse,
     CreditCardResponse,
 )
 
@@ -91,43 +96,59 @@ async def _get_or_create_invoice(session: AsyncSession, user_id, card: CreditCar
     return invoice
 
 
-async def _invoice_totals(session: AsyncSession, user_id, invoice: CreditCardInvoice):
-    total = await session.scalar(select(func.coalesce(func.sum(CreditCardInstallment.amount), 0)).where(
+def _invoice_status(total_amount, paid_amount, outstanding, credit_amount, reversal_amount, invoice, card, now):
+    timezone = ZoneInfo(card.timezone)
+    today_local = now.astimezone(timezone).date()
+    due_date_local = _utc(invoice.due_date).astimezone(timezone).date()
+    if outstanding == 0 and reversal_amount > 0 and (total_amount == 0 or credit_amount > 0):
+        return "credited"
+    if outstanding == 0 and total_amount > 0:
+        return "paid"
+    if outstanding > 0 and today_local > due_date_local:
+        return "overdue"
+    if paid_amount > 0:
+        return "partially_paid"
+    if invoice.closed_at is None and now <= _utc(invoice.period_end):
+        return "open"
+    return "closed"
+
+
+async def _invoice_totals(session: AsyncSession, user_id, invoice: CreditCardInvoice, card: CreditCard):
+    gross_total = await session.scalar(select(func.coalesce(func.sum(CreditCardInstallment.amount), 0)).where(
         CreditCardInstallment.user_id == user_id,
         CreditCardInstallment.invoice_id == invoice.id,
+    ))
+    reversed_total = await session.scalar(select(func.coalesce(func.sum(CreditCardPurchaseReversalAllocation.amount), 0)).where(
+        CreditCardPurchaseReversalAllocation.user_id == user_id,
+        CreditCardPurchaseReversalAllocation.invoice_id == invoice.id,
     ))
     paid = await session.scalar(select(func.coalesce(func.sum(CreditCardInvoicePayment.amount), 0)).where(
         CreditCardInvoicePayment.user_id == user_id,
         CreditCardInvoicePayment.invoice_id == invoice.id,
         CreditCardInvoicePayment.reversed_at.is_(None),
     ))
-    total_amount = Decimal(total or 0).quantize(CENT)
+    gross_amount = Decimal(gross_total or 0).quantize(CENT)
+    reversal_amount = Decimal(reversed_total or 0).quantize(CENT)
+    total_amount = max(gross_amount - reversal_amount, Decimal("0.00")).quantize(CENT)
     paid_amount = Decimal(paid or 0).quantize(CENT)
     outstanding = max(total_amount - paid_amount, Decimal("0.00")).quantize(CENT)
-    now = datetime.now(UTC)
-    if outstanding == 0 and total_amount > 0:
-        invoice_status = "paid"
-    elif outstanding > 0 and now > _utc(invoice.due_date):
-        invoice_status = "overdue"
-    elif paid_amount > 0:
-        invoice_status = "partially_paid"
-    elif invoice.closed_at is None and now <= _utc(invoice.period_end):
-        invoice_status = "open"
-    else:
-        invoice_status = "closed"
-    return total_amount, paid_amount, outstanding, invoice_status
+    credit_amount = max(paid_amount - total_amount, Decimal("0.00")).quantize(CENT)
+    invoice_status = _invoice_status(
+        total_amount, paid_amount, outstanding, credit_amount, reversal_amount,
+        invoice, card, datetime.now(UTC),
+    )
+    return total_amount, paid_amount, outstanding, credit_amount, invoice_status
 
 
 def _invoice_response(invoice, totals):
-    total, paid, outstanding, invoice_status = totals
+    total, paid, outstanding, credit, invoice_status = totals
     return CreditCardInvoiceResponse(
         id=invoice.id, credit_card_id=invoice.credit_card_id,
         period_start=invoice.period_start, period_end=invoice.period_end,
         due_date=invoice.due_date, closed_at=invoice.closed_at,
         total_amount=total, paid_amount=paid,
-        outstanding_amount=outstanding, status=invoice_status,
+        outstanding_amount=outstanding, credit_amount=credit, status=invoice_status,
     )
-
 
 @router.post("", response_model=CreditCardResponse, status_code=status.HTTP_201_CREATED)
 async def create_credit_card(
@@ -257,6 +278,191 @@ async def create_card_purchase(
     return CreditCardPurchaseResponse.model_validate(purchase)
 
 
+
+@router.post(
+    "/{card_id}/purchases/{purchase_id}/reverse",
+    response_model=CreditCardPurchaseReversalResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def reverse_card_purchase(
+    card_id: uuid.UUID,
+    purchase_id: uuid.UUID,
+    payload: CreditCardPurchaseReversalCreate,
+    response: Response,
+    idempotency_key: str,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+):
+    if not 16 <= len(idempotency_key) <= 100:
+        raise HTTPException(status_code=422, detail="A chave de idempotência deve ter entre 16 e 100 caracteres.")
+    card = await session.scalar(select(CreditCard).where(
+        CreditCard.id == card_id, CreditCard.user_id == user.id,
+    ))
+    if card is None:
+        raise HTTPException(status_code=404, detail="Cartão não encontrado.")
+
+    duplicate = await session.scalar(select(CreditCardPurchaseReversal).where(
+        CreditCardPurchaseReversal.user_id == user.id,
+        CreditCardPurchaseReversal.idempotency_key == idempotency_key,
+    ))
+    if duplicate is not None:
+        duplicate_purchase = await session.scalar(select(CreditCardPurchase).where(
+            CreditCardPurchase.id == duplicate.purchase_id,
+            CreditCardPurchase.credit_card_id == card.id,
+            CreditCardPurchase.user_id == user.id,
+        ))
+        if (
+            duplicate.purchase_id != purchase_id
+            or duplicate_purchase is None
+            or duplicate.reason != payload.reason
+            or (payload.reversed_at is not None and _utc(duplicate.reversed_at) != _utc(payload.reversed_at))
+        ):
+            raise HTTPException(status_code=409, detail="Chave de idempotência já utilizada com outros dados.")
+        rows = (await session.execute(
+            select(CreditCardPurchaseReversalAllocation, CreditCardInstallment)
+            .join(CreditCardInstallment, CreditCardInstallment.id == CreditCardPurchaseReversalAllocation.installment_id)
+            .where(
+                CreditCardPurchaseReversalAllocation.user_id == user.id,
+                CreditCardPurchaseReversalAllocation.reversal_id == duplicate.id,
+            )
+            .order_by(CreditCardPurchaseReversalAllocation.invoice_id, CreditCardPurchaseReversalAllocation.installment_id)
+        )).all()
+        response.status_code = status.HTTP_200_OK
+        return CreditCardPurchaseReversalResponse(
+            id=duplicate.id, purchase_id=duplicate.purchase_id, amount=duplicate.amount,
+            currency=duplicate.currency, reason=duplicate.reason, reversed_at=_utc(duplicate.reversed_at),
+            allocations=[
+                CreditCardPurchaseReversalAllocationResponse(
+                    installment_id=allocation.installment_id, invoice_id=allocation.invoice_id,
+                    installment_number=installment.installment_number, amount=allocation.amount,
+                )
+                for allocation, installment in rows
+            ],
+        )
+
+    purchase = await session.scalar(select(CreditCardPurchase).where(
+        CreditCardPurchase.id == purchase_id,
+        CreditCardPurchase.credit_card_id == card.id,
+        CreditCardPurchase.user_id == user.id,
+    ).with_for_update())
+    if purchase is None:
+        raise HTTPException(status_code=404, detail="Compra não encontrada.")
+    existing_reversal = await session.scalar(select(CreditCardPurchaseReversal).where(
+        CreditCardPurchaseReversal.user_id == user.id,
+        CreditCardPurchaseReversal.purchase_id == purchase.id,
+    ))
+    if existing_reversal is not None:
+        if (
+            existing_reversal.idempotency_key != idempotency_key
+            or existing_reversal.reason != payload.reason
+            or (payload.reversed_at is not None and _utc(existing_reversal.reversed_at) != _utc(payload.reversed_at))
+        ):
+            raise HTTPException(status_code=409, detail="Esta compra já possui estorno registrado.")
+        rows = (await session.execute(
+            select(CreditCardPurchaseReversalAllocation, CreditCardInstallment)
+            .join(CreditCardInstallment, CreditCardInstallment.id == CreditCardPurchaseReversalAllocation.installment_id)
+            .where(
+                CreditCardPurchaseReversalAllocation.user_id == user.id,
+                CreditCardPurchaseReversalAllocation.reversal_id == existing_reversal.id,
+            )
+            .order_by(CreditCardPurchaseReversalAllocation.invoice_id, CreditCardPurchaseReversalAllocation.installment_id)
+        )).all()
+        response.status_code = status.HTTP_200_OK
+        return CreditCardPurchaseReversalResponse(
+            id=existing_reversal.id, purchase_id=existing_reversal.purchase_id,
+            amount=existing_reversal.amount, currency=existing_reversal.currency,
+            reason=existing_reversal.reason, reversed_at=_utc(existing_reversal.reversed_at),
+            allocations=[
+                CreditCardPurchaseReversalAllocationResponse(
+                    installment_id=allocation.installment_id, invoice_id=allocation.invoice_id,
+                    installment_number=installment.installment_number, amount=allocation.amount,
+                )
+                for allocation, installment in rows
+            ],
+        )
+
+    installments = list((await session.scalars(select(CreditCardInstallment).where(
+        CreditCardInstallment.user_id == user.id,
+        CreditCardInstallment.purchase_id == purchase.id,
+    ).order_by(CreditCardInstallment.id).with_for_update())).all())
+    if not installments or sum((item.amount for item in installments), Decimal("0.00")) != purchase.amount:
+        raise HTTPException(status_code=409, detail="As parcelas não correspondem ao valor original da compra.")
+
+    invoice_ids = sorted({item.invoice_id for item in installments}, key=str)
+    invoices = list((await session.scalars(select(CreditCardInvoice).where(
+        CreditCardInvoice.user_id == user.id,
+        CreditCardInvoice.id.in_(invoice_ids),
+    ).order_by(CreditCardInvoice.id).with_for_update())).all())
+    if len(invoices) != len(invoice_ids):
+        raise HTTPException(status_code=409, detail="Histórico de faturas inconsistente.")
+
+    account = await session.scalar(select(Account).where(
+        Account.id == card.account_id, Account.user_id == user.id,
+    ))
+    original = await session.scalar(select(Transaction).where(
+        Transaction.user_id == user.id,
+        Transaction.account_id == card.account_id,
+        Transaction.idempotency_key == f"card-purchase:{purchase.id}",
+        Transaction.transaction_type == "expense",
+        Transaction.amount == purchase.amount,
+        Transaction.currency == purchase.currency,
+        Transaction.reversal_of_transaction_id.is_(None),
+    ).with_for_update())
+    if account is None or account.account_type != "credit" or original is None:
+        raise HTTPException(status_code=409, detail="Lançamento financeiro original inconsistente; estorno bloqueado.")
+
+    reversal_at = payload.reversed_at or datetime.now(UTC)
+    reversal = CreditCardPurchaseReversal(
+        user_id=user.id, purchase_id=purchase.id, amount=purchase.amount,
+        currency=purchase.currency, idempotency_key=idempotency_key,
+        reason=payload.reason, reversed_at=reversal_at,
+    )
+    session.add(reversal)
+    try:
+        await session.flush()
+        session.add_all([
+            CreditCardPurchaseReversalAllocation(
+                user_id=user.id, reversal_id=reversal.id,
+                installment_id=installment.id, invoice_id=installment.invoice_id,
+                amount=installment.amount,
+            )
+            for installment in installments
+        ])
+        session.add(Transaction(
+            user_id=user.id, account_id=account.id,
+            transaction_type="income", amount=purchase.amount, currency=purchase.currency,
+            description=f"Estorno de compra no cartão: {purchase.description}",
+            idempotency_key=f"card-purchase-reversal:{reversal.id}",
+            occurred_at=reversal_at,
+            reversal_of_transaction_id=original.id,
+        ))
+        await session.commit()
+        await session.refresh(reversal)
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Conflito ao registrar estorno; confira a chave de idempotência.") from None
+
+    rows = (await session.execute(
+        select(CreditCardPurchaseReversalAllocation, CreditCardInstallment)
+        .join(CreditCardInstallment, CreditCardInstallment.id == CreditCardPurchaseReversalAllocation.installment_id)
+        .where(
+            CreditCardPurchaseReversalAllocation.user_id == user.id,
+            CreditCardPurchaseReversalAllocation.reversal_id == reversal.id,
+        )
+        .order_by(CreditCardPurchaseReversalAllocation.invoice_id, CreditCardPurchaseReversalAllocation.installment_id)
+    )).all()
+    return CreditCardPurchaseReversalResponse(
+        id=reversal.id, purchase_id=reversal.purchase_id, amount=reversal.amount,
+        currency=reversal.currency, reason=reversal.reason, reversed_at=_utc(reversal.reversed_at),
+        allocations=[
+            CreditCardPurchaseReversalAllocationResponse(
+                installment_id=allocation.installment_id, invoice_id=allocation.invoice_id,
+                installment_number=installment.installment_number, amount=allocation.amount,
+            )
+            for allocation, installment in rows
+        ],
+    )
+
 @router.get("/{card_id}/invoices", response_model=list[CreditCardInvoiceResponse])
 async def list_card_invoices(
     card_id: uuid.UUID,
@@ -273,7 +479,7 @@ async def list_card_invoices(
         CreditCardInvoice.credit_card_id == card.id,
     ).order_by(CreditCardInvoice.period_start.desc()))
     return [
-        _invoice_response(invoice, await _invoice_totals(session, user.id, invoice))
+        _invoice_response(invoice, await _invoice_totals(session, user.id, invoice, card))
         for invoice in invoices.all()
     ]
 
@@ -298,13 +504,23 @@ async def list_invoice_installments(
     if invoice is None:
         raise HTTPException(status_code=404, detail="Fatura não encontrada.")
     result = await session.execute(
-        select(CreditCardInstallment, CreditCardPurchase)
+        select(
+            CreditCardInstallment,
+            CreditCardPurchase,
+            func.coalesce(func.sum(CreditCardPurchaseReversalAllocation.amount), 0),
+        )
         .join(CreditCardPurchase, CreditCardPurchase.id == CreditCardInstallment.purchase_id)
+        .outerjoin(
+            CreditCardPurchaseReversalAllocation,
+            (CreditCardPurchaseReversalAllocation.installment_id == CreditCardInstallment.id)
+            & (CreditCardPurchaseReversalAllocation.user_id == user.id),
+        )
         .where(
             CreditCardInstallment.user_id == user.id,
             CreditCardInstallment.invoice_id == invoice.id,
             CreditCardPurchase.credit_card_id == card.id,
         )
+        .group_by(CreditCardInstallment.id, CreditCardPurchase.id)
         .order_by(
             CreditCardInstallment.installment_number.asc(),
             CreditCardPurchase.purchased_at.asc(),
@@ -316,11 +532,13 @@ async def list_invoice_installments(
             purchase_id=purchase.id,
             installment_number=installment.installment_number,
             amount=installment.amount,
+            reversed_amount=Decimal(reversed_amount).quantize(CENT),
+            net_amount=max(installment.amount - Decimal(reversed_amount), Decimal("0.00")).quantize(CENT),
             description=purchase.description,
             purchased_at=purchase.purchased_at,
             category_id=purchase.category_id,
         )
-        for installment, purchase in result.all()
+        for installment, purchase, reversed_amount in result.all()
     ]
 
 
@@ -366,17 +584,17 @@ async def pay_card_invoice(
             or _utc(original_transfer.occurred_at) != payload.paid_at
         ):
             raise HTTPException(status_code=409, detail="Chave de idempotência já utilizada.")
-        totals = await _invoice_totals(session, user.id, invoice)
+        totals = await _invoice_totals(session, user.id, invoice, card)
         response.status_code = status.HTTP_200_OK
         return CreditCardInvoicePaymentResponse(
             invoice_id=invoice.id, transfer_id=duplicate.transfer_id,
             amount=duplicate.amount, paid_at=_utc(duplicate.paid_at),
-            outstanding_amount=totals[2], status=totals[3],
+            outstanding_amount=totals[2], status=totals[4],
         )
 
-    _, _, outstanding, _ = await _invoice_totals(session, user.id, invoice)
+    _, _, outstanding, _, _ = await _invoice_totals(session, user.id, invoice, card)
     if outstanding <= 0:
-        raise HTTPException(status_code=409, detail="Esta fatura já está totalmente paga.")
+        raise HTTPException(status_code=409, detail="A fatura não possui saldo pendente para pagamento.")
     if payload.amount > outstanding:
         raise HTTPException(status_code=422, detail="O pagamento não pode superar o saldo pendente da fatura.")
 
@@ -426,8 +644,8 @@ async def pay_card_invoice(
     except IntegrityError:
         await session.rollback()
         raise HTTPException(status_code=409, detail="Conflito ao registrar pagamento; confira a chave de idempotência.") from None
-    totals = await _invoice_totals(session, user.id, invoice)
+    totals = await _invoice_totals(session, user.id, invoice, card)
     return CreditCardInvoicePaymentResponse(
         invoice_id=invoice.id, transfer_id=transfer.id, amount=payload.amount,
-        paid_at=payload.paid_at, outstanding_amount=totals[2], status=totals[3],
+        paid_at=payload.paid_at, outstanding_amount=totals[2], status=totals[4],
     )

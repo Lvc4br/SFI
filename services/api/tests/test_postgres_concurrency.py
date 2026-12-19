@@ -19,7 +19,13 @@ from sfi_api.database import (
 )
 from sfi_api.models.bank_reconciliation import BankStatementEntry, BankStatementImport
 from sfi_api.models.debt_goal_patrimony import Debt, PatrimonyItem, SavingsGoal
-from sfi_api.models.finance import Account, CreditCard, Transaction
+from sfi_api.models.finance import (
+    Account,
+    CreditCard,
+    CreditCardPurchaseReversal,
+    CreditCardPurchaseReversalAllocation,
+    Transaction,
+)
 from sfi_api.models.fiscal_document import FiscalDocument, FiscalDocumentItem
 from sfi_api.models.investment import InvestmentEvent, InvestmentPosition, InvestmentValuation
 from sfi_api.models.password_reset_token import PasswordResetToken
@@ -1518,5 +1524,348 @@ def test_postgres_concurrent_invoice_payment_with_same_key_is_idempotent(
         )
         assert bank_balance.status_code == 200
         assert bank_balance.json()["balance"] == "930.00"
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_concurrent_card_purchase_reversal_same_key_is_idempotent(
+    postgres_test_runner,
+):
+    async def scenario(client, session_factory):
+        user = await register(client, "pg-card-purchase-reversal-idempotent@example.com")
+        headers = {"Authorization": f"Bearer {user['access_token']}"}
+        credit_account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Cartão", "account_type": "credit"},
+        )
+        card = await client.post(
+            "/api/v1/credit-cards",
+            headers=headers,
+            json={
+                "account_id": credit_account.json()["id"],
+                "name": "Cartão com estorno idempotente",
+                "credit_limit": "3000.00",
+                "closing_day": 25,
+                "due_day": 5,
+            },
+        )
+        assert credit_account.status_code == card.status_code == 201
+        purchase = await client.post(
+            f"/api/v1/credit-cards/{card.json()['id']}/purchases",
+            headers=headers,
+            json={
+                "description": "Compra concorrente para estornar",
+                "amount": "120.00",
+                "installments_count": 1,
+                "purchased_at": datetime.now(UTC).isoformat(),
+                "idempotency_key": "pg-card-reversal-purchase-001",
+            },
+        )
+        assert purchase.status_code == 201
+        path = (
+            f"/api/v1/credit-cards/{card.json()['id']}/purchases/"
+            f"{purchase.json()['id']}/reverse"
+        )
+        params = {"idempotency_key": "pg-card-reversal-same-key-001"}
+        payload = {
+            "reason": "Cancelamento pelo estabelecimento",
+            "reversed_at": "2026-12-15T16:00:00+00:00",
+        }
+        responses = await asyncio.gather(
+            client.post(path, headers=headers, params=params, json=payload),
+            client.post(path, headers=headers, params=params, json=payload),
+        )
+        assert sorted(response.status_code for response in responses) == [200, 201], [
+            (response.status_code, response.text) for response in responses
+        ]
+        reversal_ids = {response.json()["id"] for response in responses}
+        assert len(reversal_ids) == 1
+        assert all(response.json()["amount"] == "120.00" for response in responses)
+
+        invoices = await client.get(
+            f"/api/v1/credit-cards/{card.json()['id']}/invoices", headers=headers
+        )
+        invoice = invoices.json()[0]
+        assert invoice["total_amount"] == "0.00"
+        assert invoice["paid_amount"] == "0.00"
+        assert invoice["outstanding_amount"] == "0.00"
+        assert invoice["credit_amount"] == "0.00"
+
+        transactions = await client.get("/api/v1/finance/transactions", headers=headers)
+        assert transactions.status_code == 200
+        rows = [
+            row for row in transactions.json()
+            if row["description"] == "Compra concorrente para estornar"
+            or "Estorno de compra no cartão" in row["description"]
+        ]
+        assert len(rows) == 2
+        assert {row["transaction_type"] for row in rows} == {"expense", "income"}
+
+        balance = await client.get(
+            f"/api/v1/finance/accounts/{credit_account.json()['id']}/balance",
+            headers=headers,
+        )
+        assert balance.status_code == 200
+        assert balance.json()["balance"] == "0.00"
+
+    postgres_test_runner(scenario)
+
+
+def test_postgres_card_purchase_reversal_serializes_with_invoice_payment(
+    postgres_test_runner,
+):
+    async def scenario(client, session_factory):
+        user = await register(client, "pg-card-reversal-payment-race@example.com")
+        headers = {"Authorization": f"Bearer {user['access_token']}"}
+        credit_account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Cartão", "account_type": "credit"},
+        )
+        card = await client.post(
+            "/api/v1/credit-cards",
+            headers=headers,
+            json={
+                "account_id": credit_account.json()["id"],
+                "name": "Cartão com estorno e pagamento",
+                "credit_limit": "3000.00",
+                "closing_day": 25,
+                "due_day": 5,
+            },
+        )
+        bank = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Conta bancária", "account_type": "checking", "opening_balance": "500.00"},
+        )
+        assert credit_account.status_code == card.status_code == bank.status_code == 201
+        purchase = await client.post(
+            f"/api/v1/credit-cards/{card.json()['id']}/purchases",
+            headers=headers,
+            json={
+                "description": "Compra com pagamento concorrente",
+                "amount": "120.00",
+                "installments_count": 1,
+                "purchased_at": datetime.now(UTC).isoformat(),
+                "idempotency_key": "pg-card-reversal-race-purchase-001",
+            },
+        )
+        assert purchase.status_code == 201
+        invoices = await client.get(
+            f"/api/v1/credit-cards/{card.json()['id']}/invoices", headers=headers
+        )
+        invoice = invoices.json()[0]
+        payment_path = (
+            f"/api/v1/credit-cards/{card.json()['id']}/invoices/{invoice['id']}/payments"
+        )
+        initial = await client.post(
+            payment_path,
+            headers=headers,
+            json={
+                "source_account_id": bank.json()["id"],
+                "amount": "60.00",
+                "paid_at": datetime.now(UTC).isoformat(),
+                "idempotency_key": "pg-card-reversal-race-initial-payment-001",
+            },
+        )
+        assert initial.status_code == 201
+        reversal_path = (
+            f"/api/v1/credit-cards/{card.json()['id']}/purchases/"
+            f"{purchase.json()['id']}/reverse"
+        )
+
+        async def reverse_purchase():
+            return await client.post(
+                reversal_path,
+                headers=headers,
+                params={"idempotency_key": "pg-card-reversal-race-reverse-001"},
+                json={"reason": "Cancelamento"},
+            )
+
+        async def pay_remaining():
+            return await client.post(
+                payment_path,
+                headers=headers,
+                json={
+                    "source_account_id": bank.json()["id"],
+                    "amount": "60.00",
+                    "paid_at": datetime.now(UTC).isoformat(),
+                    "idempotency_key": "pg-card-reversal-race-second-payment-001",
+                },
+            )
+
+        reversal_response, payment_response = await asyncio.gather(
+            reverse_purchase(), pay_remaining()
+        )
+        assert reversal_response.status_code in {200, 201}, reversal_response.text
+        assert payment_response.status_code in {201, 409, 422}, payment_response.text
+
+        refreshed = await client.get(
+            f"/api/v1/credit-cards/{card.json()['id']}/invoices", headers=headers
+        )
+        invoice_after = refreshed.json()[0]
+        assert invoice_after["total_amount"] == "0.00"
+        assert invoice_after["outstanding_amount"] == "0.00"
+        if payment_response.status_code == 201:
+            assert invoice_after["paid_amount"] == "120.00"
+            assert invoice_after["credit_amount"] == "120.00"
+            expected_bank_balance = "380.00"
+        else:
+            assert invoice_after["paid_amount"] == "60.00"
+            assert invoice_after["credit_amount"] == "60.00"
+            expected_bank_balance = "440.00"
+
+        bank_balance = await client.get(
+            f"/api/v1/finance/accounts/{bank.json()['id']}/balance", headers=headers
+        )
+        assert bank_balance.status_code == 200
+        assert bank_balance.json()["balance"] == expected_bank_balance
+
+    postgres_test_runner(scenario)
+
+
+
+def test_postgres_card_purchase_reversal_constraints_reject_incomplete_or_foreign_allocations(
+    postgres_test_runner,
+):
+    async def scenario(client, session_factory):
+        user = await register(client, "pg-card-reversal-db-invariants@example.com")
+        user_id = user["user"]["id"]
+        headers = {"Authorization": f"Bearer {user['access_token']}"}
+        credit_account = await client.post(
+            "/api/v1/finance/accounts",
+            headers=headers,
+            json={"name": "Cartão", "account_type": "credit"},
+        )
+        card = await client.post(
+            "/api/v1/credit-cards",
+            headers=headers,
+            json={
+                "account_id": credit_account.json()["id"],
+                "name": "Cartão — invariantes do banco",
+                "credit_limit": "3000.00",
+                "closing_day": 25,
+                "due_day": 5,
+            },
+        )
+        assert credit_account.status_code == card.status_code == 201
+
+        async def create_purchase(description: str, key: str):
+            response = await client.post(
+                f"/api/v1/credit-cards/{card.json()['id']}/purchases",
+                headers=headers,
+                json={
+                    "description": description,
+                    "amount": "80.00",
+                    "installments_count": 1,
+                    "purchased_at": datetime.now(UTC).isoformat(),
+                    "idempotency_key": key,
+                },
+            )
+            assert response.status_code == 201, response.text
+            return response.json()
+
+        first = await create_purchase(
+            "Compra de origem do estorno", "pg-card-reversal-db-first-001"
+        )
+        second = await create_purchase(
+            "Compra que não pertence ao estorno", "pg-card-reversal-db-second-001"
+        )
+        reversal_response = await client.post(
+            f"/api/v1/credit-cards/{card.json()['id']}/purchases/{first['id']}/reverse",
+            headers=headers,
+            params={"idempotency_key": "pg-card-reversal-db-reversal-001"},
+            json={"reason": "Teste de integridade"},
+        )
+        assert reversal_response.status_code == 201, reversal_response.text
+        reversal_id = reversal_response.json()["id"]
+
+        second_invoices = await client.get(
+            f"/api/v1/credit-cards/{card.json()['id']}/invoices",
+            headers=headers,
+        )
+        second_invoice_id = None
+        second_installment = None
+        for invoice in second_invoices.json():
+            lines_response = await client.get(
+                f"/api/v1/credit-cards/{card.json()['id']}/invoices/{invoice['id']}/installments",
+                headers=headers,
+            )
+            assert lines_response.status_code == 200
+            match = next(
+                (row for row in lines_response.json() if row["purchase_id"] == second["id"]),
+                None,
+            )
+            if match is not None:
+                second_invoice_id = invoice["id"]
+                second_installment = match
+                break
+        assert second_invoice_id is not None
+        assert second_installment is not None
+
+        async with session_factory() as session:
+            await set_tenant_context(session, user_id)
+            session.add(
+                CreditCardPurchaseReversalAllocation(
+                    user_id=uuid.UUID(user_id),
+                    reversal_id=uuid.UUID(reversal_id),
+                    installment_id=uuid.UUID(second_installment["id"]),
+                    invoice_id=uuid.UUID(second_invoice_id),
+                    amount=Decimal("80.00"),
+                )
+            )
+            with pytest.raises(DBAPIError):
+                await session.flush()
+            await session.rollback()
+
+        async with session_factory() as session:
+            await set_tenant_context(session, user_id)
+            partial_reversal = CreditCardPurchaseReversal(
+                user_id=uuid.UUID(user_id),
+                purchase_id=uuid.UUID(second["id"]),
+                amount=Decimal("80.00"),
+                currency="BRL",
+                idempotency_key="pg-card-reversal-db-partial-001",
+                reason="Não deve aceitar alocação parcial",
+                reversed_at=datetime.now(UTC),
+            )
+            session.add(partial_reversal)
+            await session.flush()
+            session.add(
+                CreditCardPurchaseReversalAllocation(
+                    user_id=uuid.UUID(user_id),
+                    reversal_id=partial_reversal.id,
+                    installment_id=uuid.UUID(second_installment["id"]),
+                    invoice_id=uuid.UUID(second_invoice_id),
+                    amount=Decimal("79.99"),
+                )
+            )
+            with pytest.raises(DBAPIError):
+                await session.flush()
+            await session.rollback()
+
+        async with session_factory() as session:
+            await set_tenant_context(session, user_id)
+            session.add(
+                CreditCardPurchaseReversal(
+                    user_id=uuid.UUID(user_id),
+                    purchase_id=uuid.UUID(second["id"]),
+                    amount=Decimal("80.00"),
+                    currency="BRL",
+                    idempotency_key="pg-card-reversal-db-incomplete-001",
+                    reason="Não deve persistir sem alocações",
+                    reversed_at=datetime.now(UTC),
+                )
+            )
+            with pytest.raises(DBAPIError):
+                await session.commit()
+            await session.rollback()
+
+        invoices = await client.get(
+            f"/api/v1/credit-cards/{card.json()['id']}/invoices",
+            headers=headers,
+        )
+        assert invoices.status_code == 200
 
     postgres_test_runner(scenario)

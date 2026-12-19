@@ -22,6 +22,8 @@ from sfi_api.models.finance import (
     CreditCardInvoice,
     CreditCardInvoicePayment,
     CreditCardPurchase,
+    CreditCardPurchaseReversal,
+    CreditCardPurchaseReversalAllocation,
     Transaction,
     Transfer,
 )
@@ -55,7 +57,8 @@ __all__ = [
     "FiscalDocument", "FiscalDocumentItem", "FiscalReturnReview", "EconomicIndicatorObservation",
     "InvestmentEvent", "InvestmentInstrumentMapping", "InvestmentPosition", "InvestmentValuation",
     "InvestmentQuoteObservation", "CreditCardInvoice", "CreditCardInvoicePayment",
-    "CreditCardInstallment", "CreditCardPurchase", "Debt", "DebtPayment", "GoalContribution",
+    "CreditCardInstallment", "CreditCardPurchase", "CreditCardPurchaseReversal",
+    "CreditCardPurchaseReversalAllocation", "Debt", "DebtPayment", "GoalContribution",
     "PatrimonyItem", "PantryLot", "PantryMovement", "PantryNotificationPreference",
     "PantryOperation", "PantryProduct", "SavingsGoal", "RateLimitBucket", "Recurrence",
     "PasswordResetToken", "PrivateObject", "PdfExtractionResult", "RefreshToken", "ShoppingList", "ShoppingListItem",

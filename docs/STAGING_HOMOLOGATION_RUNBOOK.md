@@ -132,3 +132,47 @@ Nova consulta ao contexto Git-linked do Vercel confirma que o time `Etec_estudan
 O Neon `sfi-development/development` foi encontrado arquivado em `0013_rate_limit_buckets`, e o projeto Neon `sfi` apresenta a branch `production` arquivada. Não reativar nem executar migrations nessas branches por tentativa. O próximo passo seguro é obter autorização do administrador para GitHub↔Vercel e definir/provisionar explicitamente um ambiente de staging novo e isolado, com banco PostgreSQL, bucket, SMTP e secrets exclusivos.
 
 A PR #200 foi integrada em `08b2519d70da58bb6756109279d2c83bb98c4b4d`; seus checks de CI, CodeQL e Browser Session E2E passaram. Os workflows CI e CodeQL pós-merge desse SHA estavam em execução na última consulta. Este runbook segue sendo procedimento, não evidência de staging provisionado.
+
+
+
+---
+
+## Snapshot de verificação de infraestrutura — 18/12/2026
+
+Consulta somente leitura aos recursos conectados. Este registro atualiza as observações históricas de 14/12; não representa provisionamento nem homologação.
+
+### Vercel — projeto de frontend
+
+Foi localizado o projeto `sfi-dashboard-preview` (Vite), ID `prj_mL3NlcQA892h4p8DyvgPhkS8Gn31`, no time `Etec_estudantes`.
+
+- Existe deployment `READY`, mas o alvo retornado pelo Vercel é **`production`**, não `preview`; portanto, não é evidência de Preview Git-linked reproduzível.
+- A consulta do deployment não retornou metadados `gitSource` (repositório, branch e SHA). Não foi possível comprovar vínculo com `Lvc4br/SFI`.
+- A listagem de variáveis de ambiente retornou zero variáveis; não há `VITE_API_URL` configurada nesse projeto.
+- Não há custom environments configurados.
+- SSO está habilitado para deployments, exceto domínios customizados; password protection está desabilitado. Não presumir que todos os aliases/domínios tenham a proteção desejada sem testar o acesso efetivo.
+- O projeto possui aliases `sfi-dashboard-preview.vercel.app` e `sfi-dashboard-preview-etec-estudantes.vercel.app`. A existência desses aliases não comprova que a API esteja conectada ou que a aplicação esteja operacional.
+
+**Conclusão Vercel:** o projeto existe, mas não atende aos critérios de staging. Não adicionar variáveis, alterar domínios/proteções nem publicar nova implantação até definir API de staging, recursos isolados e acesso pretendido.
+
+### Neon — bancos encontrados
+
+Consulta de projetos e branches confirmou:
+
+| Projeto | Branch padrão | Estado | Observação |
+|---|---|---|---|
+| `sfi-development` | `development` | `archived` | Estrutura antiga; não representa schema atual da aplicação |
+| `sfi` | `production` | `archived` | Não reativar nem aplicar migrations por tentativa |
+
+A inspeção de catálogo das duas branches mostra somente um subconjunto antigo do schema atual. A branch `development` contém tabelas centrais e a revisão histórica reportada anteriormente era `0013_rate_limit_buckets`; a branch `production` também não corresponde ao head atual das migrations. Não conectar aplicação, não reativar e não executar migrations nessas branches.
+
+### Decisão operacional e próximos passos
+
+1. Definir explicitamente um ambiente Neon novo e isolado para staging (ou confirmar um recurso recém-provisionado); manter as duas branches arquivadas intocadas.
+2. Confirmar autorização GitHub↔Vercel para `Lvc4br/SFI` e criar Preview Git-linked a partir de `apps/web`, ligado a SHA verificável.
+3. Provisionar API/Worker e serviços auxiliares em staging, com PostgreSQL, storage, SMTP e secrets exclusivos.
+4. Configurar `VITE_API_URL` para a origem HTTPS da API de staging; validar CORS, cookies e health checks.
+5. Obter os CIDRs oficiais do proxy/edge do provedor e validar a confiança de `X-Forwarded-For` em staging.
+6. Executar migrations e provisionamento de papéis somente no banco novo de staging; validar readiness e RLS com dois tenants sintéticos.
+7. Só então executar rate limit, backup/restore e jornadas end-to-end.
+
+**Estado após esta verificação:** nenhum recurso foi criado, reativado ou alterado; nenhuma variável, secret, migration ou deployment foi modificado. Staging continua **não provisionado/não homologado** e a issue #47 permanece aberta.

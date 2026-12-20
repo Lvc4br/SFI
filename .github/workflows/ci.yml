@@ -146,7 +146,7 @@ jobs:
           cargo install tauri-cli --version "^2" --locked
           cargo tauri build --bundles nsis
       - name: Upload Windows installer
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: SFI-Desktop-NSIS-${{ github.sha }}
           path: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe

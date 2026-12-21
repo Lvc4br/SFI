@@ -36,6 +36,7 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
   const [paymentSources,setPaymentSources]=useState<Record<string,string>>({});
   const [paymentAmounts,setPaymentAmounts]=useState<Record<string,string>>({});
   const invoiceLoadSequence=useRef(0);
+  const reversalIdempotencyKeys=useRef<Record<string,string>>({});
   const loadCards=useCallback(async()=>{
     const result=await request<CreditCard[]>("/credit-cards");
     setCards(result);
@@ -103,12 +104,15 @@ export function CreditCardsPanel({ accounts, categories, onRefresh }: { accounts
       "Estornar integralmente \""+item.description+"\"? O valor será creditado no cartão e os pagamentos bancários já feitos não serão desfeitos."
     );
     if(!confirmed)return;
+    const idempotencyKey=reversalIdempotencyKeys.current[item.purchase_id]??crypto.randomUUID();
+    reversalIdempotencyKeys.current[item.purchase_id]=idempotencyKey;
     setBusy(true);setReversalBusyId(item.purchase_id);setError("");setMessage("");
     try{
       await request(
-        "/credit-cards/"+selectedId+"/purchases/"+item.purchase_id+"/reverse?idempotency_key="+encodeURIComponent(crypto.randomUUID()),
+        "/credit-cards/"+selectedId+"/purchases/"+item.purchase_id+"/reverse?idempotency_key="+encodeURIComponent(idempotencyKey),
         {method:"POST",body:JSON.stringify({reason:"Estorno solicitado pelo usuário"})}
       );
+      delete reversalIdempotencyKeys.current[item.purchase_id];
       setMessage("Estorno registrado. O histórico original foi preservado e os créditos foram aplicados às faturas de origem.");
       setInvoiceLines({});
       try{await loadInvoices(selectedId);await onRefresh();}

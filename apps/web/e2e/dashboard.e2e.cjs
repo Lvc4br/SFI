@@ -17,6 +17,7 @@ const browserConsoleErrors = [];
   let unfilteredMovementFailures = 0;
   let financialLoads = 0;
   let reversalRequests = 0;
+  const reversalIdempotencyKeys = [];
   let reversalRecorded = false;
   const movementUrls = [];
 
@@ -62,7 +63,9 @@ const browserConsoleErrors = [];
     }
     if (path === "/credit-cards/card-e2e/purchases/purchase-e2e/reverse" && method === "POST") {
       reversalRequests += 1;
+      reversalIdempotencyKeys.push(url.searchParams.get("idempotency_key"));
       reversalRecorded = true;
+      if (reversalRequests === 1) return route.abort("failed");
       return json(201, { id: "reversal-e2e", amount: "100.00", status: "reversed", allocations: [{ invoice_id: "invoice-e2e", amount: "100.00" }] });
     }
     if (path === "/planning/shopping-lists" && method === "GET") {
@@ -202,23 +205,32 @@ const browserConsoleErrors = [];
     await reversalButton.click();
     assert.equal(reversalRequests, 0, "cancelar a confirmação não deve enviar o estorno");
     page.once("dialog", (dialog) => dialog.accept());
-    const reversalResponse = page.waitForResponse((response) =>
+    const firstAttemptFailed = page.waitForEvent("requestfailed", (request) =>
+      request.url().includes("/credit-cards/card-e2e/purchases/purchase-e2e/reverse") &&
+      request.method() === "POST",
+    );
+    await reversalButton.click();
+    await firstAttemptFailed;
+    assert.equal(reversalRequests, 1, "a primeira tentativa deve chegar ao servidor");
+    await page.getByRole("alert").waitFor();
+    page.once("dialog", (dialog) => dialog.accept());
+    const retryResponse = page.waitForResponse((response) =>
       response.url().includes("/credit-cards/card-e2e/purchases/purchase-e2e/reverse") &&
       response.request().method() === "POST",
     );
-    await reversalButton.click();
-    const reversalResult = await reversalResponse;
-    assert.equal(reversalResult.status(), 201);
-    assert.equal(reversalRequests, 1, "confirmar deve enviar exatamente um estorno");
-    const reversalUrl = new URL(reversalResult.url());
-    assert.ok(reversalUrl.searchParams.get("idempotency_key"), "estorno deve enviar chave de idempotência");
+    await page.getByRole("button", { name: "Estornar compra", exact: true }).click();
+    const retryResult = await retryResponse;
+    assert.equal(retryResult.status(), 201);
+    assert.equal(reversalRequests, 2, "retry deve repetir a solicitação após resposta perdida");
+    assert.ok(reversalIdempotencyKeys[0], "estorno deve enviar chave de idempotência");
+    assert.equal(reversalIdempotencyKeys[1], reversalIdempotencyKeys[0], "retry deve reutilizar a mesma chave para reproduzir a resposta idempotente");
     await page.getByRole("status").filter({ hasText: "Estorno registrado" }).waitFor();
     await page.getByText("Total líquido", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Ocultar itens", exact: true }).click();
     await page.getByRole("button", { name: "Ver itens da fatura", exact: true }).click();
     await page.getByRole("button", { name: "Estornada", exact: true }).waitFor();
     await page.locator(".invoice-status.credited").filter({ hasText: "Com crédito" }).waitFor();
-    assert.equal(reversalRequests, 1, "recarregar a fatura não deve repetir o estorno");
+    assert.equal(reversalRequests, 2, "recarregar a fatura não deve repetir o estorno");
 
     catalogUnauthorized = true;
     await page.getByLabel("Selecionar período do relatório").selectOption({ index: 2 });

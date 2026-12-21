@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { dateLabel, money, request } from "./api";
 import { InvestmentPortfolioPanel } from "./InvestmentPortfolioPanel";
 
@@ -27,10 +27,12 @@ export function WealthPanel({ accounts, onRefresh }: { accounts: Account[]; onRe
   const [debtDueDay, setDebtDueDay] = useState("");
   const [debtPayAmounts, setDebtPayAmounts] = useState<Record<string, string>>({});
   const [debtPayAccounts, setDebtPayAccounts] = useState<Record<string, string>>({});
+  const debtPaymentRetries = useRef<Record<string, { accountId: string; amount: string; paidAt: string; idempotencyKey: string }>>({});
   const [goalName, setGoalName] = useState("");
   const [goalAmount, setGoalAmount] = useState("");
   const [goalDate, setGoalDate] = useState("");
   const [goalContributions, setGoalContributions] = useState<Record<string, string>>({});
+  const goalContributionRetries = useRef<Record<string, { amount: string; occurredAt: string; idempotencyKey: string }>>({});
   const [itemName, setItemName] = useState("");
   const [itemType, setItemType] = useState<"asset" | "liability">("asset");
   const [itemCategory, setItemCategory] = useState("other");
@@ -133,14 +135,25 @@ export function WealthPanel({ accounts, onRefresh }: { accounts: Account[]; onRe
         {debt.status === "active" && <form onSubmit={e => { e.preventDefault(); void submit(async () => {
           const accountId = debtPayAccounts[debt.id] || "";
           if (!accountId) throw new Error("Selecione a conta de pagamento.");
+          let attempt = debtPaymentRetries.current[debt.id];
+          if (!attempt) {
+            attempt = {
+              accountId,
+              amount: moneyInput(debtPayAmounts[debt.id] || ""),
+              paidAt: new Date().toISOString(),
+              idempotencyKey: crypto.randomUUID(),
+            };
+            debtPaymentRetries.current[debt.id] = attempt;
+          }
           await request("/wealth/debts/" + debt.id + "/payments", { method: "POST", body: JSON.stringify({
-            account_id: accountId, amount: moneyInput(debtPayAmounts[debt.id] || ""),
-            paid_at: new Date().toISOString(), idempotency_key: crypto.randomUUID(),
+            account_id: attempt.accountId, amount: attempt.amount,
+            paid_at: attempt.paidAt, idempotency_key: attempt.idempotencyKey,
           })});
+          delete debtPaymentRetries.current[debt.id];
           setDebtPayAmounts(current => ({...current, [debt.id]: ""}));
         }, "Pagamento da dívida registrado."); }}>
-          <select aria-label={"Conta para pagar " + debt.name} required value={debtPayAccounts[debt.id] || ""} onChange={e => setDebtPayAccounts(current => ({...current, [debt.id]: e.target.value}))}><option value="">Conta de pagamento</option>{cashAccounts.filter(a => a.currency === debt.currency).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
-          <input aria-label={"Valor do pagamento " + debt.name} required inputMode="decimal" value={debtPayAmounts[debt.id] || ""} onChange={e => setDebtPayAmounts(current => ({...current, [debt.id]: e.target.value}))} placeholder="Valor (R$)"/>
+          <select aria-label={"Conta para pagar " + debt.name} required value={debtPayAccounts[debt.id] || ""} disabled={busy || Boolean(debtPaymentRetries.current[debt.id])} onChange={e => setDebtPayAccounts(current => ({...current, [debt.id]: e.target.value}))}><option value="">Conta de pagamento</option>{cashAccounts.filter(a => a.currency === debt.currency).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          <input aria-label={"Valor do pagamento " + debt.name} required inputMode="decimal" value={debtPayAmounts[debt.id] || ""} disabled={busy || Boolean(debtPaymentRetries.current[debt.id])} onChange={e => setDebtPayAmounts(current => ({...current, [debt.id]: e.target.value}))} placeholder="Valor (R$)"/>
           <button className="text-action" disabled={busy || !cashAccounts.some(a => a.currency === debt.currency)}>Pagar</button>
         </form>}
       </div>)}</div>}
@@ -152,13 +165,23 @@ export function WealthPanel({ accounts, onRefresh }: { accounts: Account[]; onRe
         return <div key={goal.id}>
           <span><strong>{goal.name}</strong><small>{money(goal.current_amount, goal.currency)} de {money(goal.target_amount, goal.currency)} · {goal.status === "completed" ? "Concluída" : goal.status === "archived" ? "Arquivada" : "Em andamento"}{goal.target_date ? " · Até " + dateLabel(goal.target_date + "T12:00:00") : ""}</small><span className="budget-track" role="progressbar" aria-label={"Progresso da meta " + goal.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{width: percent + "%"}}/></span></span>
           {goal.status === "active" && <form onSubmit={e => { e.preventDefault(); void submit(async () => {
+            let attempt = goalContributionRetries.current[goal.id];
+            if (!attempt) {
+              attempt = {
+                amount: moneyInput(goalContributions[goal.id] || ""),
+                occurredAt: new Date().toISOString(),
+                idempotencyKey: crypto.randomUUID(),
+              };
+              goalContributionRetries.current[goal.id] = attempt;
+            }
             await request("/wealth/goals/" + goal.id + "/contributions", { method: "POST", body: JSON.stringify({
-              amount: moneyInput(goalContributions[goal.id] || ""), occurred_at: new Date().toISOString(),
-              idempotency_key: crypto.randomUUID(),
+              amount: attempt.amount, occurred_at: attempt.occurredAt,
+              idempotency_key: attempt.idempotencyKey,
             })});
+            delete goalContributionRetries.current[goal.id];
             setGoalContributions(current => ({...current, [goal.id]: ""}));
           }, "Aporte registrado."); }}>
-            <input aria-label={"Aporte para " + goal.name} required inputMode="decimal" value={goalContributions[goal.id] || ""} onChange={e => setGoalContributions(current => ({...current, [goal.id]: e.target.value}))} placeholder="Aporte (R$)"/>
+            <input aria-label={"Aporte para " + goal.name} required inputMode="decimal" value={goalContributions[goal.id] || ""} disabled={busy || Boolean(goalContributionRetries.current[goal.id])} onChange={e => setGoalContributions(current => ({...current, [goal.id]: e.target.value}))} placeholder="Aporte (R$)"/>
             <button className="text-action" disabled={busy}>Registrar aporte</button>
           </form>}
         </div>;

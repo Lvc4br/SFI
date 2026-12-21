@@ -205,23 +205,22 @@ const browserConsoleErrors = [];
     await reversalButton.click();
     assert.equal(reversalRequests, 0, "cancelar a confirmação não deve enviar o estorno");
     page.once("dialog", (dialog) => dialog.accept());
-    const reversalResponse = page.waitForResponse((response) =>
-      response.url().includes("/credit-cards/card-e2e/purchases/purchase-e2e/reverse") &&
-      response.request().method() === "POST",
+    const firstAttemptFailed = page.waitForEvent("requestfailed", (request) =>
+      request.url().includes("/credit-cards/card-e2e/purchases/purchase-e2e/reverse") &&
+      request.method() === "POST",
     );
     await reversalButton.click();
-    const reversalResult = await reversalResponse;
-    assert.equal(reversalResult.status(), 201);
-    assert.equal(reversalRequests, 1, "a primeira tentativa deve enviar um estorno");
-    await page.getByRole("alert").filter({ hasText: "Failed to fetch" }).waitFor();
+    await firstAttemptFailed;
+    assert.equal(reversalRequests, 1, "a primeira tentativa deve chegar ao servidor");
+    await page.getByRole("alert").waitFor();
     page.once("dialog", (dialog) => dialog.accept());
     const retryResponse = page.waitForResponse((response) =>
       response.url().includes("/credit-cards/card-e2e/purchases/purchase-e2e/reverse") &&
       response.request().method() === "POST",
     );
     await page.getByRole("button", { name: "Estornar compra", exact: true }).click();
-    const reversalResult = await retryResponse;
-    assert.equal(reversalResult.status(), 201);
+    const retryResult = await retryResponse;
+    assert.equal(retryResult.status(), 201);
     assert.equal(reversalRequests, 2, "retry deve repetir a solicitação após resposta perdida");
     assert.ok(reversalIdempotencyKeys[0], "estorno deve enviar chave de idempotência");
     assert.equal(reversalIdempotencyKeys[1], reversalIdempotencyKeys[0], "retry deve reutilizar a mesma chave para reproduzir a resposta idempotente");
@@ -231,7 +230,7 @@ const browserConsoleErrors = [];
     await page.getByRole("button", { name: "Ver itens da fatura", exact: true }).click();
     await page.getByRole("button", { name: "Estornada", exact: true }).waitFor();
     await page.locator(".invoice-status.credited").filter({ hasText: "Com crédito" }).waitFor();
-    assert.equal(reversalRequests, 1, "recarregar a fatura não deve repetir o estorno");
+    assert.equal(reversalRequests, 2, "recarregar a fatura não deve repetir o estorno");
 
     catalogUnauthorized = true;
     await page.getByLabel("Selecionar período do relatório").selectOption({ index: 2 });

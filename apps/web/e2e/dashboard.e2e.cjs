@@ -184,6 +184,7 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
     assert.equal(movementUrls.at(-1).searchParams.get("search"), "Mercado");
 
     await page.getByRole("button", { name: "Patrimônio", exact: true }).click();
+    await page.getByText("Empréstimo E2E", { exact: true }).waitFor();
     await page.getByLabel("Conta para pagar Empréstimo E2E").selectOption("account-e2e");
     await page.getByLabel("Valor do pagamento Empréstimo E2E").fill("50,00");
     const firstDebtAttempt = page.waitForEvent("requestfailed", event => event.url().includes("/wealth/debts/debt-e2e/payments"));

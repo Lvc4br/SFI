@@ -12,6 +12,10 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
   let unfilteredMovementFailures = 0;
   let financialLoads = 0;
   const movementUrls = [];
+  const debtPaymentAttempts = [];
+  const goalContributionAttempts = [];
+  let debtPaymentFailureCount = 1;
+  let goalContributionFailureCount = 1;
 
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
@@ -68,6 +72,39 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
       return json(200, { start_date: "2026-12-15", end_date: "2027-01-14", occurrences: [], totals_by_currency: [] });
     }
     if (path.startsWith("/finance/transfers") && method === "GET") return json(200, []);
+    if (path === "/wealth/debts" && method === "GET") {
+      return json(200, [{
+        id: "debt-e2e", name: "Empréstimo E2E", creditor: "Banco E2E",
+        debt_type: "personal_loan", original_amount: "200.00", current_balance: "200.00",
+        currency: "BRL", interest_rate_apr: null, due_day: null,
+        start_date: "2026-12-01", target_end_date: null, status: "active",
+      }]);
+    }
+    if (path === "/wealth/goals" && method === "GET") {
+      return json(200, [{
+        id: "goal-e2e", name: "Reserva E2E", target_amount: "1000.00",
+        current_amount: "0.00", currency: "BRL", target_date: null,
+        target_account_id: null, status: "active",
+      }]);
+    }
+    if (path === "/wealth/patrimony" && method === "GET") return json(200, []);
+    if (path === "/wealth/net-worth" && method === "GET") return json(200, { as_of: "2026-12-21", totals_by_currency: [] });
+    if (path === "/wealth/debts/debt-e2e/payments" && method === "POST") {
+      debtPaymentAttempts.push(JSON.parse(request.postData() || "{}"));
+      if (debtPaymentFailureCount > 0) {
+        debtPaymentFailureCount -= 1;
+        return route.abort("failed");
+      }
+      return json(201, { id: "debt-payment-e2e", transaction_id: "debt-transaction-e2e", reversed_at: null });
+    }
+    if (path === "/wealth/goals/goal-e2e/contributions" && method === "POST") {
+      goalContributionAttempts.push(JSON.parse(request.postData() || "{}"));
+      if (goalContributionFailureCount > 0) {
+        goalContributionFailureCount -= 1;
+        return route.abort("failed");
+      }
+      return json(201, { id: "goal-contribution-e2e" });
+    }
     if (path === "/finance/transactions/page" && method === "GET") {
       movementUrls.push(url);
       const search = url.searchParams.get("search") || "";
@@ -145,6 +182,30 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
     await retryRefreshPage;
     await staleNotice.waitFor({ state: "detached" });
     assert.equal(movementUrls.at(-1).searchParams.get("search"), "Mercado");
+
+    await page.getByRole("button", { name: "Patrimônio", exact: true }).click();
+    await page.getByLabel("Conta para pagar Empréstimo E2E").selectOption("account-e2e");
+    await page.getByLabel("Valor do pagamento Empréstimo E2E").fill("50,00");
+    const firstDebtAttempt = page.waitForEvent("requestfailed", event => event.url().includes("/wealth/debts/debt-e2e/payments"));
+    await page.getByRole("button", { name: "Pagar", exact: true }).click();
+    await firstDebtAttempt;
+    assert.equal(await page.getByLabel("Valor do pagamento Empréstimo E2E").isDisabled(), true, "dados do pagamento devem ficar bloqueados até a confirmação do retry");
+    const debtRetry = page.waitForResponse(response => response.url().includes("/wealth/debts/debt-e2e/payments") && response.status() === 201);
+    await page.getByRole("button", { name: "Pagar", exact: true }).click();
+    await debtRetry;
+    assert.equal(debtPaymentAttempts.length, 2);
+    assert.deepEqual(debtPaymentAttempts[1], debtPaymentAttempts[0], "retry de pagamento deve reutilizar a chave e o payload completos");
+
+    await page.getByLabel("Aporte para Reserva E2E").fill("100,00");
+    const firstGoalAttempt = page.waitForEvent("requestfailed", event => event.url().includes("/wealth/goals/goal-e2e/contributions"));
+    await page.getByRole("button", { name: "Registrar aporte", exact: true }).click();
+    await firstGoalAttempt;
+    assert.equal(await page.getByLabel("Aporte para Reserva E2E").isDisabled(), true, "valor do aporte deve ficar bloqueado até a confirmação do retry");
+    const goalRetry = page.waitForResponse(response => response.url().includes("/wealth/goals/goal-e2e/contributions") && response.status() === 201);
+    await page.getByRole("button", { name: "Registrar aporte", exact: true }).click();
+    await goalRetry;
+    assert.equal(goalContributionAttempts.length, 2);
+    assert.deepEqual(goalContributionAttempts[1], goalContributionAttempts[0], "retry de aporte deve reutilizar a chave e o payload completos");
 
     catalogUnauthorized = true;
     await page.getByLabel("Selecionar período do relatório").selectOption({ index: 2 });

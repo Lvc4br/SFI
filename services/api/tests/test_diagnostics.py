@@ -60,3 +60,15 @@ def test_null_diagnostics_is_safe_default_and_never_claims_acceptance():
 
     assert isinstance(adapter, NullDiagnostics)
     assert adapter.emit(valid_event()) is DiagnosticsEmitResult.DISABLED
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("event_code", "FINANCIAL_OPERATION_COMPLETED"),
+        ("severity", "INFO"),
+        ("operation_code", "FINANCE_TRANSACTION_CREATE"),
+    ],
+)
+def test_diagnostics_event_rejects_untyped_enum_values(field, value):
+    with pytest.raises(TypeError, match=field):
+        valid_event(**{field: value})

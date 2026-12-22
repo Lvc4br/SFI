@@ -52,6 +52,14 @@ class DiagnosticsEvent:
     correlation_id: UUID | None = None
 
     def __post_init__(self) -> None:
+        enum_fields = (
+            ("event_code", self.event_code, DiagnosticsEventCode),
+            ("severity", self.severity, DiagnosticsSeverity),
+            ("operation_code", self.operation_code, DiagnosticsOperationCode),
+        )
+        for field_name, value, expected_type in enum_fields:
+            if not isinstance(value, expected_type):
+                raise TypeError(f"{field_name} deve usar {expected_type.__name__}.")
         if isinstance(self.result_code, bool) or not isinstance(self.result_code, int):
             raise TypeError("result_code deve ser um inteiro.")
         if not -32768 <= self.result_code <= 32767:

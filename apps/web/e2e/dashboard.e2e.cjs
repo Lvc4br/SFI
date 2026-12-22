@@ -6,6 +6,9 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
 (async () => {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
+  page.on("console", message => process.stdout.write(`[browser-console:${message.type()}] ${message.text()}\\n`));
+  page.on("pageerror", error => process.stdout.write(`[browser-pageerror] ${error.stack || error.message}\\n`));
+  page.on("requestfailed", request => process.stdout.write(`[browser-requestfailed] ${request.method()} ${request.url()} :: ${request.failure()?.errorText || "unknown"}\\n`));
   let shoppingFailures = 1;
   let catalogUnauthorized = false;
   let summaryFailures = 0;
@@ -22,6 +25,7 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
     const url = new URL(request.url());
     const path = url.pathname.replace(/^\/api\/v1/, "");
     const method = request.method();
+    if (path.startsWith("/wealth/")) process.stdout.write(`[wealth-mock] ${method} ${path}\\n`);
     const json = (status, body) => route.fulfill({
       status,
       contentType: "application/json",

@@ -38,6 +38,10 @@ jobs:
       - run: python -m pip install --upgrade pip && pip install -e ".[dev]"
       - run: ruff check src tests
       - run: pytest -q
+      - name: Reset PostgreSQL database after API tests
+        run: |
+          PGPASSWORD=sfi_test_password dropdb -h localhost -U sfi --if-exists sfi_ci
+          PGPASSWORD=sfi_test_password createdb -h localhost -U sfi sfi_ci
       - name: Smoke test PostgreSQL migrations
         run: alembic upgrade head
       - name: Provision least-privilege PostgreSQL role

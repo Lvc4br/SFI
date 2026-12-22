@@ -333,3 +333,68 @@ def test_savings_goal_cannot_link_to_credit_account(test_client: TestClient) -> 
         },
     )
     assert response.status_code == 422
+
+
+
+def test_wealth_idempotency_keys_reject_changed_payloads(test_client: TestClient) -> None:
+    headers = register(test_client, "wealth-idempotency-conflict@example.com")
+    account_id = create_account(test_client, headers, "Conta de idempotência")
+
+    debt = test_client.post(
+        "/api/v1/wealth/debts",
+        headers=headers,
+        json={
+            "name": "Dívida para conflito",
+            "debt_type": "personal_loan",
+            "original_amount": "200.00",
+            "currency": "BRL",
+            "start_date": "2026-11-01",
+        },
+    )
+    assert debt.status_code == 201
+    debt_id = debt.json()["id"]
+    debt_payload = {
+        "account_id": account_id,
+        "amount": "50.00",
+        "paid_at": "2026-11-20T12:00:00-03:00",
+        "idempotency_key": "wealth-debt-conflict-001",
+    }
+    first_payment = test_client.post(
+        f"/api/v1/wealth/debts/{debt_id}/payments",
+        headers=headers,
+        json=debt_payload,
+    )
+    assert first_payment.status_code == 201
+    changed_payment = test_client.post(
+        f"/api/v1/wealth/debts/{debt_id}/payments",
+        headers=headers,
+        json={**debt_payload, "amount": "75.00"},
+    )
+    assert changed_payment.status_code == 409
+    assert test_client.get("/api/v1/wealth/debts", headers=headers).json()[0]["current_balance"] == "150.00"
+
+    goal = test_client.post(
+        "/api/v1/wealth/goals",
+        headers=headers,
+        json={"name": "Meta para conflito", "target_amount": "500.00", "currency": "BRL"},
+    )
+    assert goal.status_code == 201
+    goal_id = goal.json()["id"]
+    contribution_payload = {
+        "amount": "100.00",
+        "occurred_at": "2026-11-20T12:00:00-03:00",
+        "idempotency_key": "wealth-goal-conflict-001",
+    }
+    first_contribution = test_client.post(
+        f"/api/v1/wealth/goals/{goal_id}/contributions",
+        headers=headers,
+        json=contribution_payload,
+    )
+    assert first_contribution.status_code == 201
+    changed_contribution = test_client.post(
+        f"/api/v1/wealth/goals/{goal_id}/contributions",
+        headers=headers,
+        json={**contribution_payload, "amount": "200.00"},
+    )
+    assert changed_contribution.status_code == 409
+    assert test_client.get("/api/v1/wealth/goals", headers=headers).json()[0]["current_amount"] == "100.00"

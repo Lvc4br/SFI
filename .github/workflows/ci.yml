@@ -118,7 +118,6 @@ jobs:
         run: docker build -t sfi-pdf-sandbox:ci .
 
   desktop-windows:
-    if: github.event_name == 'push' || contains(github.event.pull_request.title, 'desktop')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -150,7 +149,7 @@ jobs:
           cargo install tauri-cli --version "^2" --locked
           cargo tauri build --bundles nsis
       - name: Upload Windows installer
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: SFI-Desktop-NSIS-${{ github.sha }}
           path: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe

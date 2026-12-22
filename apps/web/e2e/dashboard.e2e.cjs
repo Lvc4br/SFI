@@ -93,6 +93,7 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
     }
     if (path === "/wealth/patrimony" && method === "GET") return json(200, []);
     if (path === "/wealth/net-worth" && method === "GET") return json(200, { as_of: "2026-12-21", totals_by_currency: [] });
+    if (path === "/wealth/investments/performance" && method === "GET") return json(200, { as_of_date: "2026-12-22", real_as_of_date: null, positions: [], by_currency: [] });
     if (path === "/wealth/debts/debt-e2e/payments" && method === "POST") {
       debtPaymentAttempts.push(JSON.parse(request.postData() || "{}"));
       if (debtPaymentFailureCount > 0) {

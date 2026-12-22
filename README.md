@@ -96,6 +96,12 @@ O script confirma o host de destino e pede que você digite `APLICAR`; depois ex
 - `main` permanece sem proteção/ruleset confirmado; issue #156 aberta. Staging, Neon hospedado atualizado, proxy/rate limit operacional e backup/restore continuam bloqueios; issues #47 e #156 e runbook de staging registram as dependências.
 - Não há release V1.0.0 nem autorização para beta público/produção. Nenhuma alteração foi feita em produção, Neon, secrets ou contas externas nesta atualização.
 
+## Governança, qualidade e segurança
+
+- [Governança de Engenharia de Software](docs/ENGINEERING_GOVERNANCE.md)
+- [Política de Qualidade e Segurança](docs/QUALITY_SECURITY_GATES.md)
+- [Integração opcional com Diagnostics](docs/DIAGNOSTICS_INTEGRATION.md)
+
 ## Documentação
 
 - [Auditoria atual do estado e prontidão de release — 14/12/2026](docs/PROJECT_STATUS_AUDIT_2026-12-14.md)

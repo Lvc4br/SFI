@@ -164,6 +164,10 @@ const browserConsoleErrors = [];
     const clearPage = page.waitForResponse((response) => response.url().includes("/finance/transactions/page") && response.request().method() === "GET");
     await page.getByRole("button", { name: "Limpar filtros" }).click();
     await clearPage;
+    await page.waitForFunction(() => {
+      const input = document.querySelector('input[aria-label="Buscar movimentações"]');
+      return input instanceof HTMLInputElement && input.value === "";
+    }, null, { timeout: 5000 });
     assert.equal(await page.getByLabel("Buscar movimentações").inputValue(), "", "limpeza bem-sucedida deve atualizar os controles");
 
     await page.getByLabel("Buscar movimentações").fill("Mercado");

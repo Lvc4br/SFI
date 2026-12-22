@@ -116,3 +116,33 @@ As issues #24/#27 foram encerradas como obsoletas e a PR #25 fechada sem merge p
 - Projeto Neon `sfi`: branch `production` também listada como arquivada. Não foi reativada, alterada ou migrada.
 
 Não foram executadas operações de escrita no Neon. A diferença de revisão e o estado arquivado são bloqueios explícitos; não executar migrations em produção.
+
+
+## Atualização operacional — 22/12/2026
+
+**Revisão de referência:** `d975f84799071eb59456e102e84ad91948f18fc4`.
+
+### Estado confirmado nesta revisão
+
+- PRs #250, #248, #247 e #249 integradas à `main` por squash.
+- PR #251 (migração Vite 8 / Node 22) permanece aberta. Após as integrações, o GitHub reportou `mergeable=false`; a PR altera `apps/web/package.json` e `pnpm-lock.yaml`, que também receberam alterações na atualização de dependências. Não forçar merge nem substituir o lockfile sem reconciliação e CI.
+- CI pós-merge iniciada no commit acima: análise Python/TypeScript concluiu com sucesso; jobs `api`, `web`, `worker`, `pdf-parser`, `pdf-sandbox` e `desktop-windows` estavam em fila na última consulta. Não declarar CI integralmente aprovada até conclusão.
+- O runbook de staging está versionado em `docs/STAGING_HOMOLOGATION_RUNBOOK.md`. Ele exige frontend Preview separado, API/Worker/PDF isolados, PostgreSQL e storage privados exclusivos, SMTP sandbox, secrets segregados e RLS validado com tenants sintéticos. A existência do runbook não comprova ambiente implantado.
+- O projeto Vercel `sfi-dashboard-preview` foi observado com deployment marcado como Production e proteção SSO; não foi aceito como staging. Projetos Neon `sfi` e `sfi-development` foram encontrados, mas branches default `production` e `development` estavam arquivadas. Nenhum recurso de produção foi alterado nem compute novo foi criado.
+- O workflow NSIS produziu artefato `SFI-Desktop-NSIS-65250d58ea7a8bcc7b44c665af55604259d7be96` (2.070.494 bytes; run [51139162528](https://github.com/Lvc4br/SFI/actions/runs/51139162528)). Isso comprova build automatizado, não instalação ou execução em Windows 10/11 físicos.
+- Leitura de rulesets retornou lista vazia; leitura de branch protection foi negada por permissão (403). Portanto, proteção de `main` não está comprovada como configurada.
+
+### Evidências de teste existentes no código
+
+A suíte inclui testes unitários de CSRF (`test_session_security.py`), autenticação obrigatória por rota (`test_route_security.py`), cabeçalhos HTTP (`test_security_headers.py`), cadeia de proxy e rejeição de CIDRs globais (`test_rate_limit_ip.py`), armazenamento privado (`test_private_storage.py`), isolamento RLS ao reutilizar sessão PostgreSQL (`test_postgres_rls_session_context.py`) e recuperação de senha com RLS (`test_postgres_password_reset.py`). A existência desses testes não equivale à execução/homologação do ambiente hospedado.
+
+### Pendências para aceite operacional
+
+1. Concluir todos os jobs da CI pós-merge e resolver/reconciliar a PR #251.
+2. Provisionar staging isolado conforme o runbook e executar smoke tests e jornadas com dados sintéticos.
+3. Validar sessão, cookies, CORS/CSRF, proxy/IP, IPC e reconexão no ambiente implantado.
+4. Executar backup e restauração reais em ambiente não produtivo, verificando integridade e isolamento dos dados sintéticos.
+5. Instalar e executar o NSIS em Windows 10 e 11 reais; registrar versão, hash, logs e resultado de instalação/upgrade/uninstall.
+6. Configurar e verificar ruleset de `main` com permissão administrativa; bloquear force-push/deleção e exigir checks obrigatórios adequados ao fluxo de mantenedor.
+
+**Conclusão:** o código contém controles e testes relevantes, mas staging, homologação operacional, restauração real, teste físico Windows e proteção administrativa de `main` continuam sem evidência de conclusão nesta revisão.

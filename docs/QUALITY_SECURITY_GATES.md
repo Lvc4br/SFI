@@ -51,7 +51,7 @@ Mapear as práticas SSDF v1.1 aos processos do SFI:
 - dependências e artefatos identificáveis;
 - build e release com proveniência e integridade.
 
-### Produce Well-Secured Software ( PW )
+### Produce Well-Secured Software (PW)
 - requisitos de segurança e privacidade desde o desenho;
 - arquitetura com fronteiras de confiança explícitas;
 - validação de entradas e codificação segura;

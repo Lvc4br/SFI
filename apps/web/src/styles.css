@@ -205,6 +205,7 @@ button,a{touch-action:manipulation}
 .invoice-status.paid{color:var(--primary)}
 .invoice-status.overdue{color:#c14d43}
 .invoice-status.partially_paid{color:var(--primary)}
+.invoice-status.credited{color:#3976a8}
 .invoice-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .invoice-totals div{display:grid;gap:5px}
 .invoice-totals span{font-size:.78rem;color:var(--muted)}
@@ -224,6 +225,10 @@ button,a{touch-action:manipulation}
 .invoice-line span{display:grid;gap:4px}
 .invoice-line small{color:var(--muted);font-size:10px}
 .invoice-line strong{white-space:nowrap}
+.invoice-line-actions{display:grid;justify-items:end;gap:6px;flex:0 0 auto}
+.invoice-line-actions .text-action{font-size:11px;white-space:nowrap}
+.invoice-line-actions .text-action:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:480px){.invoice-line{align-items:flex-start}.invoice-line-actions{max-width:116px}.invoice-line-actions .text-action{white-space:normal;text-align:right}}
 
 
 .wealth-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
@@ -864,6 +869,8 @@ body{background:var(--bg)}
 .invoice-status.paid{background:var(--primary-soft);color:var(--primary)}
 .invoice-status.partially_paid{background:color-mix(in srgb,#c68a2d 14%,var(--surface));color:#98621a}
 .invoice-status.overdue{background:color-mix(in srgb,#c14d43 13%,var(--surface));color:#b74b42}
+.invoice-status.credited{background:color-mix(in srgb,#3976a8 14%,var(--surface));color:#28658f}
+:root[data-theme=dark] .invoice-status.credited{color:#8fc8f2}
 :root[data-theme=dark] .invoice-status.partially_paid{color:#f0c477}
 :root[data-theme=dark] .invoice-status.overdue{color:#ff9187}
 .invoice-totals{gap:8px}
@@ -1268,6 +1275,7 @@ button,input,select,textarea{font-family:inherit}
 .credit-card-overview article{display:flex;flex-direction:column;gap:9px;min-width:0;padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
 .credit-card-overview article>strong{font-size:clamp(1.25rem,2vw,1.8rem);font-variant-numeric:tabular-nums;letter-spacing:-.035em;overflow-wrap:anywhere}
 .credit-card-overview article>small{color:var(--muted);line-height:1.45}
+@media(max-width:1000px){.credit-card-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.credit-card-overview{grid-template-columns:1fr;gap:10px}.credit-card-overview article{padding:16px}}
 
 

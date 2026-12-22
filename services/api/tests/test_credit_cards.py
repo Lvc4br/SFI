@@ -1,6 +1,10 @@
 from datetime import UTC, datetime
+from decimal import Decimal
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
+
+from sfi_api.routers.credit_cards import _invoice_status
 
 
 def _register(test_client: TestClient, email: str) -> dict[str, str]:
@@ -328,3 +332,431 @@ def test_credit_card_available_limit_includes_opening_balance(test_client):
         },
     )
     assert rejected.status_code == 422
+
+
+def test_card_purchase_reversal_creates_credit_without_reversing_bank_payment(test_client):
+    headers = _register(test_client, "card-purchase-reversal@example.com")
+    credit_account, card = _create_card(test_client, headers)
+    bank = test_client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta corrente", "account_type": "checking", "opening_balance": "1000.00"},
+    )
+    assert bank.status_code == 201
+    purchase = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra a devolver",
+            "amount": "120.00",
+            "installments_count": 1,
+            "purchased_at": "2026-11-20T12:00:00-03:00",
+            "idempotency_key": "card-reversal-purchase-0001",
+        },
+    )
+    assert purchase.status_code == 201
+    invoice = test_client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers,
+    ).json()[0]
+    payment = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/payments",
+        headers=headers,
+        json={
+            "source_account_id": bank.json()["id"],
+            "amount": "40.00",
+            "paid_at": "2026-11-25T12:00:00-03:00",
+            "idempotency_key": "card-reversal-payment-0001",
+        },
+    )
+    assert payment.status_code == 201
+
+    reversal = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-request-0001"},
+        json={
+            "reason": "Estabelecimento cancelou a compra",
+            "reversed_at": "2026-12-15T16:00:00+00:00",
+        },
+    )
+    assert reversal.status_code == 201
+    assert reversal.json()["amount"] == "120.00"
+    assert len(reversal.json()["allocations"]) == 1
+
+    invoices = test_client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers,
+    )
+    updated = next(item for item in invoices.json() if item["id"] == invoice["id"])
+    assert updated["total_amount"] == "0.00"
+    assert updated["paid_amount"] == "40.00"
+    assert updated["outstanding_amount"] == "0.00"
+    assert updated["credit_amount"] == "40.00"
+    assert updated["status"] == "credited"
+    invoice_lines = test_client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/installments",
+        headers=headers,
+    )
+    assert invoice_lines.status_code == 200
+    assert invoice_lines.json()[0]["amount"] == "120.00"
+    assert invoice_lines.json()[0]["reversed_amount"] == "120.00"
+    assert invoice_lines.json()[0]["net_amount"] == "0.00"
+
+    transactions = test_client.get("/api/v1/finance/transactions", headers=headers)
+    assert transactions.status_code == 200
+    original_entry = next(item for item in transactions.json() if item["description"] == "Compra a devolver")
+    reversal_entry = next(item for item in transactions.json() if "Estorno de compra no cartão" in item["description"])
+    assert reversal_entry["reversal_of_transaction_id"] == original_entry["id"]
+    bank_balance = test_client.get(
+        f"/api/v1/finance/accounts/{bank.json()['id']}/balance", headers=headers,
+    )
+    card_balance = test_client.get(
+        f"/api/v1/finance/accounts/{credit_account['id']}/balance", headers=headers,
+    )
+    assert bank_balance.status_code == card_balance.status_code == 200
+    assert bank_balance.json()["balance"] == "960.00"
+    # Credit-card account balances use the liability convention: a credit reduces the amount owed, so it is negative.
+    assert card_balance.json()["balance"] == "-40.00"
+
+    net_worth = test_client.get("/api/v1/wealth/net-worth", headers=headers)
+    assert net_worth.status_code == 200
+    brl = net_worth.json()["totals_by_currency"][0]
+    # The R$40 credit balance offsets the R$40 cash payment; the reversed purchase
+    # must not leave a residual card liability or change the user's net worth.
+    assert brl["assets"] == "1000.00"
+    assert brl["liabilities"] == "0.00"
+    assert brl["net_worth"] == "1000.00"
+
+    retry = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-request-0001"},
+        json={
+            "reason": "Estabelecimento cancelou a compra",
+            "reversed_at": "2026-12-15T13:00:00-03:00",
+        },
+    )
+    assert retry.status_code == 200
+    assert retry.json()["id"] == reversal.json()["id"]
+
+    conflict = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-request-0002"},
+        json={"reason": "Outro pedido"},
+    )
+    assert conflict.status_code == 409
+
+
+def test_card_purchase_reversal_isolated_between_users(test_client):
+    owner = _register(test_client, "card-reversal-owner@example.com")
+    other = _register(test_client, "card-reversal-other@example.com")
+    _, card = _create_card(test_client, owner)
+    purchase = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=owner,
+        json={
+            "description": "Compra privada",
+            "amount": "30.00",
+            "installments_count": 1,
+            "idempotency_key": "card-reversal-private-001",
+        },
+    )
+    assert purchase.status_code == 201
+    denied = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=other,
+        params={"idempotency_key": "card-reversal-foreign-001"},
+        json={"reason": "Tentativa externa"},
+    )
+    assert denied.status_code == 404
+
+
+
+def test_card_purchase_reversal_of_open_unpaid_invoice_closes_obligation(test_client):
+    headers = _register(test_client, "card-reversal-open@example.com")
+    _, card = _create_card(test_client, headers)
+    bank = test_client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta de pagamento", "account_type": "checking", "opening_balance": "100.00"},
+    )
+    assert bank.status_code == 201
+    purchase = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra em fatura aberta",
+            "amount": "85.00",
+            "installments_count": 1,
+            "purchased_at": "2026-12-15T12:00:00-03:00",
+            "idempotency_key": "card-reversal-open-purchase-001",
+        },
+    )
+    assert purchase.status_code == 201
+
+    invoices = test_client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers,
+    )
+    invoice = invoices.json()[0]
+    assert invoice["status"] == "open"
+    assert invoice["outstanding_amount"] == "85.00"
+
+    reversal = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-open-request-001"},
+        json={"reason": "Cancelamento antes do fechamento"},
+    )
+    assert reversal.status_code == 201
+    refreshed = test_client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers,
+    )
+    updated = next(item for item in refreshed.json() if item["id"] == invoice["id"])
+    assert updated["total_amount"] == "0.00"
+    assert updated["paid_amount"] == "0.00"
+    assert updated["outstanding_amount"] == "0.00"
+    assert updated["credit_amount"] == "0.00"
+    assert updated["status"] == "credited"
+    payment_after_credit = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/payments",
+        headers=headers,
+        json={
+            "source_account_id": bank.json()["id"],
+            "amount": "1.00",
+            "paid_at": datetime.now(UTC).isoformat(),
+            "idempotency_key": "card-credited-payment-001",
+        },
+    )
+    assert payment_after_credit.status_code == 409
+    assert payment_after_credit.json()["detail"] == "A fatura não possui saldo pendente para pagamento."
+
+
+def test_card_purchase_reversal_of_fully_paid_invoice_preserves_payment_and_creates_credit(test_client):
+    headers = _register(test_client, "card-reversal-paid@example.com")
+    credit_account, card = _create_card(test_client, headers)
+    bank = test_client.post(
+        "/api/v1/finance/accounts",
+        headers=headers,
+        json={"name": "Conta corrente", "account_type": "checking", "opening_balance": "500.00"},
+    )
+    assert bank.status_code == 201
+    purchase = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra já quitada",
+            "amount": "95.00",
+            "installments_count": 1,
+            "purchased_at": "2026-11-20T12:00:00-03:00",
+            "idempotency_key": "card-reversal-paid-purchase-001",
+        },
+    )
+    assert purchase.status_code == 201
+    invoice = test_client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers,
+    ).json()[0]
+    payment = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/invoices/{invoice['id']}/payments",
+        headers=headers,
+        json={
+            "source_account_id": bank.json()["id"],
+            "amount": "95.00",
+            "paid_at": "2026-11-25T12:00:00-03:00",
+            "idempotency_key": "card-reversal-paid-payment-001",
+        },
+    )
+    assert payment.status_code == 201
+
+    reversal = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-paid-request-001"},
+        json={"reason": "Estabelecimento devolveu o valor"},
+    )
+    assert reversal.status_code == 201
+    updated = next(
+        item for item in test_client.get(
+            f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers,
+        ).json()
+        if item["id"] == invoice["id"]
+    )
+    assert updated["total_amount"] == "0.00"
+    assert updated["paid_amount"] == "95.00"
+    assert updated["outstanding_amount"] == "0.00"
+    assert updated["credit_amount"] == "95.00"
+    assert updated["status"] == "credited"
+
+    bank_balance = test_client.get(
+        f"/api/v1/finance/accounts/{bank.json()['id']}/balance", headers=headers,
+    )
+    card_balance = test_client.get(
+        f"/api/v1/finance/accounts/{credit_account['id']}/balance", headers=headers,
+    )
+    assert bank_balance.status_code == card_balance.status_code == 200
+    assert bank_balance.json()["balance"] == "405.00"
+    assert card_balance.json()["balance"] == "-95.00"
+
+
+def test_card_purchase_reversal_allocates_each_installment_to_its_original_invoice(test_client):
+    headers = _register(test_client, "card-reversal-installments@example.com")
+    _, card = _create_card(test_client, headers)
+    purchase = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "description": "Compra parcelada em três ciclos",
+            "amount": "100.00",
+            "installments_count": 3,
+            "purchased_at": "2026-11-20T12:00:00-03:00",
+            "idempotency_key": "card-reversal-installments-purchase-001",
+        },
+    )
+    assert purchase.status_code == 201
+
+    reversal = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-installments-request-001"},
+        json={"reason": "Cancelamento da compra parcelada"},
+    )
+    assert reversal.status_code == 201
+    allocations = reversal.json()["allocations"]
+    assert len(allocations) == 3
+    assert sum(Decimal(item["amount"]) for item in allocations) == Decimal("100.00")
+    assert len({item["invoice_id"] for item in allocations}) == 3
+
+    invoices = test_client.get(
+        f"/api/v1/credit-cards/{card['id']}/invoices", headers=headers,
+    )
+    assert invoices.status_code == 200
+    original_invoices = [
+        item for item in invoices.json()
+        if item["id"] in {allocation["invoice_id"] for allocation in allocations}
+    ]
+    assert len(original_invoices) == 3
+    assert all(item["total_amount"] == "0.00" for item in original_invoices)
+    assert all(item["outstanding_amount"] == "0.00" for item in original_invoices)
+
+
+
+def _status_for_test(*, total, paid, reversal, due_date, now, timezone="America/Sao_Paulo", closed_at=None):
+    total_amount = Decimal(total)
+    paid_amount = Decimal(paid)
+    reversal_amount = Decimal(reversal)
+    outstanding = max(total_amount - paid_amount, Decimal("0.00"))
+    credit_amount = max(paid_amount - total_amount, Decimal("0.00"))
+    invoice = SimpleNamespace(
+        due_date=due_date,
+        period_end=datetime(2027, 1, 1, tzinfo=UTC),
+        closed_at=closed_at,
+    )
+    card = SimpleNamespace(timezone=timezone)
+    return _invoice_status(
+        total_amount, paid_amount, outstanding, credit_amount,
+        reversal_amount, invoice, card, now,
+    )
+
+
+def test_invoice_status_distinguishes_reversal_credit_from_payment():
+    due = datetime(2027, 1, 5, 3, tzinfo=UTC)
+    now = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    assert _status_for_test(
+        total="0.00", paid="0.00", reversal="85.00", due_date=due, now=now,
+    ) == "credited"
+    assert _status_for_test(
+        total="50.00", paid="50.00", reversal="100.00", due_date=due, now=now,
+    ) == "paid"
+    assert _status_for_test(
+        total="50.00", paid="70.00", reversal="100.00", due_date=due, now=now,
+    ) == "credited"
+    assert _status_for_test(
+        total="50.00", paid="0.00", reversal="100.00", due_date=due, now=now,
+    ) == "open"
+    assert _status_for_test(
+        total="50.00", paid="20.00", reversal="100.00", due_date=due, now=now,
+    ) == "partially_paid"
+
+
+def test_invoice_status_uses_card_local_due_date_not_midnight_utc():
+    due_sp = datetime(2026, 12, 6, 3, tzinfo=UTC)
+    assert _status_for_test(
+        total="50.00", paid="0.00", reversal="0.00", due_date=due_sp,
+        now=datetime(2026, 12, 6, 3, tzinfo=UTC),
+    ) == "open"
+    assert _status_for_test(
+        total="50.00", paid="0.00", reversal="0.00", due_date=due_sp,
+        now=datetime(2026, 12, 7, 2, 59, 59, tzinfo=UTC),
+    ) == "open"
+    assert _status_for_test(
+        total="50.00", paid="0.00", reversal="0.00", due_date=due_sp,
+        now=datetime(2026, 12, 7, 3, tzinfo=UTC),
+    ) == "overdue"
+    assert _status_for_test(
+        total="50.00", paid="20.00", reversal="0.00", due_date=due_sp,
+        now=datetime(2026, 12, 7, 3, tzinfo=UTC),
+    ) == "overdue"
+
+
+def test_invoice_status_respects_non_sao_paulo_card_timezone():
+    due_ny = datetime(2026, 12, 6, 5, tzinfo=UTC)
+    assert _status_for_test(
+        total="50.00", paid="0.00", reversal="0.00", due_date=due_ny,
+        now=datetime(2026, 12, 7, 4, 59, 59, tzinfo=UTC),
+        timezone="America/New_York",
+    ) == "open"
+    assert _status_for_test(
+        total="50.00", paid="0.00", reversal="0.00", due_date=due_ny,
+        now=datetime(2026, 12, 7, 5, tzinfo=UTC),
+        timezone="America/New_York",
+    ) == "overdue"
+    assert _status_for_test(
+        total="0.00", paid="0.00", reversal="100.00", due_date=due_ny,
+        now=datetime(2026, 12, 8, 5, tzinfo=UTC),
+        timezone="America/New_York",
+    ) == "credited"
+
+
+
+def test_card_purchase_reversal_is_excluded_from_category_budget(test_client):
+    headers = _register(test_client, "card-reversal-budget@example.com")
+    _, card = _create_card(test_client, headers)
+    category = test_client.post(
+        "/api/v1/finance/categories",
+        headers=headers,
+        json={"name": "Compras online", "category_type": "expense"},
+    )
+    assert category.status_code == 201
+
+    purchase = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases",
+        headers=headers,
+        json={
+            "category_id": category.json()["id"],
+            "description": "Compra para orçamento",
+            "amount": "80.00",
+            "installments_count": 1,
+            "purchased_at": "2026-11-20T12:00:00-03:00",
+            "idempotency_key": "card-reversal-budget-purchase-001",
+        },
+    )
+    assert purchase.status_code == 201
+
+    reversal = test_client.post(
+        f"/api/v1/credit-cards/{card['id']}/purchases/{purchase.json()['id']}/reverse",
+        headers=headers,
+        params={"idempotency_key": "card-reversal-budget-request-001"},
+        json={"reason": "Compra devolvida"},
+    )
+    assert reversal.status_code == 201
+
+    budget = test_client.post(
+        "/api/v1/finance/budgets",
+        headers=headers,
+        json={
+            "category_id": category.json()["id"],
+            "period": "2026-11",
+            "limit_amount": "100.00",
+        },
+    )
+    assert budget.status_code == 201
+    assert budget.json()["spent_amount"] == "0.00"

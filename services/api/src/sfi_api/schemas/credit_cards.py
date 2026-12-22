@@ -100,7 +100,47 @@ class CreditCardInvoiceResponse(BaseModel):
     total_amount: Decimal
     paid_amount: Decimal
     outstanding_amount: Decimal
-    status: Literal["open", "closed", "partially_paid", "paid", "overdue"]
+    credit_amount: Decimal = Decimal("0.00")
+    status: Literal["open", "closed", "partially_paid", "paid", "credited", "overdue"]
+
+
+class CreditCardPurchaseReversalCreate(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
+    reversed_at: datetime | None = None
+
+    @field_validator("reason")
+    @classmethod
+    def trim_reason(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
+    @field_validator("reversed_at")
+    @classmethod
+    def require_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("A data do estorno precisa conter fuso horário.")
+        return value.astimezone(UTC)
+
+
+class CreditCardPurchaseReversalAllocationResponse(BaseModel):
+    installment_id: uuid.UUID
+    invoice_id: uuid.UUID
+    installment_number: int
+    amount: Decimal
+
+
+class CreditCardPurchaseReversalResponse(BaseModel):
+    id: uuid.UUID
+    purchase_id: uuid.UUID
+    amount: Decimal
+    currency: str
+    reason: str | None
+    reversed_at: datetime
+    allocations: list[CreditCardPurchaseReversalAllocationResponse]
 
 
 class CreditCardInvoicePaymentCreate(BaseModel):
@@ -123,4 +163,4 @@ class CreditCardInvoicePaymentResponse(BaseModel):
     amount: Decimal
     paid_at: datetime
     outstanding_amount: Decimal
-    status: Literal["open", "closed", "partially_paid", "paid", "overdue"]
+    status: Literal["open", "closed", "partially_paid", "paid", "credited", "overdue"]

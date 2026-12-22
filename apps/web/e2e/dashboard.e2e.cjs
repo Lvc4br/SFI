@@ -2,15 +2,23 @@ const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 
 const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
+const creditCardRequests = [];
+const browserPageErrors = [];
+const browserConsoleErrors = [];
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
+  page.on("pageerror", (error) => browserPageErrors.push(error.stack || error.message));
+  page.on("console", (message) => { if (message.type() === "error") browserConsoleErrors.push(message.text()); });
   let shoppingFailures = 1;
   let catalogUnauthorized = false;
   let summaryFailures = 0;
   let unfilteredMovementFailures = 0;
   let financialLoads = 0;
+  let reversalRequests = 0;
+  const reversalIdempotencyKeys = [];
+  let reversalRecorded = false;
   const movementUrls = [];
 
   await page.route("**/api/v1/**", async (route) => {
@@ -18,6 +26,7 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
     const url = new URL(request.url());
     const path = url.pathname.replace(/^\/api\/v1/, "");
     const method = request.method();
+    if (path.startsWith("/credit-cards")) creditCardRequests.push({ method, path });
     const json = (status, body) => route.fulfill({
       status,
       contentType: "application/json",
@@ -31,6 +40,33 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
         expires_in: 900,
         user: { id: "user-e2e", email: "dashboard-e2e@example.test", is_active: true, created_at: "2026-12-01T00:00:00Z" },
       });
+    }
+    if (path === "/credit-cards" && method === "GET") {
+      return json(200, [{ id: "card-e2e", account_id: "credit-account-e2e", name: "Cartão E2E", credit_limit: "3000.00", closing_day: 25, due_day: 5, timezone: "America/Sao_Paulo" }]);
+    }
+    if (path === "/credit-cards/card-e2e/invoices" && method === "GET") {
+      return json(200, [{
+        id: "invoice-e2e", credit_card_id: "card-e2e",
+        period_start: "2026-12-01", period_end: "2026-12-31", due_date: "2027-01-05",
+        total_amount: reversalRecorded ? "0.00" : "100.00",
+        paid_amount: "0.00", outstanding_amount: reversalRecorded ? "0.00" : "100.00",
+        credit_amount: "0.00", status: reversalRecorded ? "credited" : "open",
+      }]);
+    }
+    if (path === "/credit-cards/card-e2e/invoices/invoice-e2e/installments" && method === "GET") {
+      return json(200, [{
+        id: "installment-e2e", purchase_id: "purchase-e2e", installment_number: 1,
+        amount: "100.00", reversed_amount: reversalRecorded ? "100.00" : "0.00",
+        net_amount: reversalRecorded ? "0.00" : "100.00",
+        description: "Compra de teste", purchased_at: "2026-12-10T12:00:00Z", category_id: null,
+      }]);
+    }
+    if (path === "/credit-cards/card-e2e/purchases/purchase-e2e/reverse" && method === "POST") {
+      reversalRequests += 1;
+      reversalIdempotencyKeys.push(url.searchParams.get("idempotency_key"));
+      reversalRecorded = true;
+      if (reversalRequests === 1) return route.abort("failed");
+      return json(201, { id: "reversal-e2e", amount: "100.00", status: "reversed", allocations: [{ invoice_id: "invoice-e2e", amount: "100.00" }] });
     }
     if (path === "/planning/shopping-lists" && method === "GET") {
       if (shoppingFailures > 0) {
@@ -59,7 +95,10 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
       });
     }
     if (path === "/finance/accounts" && method === "GET") {
-      return json(200, [{ id: "account-e2e", name: "Conta principal", account_type: "checking", currency: "BRL", opening_balance: "1000.00", created_at: "2026-12-01T00:00:00Z" }]);
+      return json(200, [
+        { id: "account-e2e", name: "Conta principal", account_type: "checking", currency: "BRL", opening_balance: "1000.00", created_at: "2026-12-01T00:00:00Z" },
+        { id: "credit-account-e2e", name: "Cartão E2E", account_type: "credit", currency: "BRL", opening_balance: "0.00", created_at: "2026-12-01T00:00:00Z" },
+      ]);
     }
     if (path === "/finance/categories" && method === "GET") return json(200, []);
     if (path.startsWith("/finance/budgets") && method === "GET") return json(200, []);
@@ -146,6 +185,53 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
     await staleNotice.waitFor({ state: "detached" });
     assert.equal(movementUrls.at(-1).searchParams.get("search"), "Mercado");
 
+    await page.getByRole("button", { name: "Cartões", exact: true }).click();
+    await page.getByRole("heading", { name: "Cartões e faturas" }).waitFor();
+    await page.getByRole("button", { name: "Ver itens da fatura", exact: true }).click();
+    const installmentsResponse = await page.waitForResponse((response) =>
+      response.url().includes("/credit-cards/card-e2e/invoices/invoice-e2e/installments") &&
+      response.request().method() === "GET",
+    );
+    assert.equal(installmentsResponse.status(), 200, "itens da fatura devem carregar com sucesso");
+    const installmentsPayload = await installmentsResponse.json();
+    assert.ok(Array.isArray(installmentsPayload), "API de parcelas deve retornar uma lista");
+    assert.equal(installmentsPayload[0]?.description, "Compra de teste", "API deve retornar a compra simulada");
+    const purchaseLine = page.locator(".invoice-line").filter({ hasText: "Compra de teste" });
+    await purchaseLine.waitFor();
+    assert.match(await purchaseLine.innerText(), /1ª parcela/);
+    assert.match(await purchaseLine.innerText(), /R\$\s*100,00/);
+    const reversalButton = page.getByRole("button", { name: "Estornar compra", exact: true });
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await reversalButton.click();
+    assert.equal(reversalRequests, 0, "cancelar a confirmação não deve enviar o estorno");
+    page.once("dialog", (dialog) => dialog.accept());
+    const firstAttemptFailed = page.waitForEvent("requestfailed", (request) =>
+      request.url().includes("/credit-cards/card-e2e/purchases/purchase-e2e/reverse") &&
+      request.method() === "POST",
+    );
+    await reversalButton.click();
+    await firstAttemptFailed;
+    assert.equal(reversalRequests, 1, "a primeira tentativa deve chegar ao servidor");
+    await page.getByRole("alert").waitFor();
+    page.once("dialog", (dialog) => dialog.accept());
+    const retryResponse = page.waitForResponse((response) =>
+      response.url().includes("/credit-cards/card-e2e/purchases/purchase-e2e/reverse") &&
+      response.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: "Estornar compra", exact: true }).click();
+    const retryResult = await retryResponse;
+    assert.equal(retryResult.status(), 201);
+    assert.equal(reversalRequests, 2, "retry deve repetir a solicitação após resposta perdida");
+    assert.ok(reversalIdempotencyKeys[0], "estorno deve enviar chave de idempotência");
+    assert.equal(reversalIdempotencyKeys[1], reversalIdempotencyKeys[0], "retry deve reutilizar a mesma chave para reproduzir a resposta idempotente");
+    await page.getByRole("status").filter({ hasText: "Estorno registrado" }).waitFor();
+    await page.getByText("Total líquido", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Ocultar itens", exact: true }).click();
+    await page.getByRole("button", { name: "Ver itens da fatura", exact: true }).click();
+    await page.getByRole("button", { name: "Estornada", exact: true }).waitFor();
+    await page.locator(".invoice-status.credited").filter({ hasText: "Com crédito" }).waitFor();
+    assert.equal(reversalRequests, 2, "recarregar a fatura não deve repetir o estorno");
+
     catalogUnauthorized = true;
     await page.getByLabel("Selecionar período do relatório").selectOption({ index: 2 });
     await page.getByRole("heading", { name: "Que bom ter você de volta." }).waitFor();
@@ -157,5 +243,8 @@ const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:4173";
   }
 })().catch((error) => {
   console.error(error);
+  console.error("Credit-card E2E requests:", creditCardRequests);
+  console.error("Browser page errors:", browserPageErrors);
+  console.error("Browser console errors:", browserConsoleErrors);
   process.exitCode = 1;
 });

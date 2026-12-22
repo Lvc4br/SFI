@@ -99,7 +99,7 @@ def test_privacy_export_contains_user_financial_data_without_secrets(test_client
     assert response.headers["content-disposition"].startswith("attachment;")
     assert response.headers["cache-control"] == "no-store"
     exported = response.json()
-    assert exported["schema_version"] == "1.1"
+    assert exported["schema_version"] == "1.2"
     assert exported["user"]["email"] == "export-owner@example.com"
     assert exported["user"]["updated_at"] is not None
     assert "token_version" not in exported["user"]
@@ -123,6 +123,8 @@ def test_privacy_export_contains_user_financial_data_without_secrets(test_client
         "credit_card_purchases",
         "credit_card_installments",
         "credit_card_invoice_payments",
+        "credit_card_purchase_reversals",
+        "credit_card_purchase_reversal_allocations",
         "debts",
         "debt_payments",
         "savings_goals",

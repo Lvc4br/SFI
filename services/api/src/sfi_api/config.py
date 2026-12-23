@@ -111,6 +111,23 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "SFI_QUOTE_ADAPTER_MODE deve permanecer disabled em staging."
                 )
+            if not all(
+                (
+                    self.smtp_host,
+                    self.smtp_username,
+                    self.smtp_password,
+                    self.smtp_from_email,
+                )
+            ):
+                raise ValueError(
+                    "Configuração SMTP sandbox é obrigatória em staging."
+                )
+            if not 1 <= self.smtp_port <= 65535:
+                raise ValueError("SFI_SMTP_PORT deve estar entre 1 e 65535.")
+            if self.smtp_use_ssl and self.smtp_starttls:
+                raise ValueError("Escolha SMTP SSL ou STARTTLS, não ambos.")
+            if not self.smtp_use_ssl and not self.smtp_starttls:
+                raise ValueError("SMTP deve usar SSL ou STARTTLS em staging.")
             if not self.database_url:
                 raise ValueError("SFI_DATABASE_URL é obrigatória em staging.")
             database = urlsplit(self.database_url)

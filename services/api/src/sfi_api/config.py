@@ -112,7 +112,8 @@ class Settings(BaseSettings):
                     "SFI_QUOTE_ADAPTER_MODE deve permanecer disabled em staging."
                 )
             if not all(
-                (
+                value and value.strip()
+                for value in (
                     self.smtp_host,
                     self.smtp_username,
                     self.smtp_password,
@@ -217,7 +218,8 @@ class Settings(BaseSettings):
         if self.jwt_algorithm != "HS256":
             raise ValueError("SFI_JWT_ALGORITHM deve ser HS256 em produção.")
         if not all(
-            (
+            value and value.strip()
+            for value in (
                 self.smtp_host,
                 self.smtp_username,
                 self.smtp_password,

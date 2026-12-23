@@ -1,6 +1,6 @@
 # SFI — prontidão de segurança
 
-**Snapshot atualizado:** 14/12/2026 — main `978a274fa0a4d30a9f4b40841c1d24e4d96b8b16`. PR #191 integrou validação fail-closed de configuração de staging (PostgreSQL/TLS, `sfi_runtime`, cookies Secure, JWT HS256 forte, CORS/frontend HTTPS explícitos e adaptadores de cotação desativados). PR #194 integrou o shell Windows Tauri 2; PR #195 restringiu o comando IPC de configuração à origem local e removeu o comando de limpeza do handler IPC. CI e CodeQL pós-merge da PR #195 passaram. PR #196 acrescentou validação mais estrita da autoridade local. PR #198 integrou allowlist de navegação fail-closed, bloqueio da origem de setup após configuração, bloqueio de popups e restrição ao host HTTPS configurado; CI (seis jobs, incluindo Desktop Windows/NSIS), Browser Session E2E e CodeQL passaram.
+**Snapshot atualizado:** 23/12/2026 — main `9525f4d671f88729b76d0aa22cc8377096baceb3`. Atualização documental; CI principal e CodeQL do commit concluíram com sucesso. PR #191 integrou validação fail-closed de configuração de staging (PostgreSQL/TLS, `sfi_runtime`, cookies Secure, JWT HS256 forte, CORS/frontend HTTPS explícitos e adaptadores de cotação desativados). PR #194 integrou o shell Windows Tauri 2; PR #195 restringiu o comando IPC de configuração à origem local e removeu o comando de limpeza do handler IPC. CI e CodeQL pós-merge da PR #195 passaram. PR #196 acrescentou validação mais estrita da autoridade local. PR #198 integrou allowlist de navegação fail-closed, bloqueio da origem de setup após configuração, bloqueio de popups e restrição ao host HTTPS configurado; CI (seis jobs, incluindo Desktop Windows/NSIS), Browser Session E2E e CodeQL passaram.
 
 **Limite operacional:** não há staging homologado, validação final de proxy/edge, SMTP real ou restauração Windows comprovada. Nenhum controle descrito como pendente deve ser considerado implantado apenas por existir no código ou passar na CI. Produção, Neon e secrets não foram alterados nesta atualização.
 
@@ -80,7 +80,7 @@ O SFI não deve ser declarado pronto para beta público enquanto os bloqueios ac
 |---|---|---|
 | Endpoint configurado | Parcial | HTTPS obrigatório, host obrigatório, sem userinfo, porta personalizada, query ou fragmento; persistência local somente da URL. |
 | IPC de configuração | Hardening integrado | PR #195 verifica a origem local de setup; `clear_server` não é registrado como comando IPC. PR #196 integrou rejeição de porta/userinfo na autoridade local. PR #198 restringe o comando à origem local somente antes de configurar um endpoint. |
-| Ponte global Tauri | Pendente | `withGlobalTauri: true` permanece habilitado. Avaliar remoção e migração para API JS empacotada, com CI e teste WebView2. |
+| Ponte global Tauri | Hardening integrado; homologação pendente | PR #203 desabilitou `withGlobalTauri` e migrou a tela local para `invoke` da API oficial `@tauri-apps/api` empacotada localmente em `ui-dist/tauri-api`, sem CDN. CI e CodeQL passaram. Validar isolamento IPC no WebView2 instalado continua pendente na issue #22. |
 | Navegação remota | Hardening integrado; homologação pendente | PR #198 permite somente o host HTTPS exato configurado, bloqueia a origem local após configuração, hosts externos, HTTP e novas janelas. Downloads, links externos/OAuth e esquemas externos ainda exigem solução e testes. |
 | Sessão/cookies | Pendente de homologação | A autenticação continua na Web/API. Validar Secure/HttpOnly/SameSite, CORS e CSRF dentro do WebView2 em host real. |
 | Instalação e atualização | Pendente | NSIS gerado em CI; falta instalação limpa/upgrade/uninstall em Windows 10/11, assinatura e política de atualização. |
@@ -160,3 +160,11 @@ Esta seção atualiza os estados transitórios registrados acima; mantém-se o h
 - Staging continua não provisionado/não homologado. As branches Neon consultadas permanecem arquivadas; o projeto Vercel encontrado não foi aceito como staging. Nenhum recurso de produção foi alterado nem compute novo criado.
 
 **Estado após a retificação:** CI principal aprovada; PR #251, staging, homologação real, backup/restore e proteção de `main` permanecem bloqueadores de release.
+
+
+## Retificação de estado — 23/12/2026
+
+- A `main` atual é `9525f4d671f88729b76d0aa22cc8377096baceb3`. A CI do commit documental concluiu com sucesso nos seis jobs e o CodeQL também passou.
+- A referência antiga a `withGlobalTauri: true` nesta página foi corrigida: a PR #203 já desabilitou a ponte global e usa a API oficial `@tauri-apps/api` empacotada localmente. A documentação do Desktop confirma que não há scripts ou módulos carregados de CDN.
+- A correção documental não altera o limite de homologação: ainda é necessário testar o IPC no WebView2 real, em Windows 10/11, com staging e endpoint HTTPS isolados.
+- CI, build NSIS e CodeQL não comprovam instalação, assinatura, sessão/cookies/CORS/CSRF em hospedagem, backup/restore operacional ou proteção administrativa da `main`.

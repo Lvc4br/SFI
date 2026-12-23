@@ -147,3 +147,18 @@ A PR #198 integrou a política de navegação restrita. A homologação manual W
 - Issue #225 foi encerrada após a integração da #230 e validação pós-merge: CI [49575415665](https://github.com/Lvc4br/SFI/actions/runs/49575415665) passou em API/PostgreSQL, Web, Worker, PDF Parser, PDF Sandbox e Desktop Windows/NSIS; CodeQL [49575415575](https://github.com/Lvc4br/SFI/actions/runs/49575415575) também passou.
 - O job Desktop gerou o instalador NSIS como artefato de CI. Isso não é assinatura, release, instalação real nem homologação Windows/WebView2.
 - Issues #22 (homologação Desktop), #47 (proxy/rate limit operacional) e #156 (proteção da main) continuam abertas. Não há staging homologado, backup/restore operacional comprovado ou release V1.0.0.
+
+
+---
+
+## Atualização de engenharia — 23/12/2026
+
+- Main após integração da PR #254: `b8c138b7870dab7d480d9360187a1afacdb14f2d`; a PR #254 reaplicou Vite 8.4.4 e o lockfile correspondente sobre a main atual. CI, Browser Session E2E e CodeQL da PR passaram antes do merge.
+- Main após integração da PR #255: `616871f6d958846c1b870ecd9a624cdda030740e`; a PR adicionou `docs/VERSIONING.md` e `CHANGELOG.md`, com SemVer, política de RC e gates de release.
+- PR #251 foi fechada como substituída pela #254; seu histórico foi preservado sem merge.
+- Checks da PR #255 (CI com seis jobs, Browser Session E2E e CodeQL) passaram no HEAD antes da integração. A CI pós-merge disparada após a sequência de merges ainda estava em execução na última consulta: Web, PDF Parser e Worker concluídos com sucesso; API, PDF Sandbox, Desktop Windows e CodeQL ainda em andamento. Não declarar CI pós-merge concluída até nova verificação.
+- O job Desktop da PR #254 compilou e publicou artefato NSIS no runner Windows. Instalação limpa, upgrade, execução WebView2, sessão, uninstall, assinatura e validação em Windows 10/11 reais continuam pendentes na issue #22.
+- A versão pública permanece em desenvolvimento (manifesto raiz ainda em `0.1.0`). A política SemVer está integrada; não iniciar tag `v1.0.0` nem declarar release estável antes dos gates A–E. A preparação de `1.0.0-rc.1` também deve aguardar CI pós-merge verde e a revisão do escopo de release.
+- Staging continua não provisionado/não homologado: o projeto Vercel localizado não comprova vínculo Git nem ambiente Preview; os projetos Neon listados têm branches históricas arquivadas e não devem ser reativadas por tentativa. Não foram criados recursos faturáveis nem alterados bancos.
+- Permanecem bloqueios externos: autorização GitHub↔Vercel e provisionamento de recursos isolados de staging (#47); homologação Desktop física (#22); ruleset de proteção da main por administrador (#156); backup/restore operacional em ambiente isolado.
+- Decisão: **SFI ainda não está finalizado para release estável**. O código e a governança documental avançaram, mas os gates operacionais não têm evidência suficiente. Não usar produção para suprir staging nem executar testes financeiros reais.

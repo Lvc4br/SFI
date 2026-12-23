@@ -176,3 +176,24 @@ A inspeção de catálogo das duas branches mostra somente um subconjunto antigo
 7. Só então executar rate limit, backup/restore e jornadas end-to-end.
 
 **Estado após esta verificação:** nenhum recurso foi criado, reativado ou alterado; nenhuma variável, secret, migration ou deployment foi modificado. Staging continua **não provisionado/não homologado** e a issue #47 permanece aberta.
+
+
+---
+
+## Snapshot de validação automatizada — 23/12/2026
+
+A PR #256 (fix/staging-requires-smtp-sandbox) endureceu a configuração fail-closed de staging e adicionou testes negativos para SMTP, storage privado, CIDRs de proxy e importação PDF. O HEAD validado é 8d3b990d7b998b8894cabb15cb37b3947cbaf405.
+
+Workflows da PR concluídos com sucesso:
+
+- CI [51375177820](https://github.com/Lvc4br/SFI/actions/runs/51375177820): seis jobs aprovados — API, Web, Worker, PDF Parser, PDF Sandbox e Desktop Windows. O job API executou testes, smoke test de migrations, provisionamento de roles de menor privilégio e verificação de RLS. O job Desktop Windows construiu e publicou o artefato NSIS.
+- Browser Session E2E [51375177829](https://github.com/Lvc4br/SFI/actions/runs/51375177829): sucesso.
+- CodeQL [51375177863](https://github.com/Lvc4br/SFI/actions/runs/51375177863): sucesso.
+
+A PR permanece aberta e não foi integrada. Esses resultados comprovam somente validação automatizada no CI. Não comprovam SMTP sandbox real, CIDRs/proxy reais, staging isolado, instalação em Windows 10/11, assinatura do instalador ou backup/restore operacional.
+
+### Estado de homologação externa
+
+Os bloqueios descritos neste runbook permanecem: autorização GitHub↔Vercel para criar Preview Git-linked do SFI; provisionamento explícito de PostgreSQL, storage, SMTP e secrets isolados; obtenção dos CIDRs oficiais do proxy; testes operacionais em staging; instalação e ciclo de vida em Windows real; backup e restauração em ambiente isolado; e ruleset administrativo para main.
+
+Nenhum recurso de infraestrutura foi criado ou reativado nesta validação. As branches Neon arquivadas permanecem intocadas. Não houve deployment, merge ou release.

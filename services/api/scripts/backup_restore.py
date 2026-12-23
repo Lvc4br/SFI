@@ -11,9 +11,9 @@ import stat
 import subprocess
 import sys
 import tempfile
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Sequence
 
 
 class SafetyError(RuntimeError):

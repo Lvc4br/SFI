@@ -123,7 +123,7 @@ def backup(archive: Path) -> dict[str, object]:
         manifest_tmp = Path(manifest_tmp_name)
         try:
             with os.fdopen(manifest_fd, "w", encoding="utf-8") as manifest_file:
-                manifest_file.write(json.dumps(manifest, indent=2, sort_keys=True) + "\\n")
+                manifest_file.write(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
             os.replace(temporary, archive)
             try:
                 os.replace(manifest_tmp, manifest_path)

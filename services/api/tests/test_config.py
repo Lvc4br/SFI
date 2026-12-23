@@ -162,6 +162,10 @@ def _valid_staging_settings(**overrides):
         "jwt_secret_key": "staging-secret-key-with-more-than-32-bytes",
         "cors_origins": "https://staging.sfi.example.com",
         "frontend_base_url": "https://staging.sfi.example.com",
+        "smtp_host": "smtp.sandbox.example.com",
+        "smtp_username": "sfi-staging",
+        "smtp_password": "staging-smtp-password",
+        "smtp_from_email": "no-reply@staging.sfi.example.com",
         **overrides,
     }
     return Settings(**values)
@@ -191,6 +195,13 @@ def test_staging_settings_accept_isolated_secure_configuration():
         ({"cors_origins": "http://staging.sfi.example.com"}, "Todas as origens CORS devem ser URLs HTTPS explícitas em staging"),
         ({"frontend_base_url": "http://staging.sfi.example.com"}, "SFI_FRONTEND_BASE_URL deve ser uma URL HTTPS em staging"),
         ({"quote_adapter_mode": "sandbox"}, "SFI_QUOTE_ADAPTER_MODE deve permanecer disabled em staging"),
+        ({"smtp_host": None}, "Configuração SMTP sandbox é obrigatória em staging"),
+        ({"smtp_username": None}, "Configuração SMTP sandbox é obrigatória em staging"),
+        ({"smtp_password": None}, "Configuração SMTP sandbox é obrigatória em staging"),
+        ({"smtp_from_email": None}, "Configuração SMTP sandbox é obrigatória em staging"),
+        ({"smtp_port": 0}, "SFI_SMTP_PORT deve estar entre 1 e 65535"),
+        ({"smtp_use_ssl": True}, "Escolha SMTP SSL ou STARTTLS, não ambos"),
+        ({"smtp_starttls": False}, "SMTP deve usar SSL ou STARTTLS em staging"),
     ],
 )
 def test_staging_settings_reject_unsafe_configuration(overrides, message):

@@ -109,7 +109,7 @@ class Settings(BaseSettings):
             self.storage_access_key_id,
             self.storage_secret_access_key,
         )
-        if any(configured_storage_values) and not all(
+        if environment != "staging" and any(configured_storage_values) and not all(
             value and value.strip() for value in storage_values
         ):
             raise ValueError(

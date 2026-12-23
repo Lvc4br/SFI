@@ -23,7 +23,8 @@ Executar a partir de services/api:
 
     python scripts/backup_restore.py backup --archive /caminho-seguro/sfi-staging.dump
     python scripts/backup_restore.py verify --archive /caminho-seguro/sfi-staging.dump
-    python scripts/backup_restore.py restore --archive /caminho-seguro/sfi-staging.dump --confirm-isolated-target\n    python scripts/backup_restore.py validate
+    python scripts/backup_restore.py restore --archive /caminho-seguro/sfi-staging.dump --confirm-isolated-target
+    python scripts/backup_restore.py validate
 
 O backup usa formato custom do pg_dump, sem owner/ACL, gera manifesto com tamanho, timestamp e SHA-256 e não sobrescreve arquivos. verify compara hash/tamanho e executa pg_restore --list sem conexão com banco.
 

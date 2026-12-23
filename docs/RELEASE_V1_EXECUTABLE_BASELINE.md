@@ -162,3 +162,14 @@ A PR #198 integrou a política de navegação restrita. A homologação manual W
 - Staging continua não provisionado/não homologado: o projeto Vercel localizado não comprova vínculo Git nem ambiente Preview; os projetos Neon listados têm branches históricas arquivadas e não devem ser reativadas por tentativa. Não foram criados recursos faturáveis nem alterados bancos.
 - Permanecem bloqueios externos: autorização GitHub↔Vercel e provisionamento de recursos isolados de staging (#47); homologação Desktop física (#22); ruleset de proteção da main por administrador (#156); backup/restore operacional em ambiente isolado.
 - Decisão: **SFI ainda não está finalizado para release estável**. O código e a governança documental avançaram, mas os gates operacionais não têm evidência suficiente. Não usar produção para suprir staging nem executar testes financeiros reais.
+
+
+## Fechamento da CI pós-merge e tentativa de provisionamento — 23/12/2026
+
+- A CI pós-merge da main `3928448eae02d9754a9e81e20db2af2325ac2cc9` concluiu com sucesso nos seis jobs: API, Web, Worker, PDF Parser, PDF Sandbox e Desktop Windows. Execução: https://github.com/Lvc4br/SFI/actions/runs/51228676361.
+- CodeQL pós-merge também concluiu com sucesso: https://github.com/Lvc4br/SFI/actions/runs/51228676555.
+- A tentativa de criar um projeto Vercel separado `sfi-staging-web`, vinculado ao GitHub e sem deploy automático, foi recusada pela API: a integração GitHub não está instalada no time Vercel. O contexto do time mostra plano Hobby e nenhum projeto SFI vinculado ao GitHub. Nenhum deployment foi criado.
+- Portanto, staging não foi provisionado. O banco/storage/SMTP de staging, proxy/CIDRs reais e backup/restore hospedado continuam sem evidência. Nenhum compute Neon foi criado e branches históricas não foram reativadas.
+- Issues #22 e #47 receberam comentários com os resultados atuais. A issue #156 continua dependente de permissão administrativa para configurar ruleset; a branch main permanece sem proteção e rulesets seguem vazios.
+- A CI Desktop em `windows-latest` passou, mas não equivale a instalação em Windows 10/11 físico, nem valida WebView2 real, upgrade, uninstall ou assinatura. Os itens manuais da issue #22 permanecem abertos.
+- **Status final deste ciclo:** validação automatizada de main concluída; release estável bloqueada por ambiente staging/integrações, testes físicos Windows, assinatura, backup/restore e governança administrativa. Não criar `v1.0.0` até que essas evidências sejam anexadas.

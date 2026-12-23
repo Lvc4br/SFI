@@ -173,3 +173,16 @@ A PR #198 integrou a política de navegação restrita. A homologação manual W
 - Issues #22 e #47 receberam comentários com os resultados atuais. A issue #156 continua dependente de permissão administrativa para configurar ruleset; a branch main permanece sem proteção e rulesets seguem vazios.
 - A CI Desktop em `windows-latest` passou, mas não equivale a instalação em Windows 10/11 físico, nem valida WebView2 real, upgrade, uninstall ou assinatura. Os itens manuais da issue #22 permanecem abertos.
 - **Status final deste ciclo:** validação automatizada de main concluída; release estável bloqueada por ambiente staging/integrações, testes físicos Windows, assinatura, backup/restore e governança administrativa. Não criar `v1.0.0` até que essas evidências sejam anexadas.
+
+
+## Atualização final de CI e artefato — 23/12/2026
+
+- Main auditada: `8f741dc1607f78d0ba9743979d8ddd87bed330d3`.
+- CI pós-merge [51343090090](https://github.com/Lvc4br/SFI/actions/runs/51343090090): os seis jobs concluíram com sucesso — API/PostgreSQL, Web, Worker, PDF Parser, PDF Sandbox e Desktop Windows/NSIS.
+- CodeQL [51343090236](https://github.com/Lvc4br/SFI/actions/runs/51343090236): análise Python/TypeScript concluída com sucesso.
+- Artefato NSIS de CI: `SFI-Desktop-NSIS-8f741dc1607f78d0ba9743979d8ddd87bed330d3`, 2.068.476 bytes, SHA-256 `43a4d804477359beb629d1f17b79899ea8b7890e7080d0cd8c5ff62df19670bb`. [Workflow e artefato](https://github.com/Lvc4br/SFI/actions/runs/51343090090). Expiração informada pelo GitHub: 06/01/2027.
+- A revalidação confirmou nenhuma PR aberta e nenhum ruleset configurado (`GET /repos/Lvc4br/SFI/rulesets` retornou `[]`). A leitura de branch protection foi negada à integração conectada (HTTP 403); a configuração segue exigindo owner/admin.
+- O contexto Vercel do time `Etec_estudantes` (plano Hobby) continua sem projeto Git-linked para `Lvc4br/SFI`; a listagem de integrações instaladas no time não retornou configurações. Nenhum projeto, deployment, banco ou compute foi criado nesta rodada.
+- As issues #22, #47 e #156 receberam comentários com evidências e limitações desta revalidação.
+
+**Limite de validação:** CI e artefato não equivalem a staging, teste de proxy real, backup/restore operacional, instalação física Windows 10/11, WebView2 real, upgrade/uninstall ou assinatura. Nenhuma dessas etapas foi marcada como concluída. A V1.0.0 permanece bloqueada até os gates A–E terem evidências operacionais.

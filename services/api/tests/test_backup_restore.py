@@ -233,7 +233,12 @@ def test_validate_restored_database_checks_schema_rls_and_card_reversal_guards(m
     assert "0042_card_purchase_rev_integrity" in query
     assert "relforcerowsecurity" in query
     assert "sfi_user_isolation" in query
-    assert "trg_cc_purchase_reversal_complete" in query
+    assert "pg_get_expr(p.polqual, p.polrelid)" in query
+    assert "pg_get_expr(p.polwithcheck, p.polrelid)" in query
+    assert "credit_card_purchase_reversal_allocations" in query
+    assert "credit_card_purchase_reversals" in query
+    assert "t.tgenabled <> 'D'" in query
+    assert "con.condeferrable AND con.condeferred" in query
     assert result["validated"] is True
     assert result["tenant_rls_tables_checked"] == 12
 

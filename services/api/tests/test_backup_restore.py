@@ -1,5 +1,6 @@
 import os
 import stat
+from pathlib import Path
 
 import pytest
 
@@ -180,12 +181,10 @@ def test_backup_cleans_archive_when_manifest_publish_fails(tmp_path, monkeypatch
             raise OSError("simulated manifest publication failure")
         return real_replace(source, destination)
 
-    from pathlib import Path
-
     monkeypatch.setattr(backup_restore, "_run", fake_run)
     monkeypatch.setattr(backup_restore.os, "replace", fail_manifest_replace)
 
-    with pytest.raises(OSError, match="manifest publication"):
+    with pytest.raises(SafetyError, match="manifesto; backup incompleto removido"):
         backup_restore.backup(archive)
 
     assert not archive.exists()

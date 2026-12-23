@@ -158,3 +158,57 @@ def test_restore_refuses_nonempty_database_before_restore(tmp_path, monkeypatch)
         backup_restore.restore(archive, confirm_isolated_target=True)
 
     assert not any(command[0] == "pg_restore" and "--dbname" in command for command in commands)
+
+
+
+def test_backup_cleans_archive_when_manifest_publish_fails(tmp_path, monkeypatch):
+    from scripts import backup_restore
+
+    archive = tmp_path / "backup.dump"
+    monkeypatch.setattr(backup_restore, "_validate_libpq_environment", lambda: {"PGDATABASE": "sfi_staging"})
+    real_replace = backup_restore.os.replace
+    replace_calls = 0
+
+    def fake_run(command, *, env):
+        Path(command[command.index("--file") + 1]).write_bytes(b"valid-dump")
+        return ""
+
+    def fail_manifest_replace(source, destination):
+        nonlocal replace_calls
+        replace_calls += 1
+        if replace_calls == 2:
+            raise OSError("simulated manifest publication failure")
+        return real_replace(source, destination)
+
+    from pathlib import Path
+
+    monkeypatch.setattr(backup_restore, "_run", fake_run)
+    monkeypatch.setattr(backup_restore.os, "replace", fail_manifest_replace)
+
+    with pytest.raises(OSError, match="manifest publication"):
+        backup_restore.backup(archive)
+
+    assert not archive.exists()
+    assert not _manifest_path(archive).exists()
+    assert not list(tmp_path.glob("*.tmp"))
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_backup_cleans_temporary_archive_when_dump_fails(tmp_path, monkeypatch):
+    from scripts import backup_restore
+
+    archive = tmp_path / "backup.dump"
+    monkeypatch.setattr(backup_restore, "_validate_libpq_environment", lambda: {"PGDATABASE": "sfi_staging"})
+
+    def fail_dump(command, *, env):
+        raise SafetyError("simulated pg_dump failure")
+
+    monkeypatch.setattr(backup_restore, "_run", fail_dump)
+
+    with pytest.raises(SafetyError, match="pg_dump failure"):
+        backup_restore.backup(archive)
+
+    assert not archive.exists()
+    assert not _manifest_path(archive).exists()
+    assert not list(tmp_path.glob("*.tmp"))
+    assert not list(tmp_path.glob(".*.tmp"))

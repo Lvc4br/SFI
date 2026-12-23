@@ -230,7 +230,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="action", required=True)
     for action in ("backup", "verify", "restore", "validate"):
         command = commands.add_parser(action)
-        command.add_argument("--archive", type=Path, required=True)
+        if action != "validate":
+            command.add_argument("--archive", type=Path, required=True)
         if action == "restore":
             command.add_argument("--confirm-isolated-target", action="store_true")
     args = parser.parse_args(argv)

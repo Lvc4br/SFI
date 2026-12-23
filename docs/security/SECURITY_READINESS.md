@@ -146,3 +146,17 @@ A suíte inclui testes unitários de CSRF (`test_session_security.py`), autentic
 6. Configurar e verificar ruleset de `main` com permissão administrativa; bloquear force-push/deleção e exigir checks obrigatórios adequados ao fluxo de mantenedor.
 
 **Conclusão:** o código contém controles e testes relevantes, mas staging, homologação operacional, restauração real, teste físico Windows e proteção administrativa de `main` continuam sem evidência de conclusão nesta revisão.
+
+
+## Retificação de evidências — 22/12/2026, após CI
+
+Esta seção atualiza os estados transitórios registrados acima; mantém-se o histórico para auditoria.
+
+- A CI do commit `d975f84799071eb59456e102e84ad91948f18fc4` concluiu com sucesso em todos os seis jobs: `api`, `web`, `worker`, `pdf-parser`, `pdf-sandbox` e `desktop-windows`.
+- A atualização documental #252 foi integrada por squash no commit `22368da30fd72e0f6525f80c0b15372d756512aa`. A CI pós-merge desse commit também concluiu com sucesso nos seis jobs acima.
+- Os nove checks observados no head da PR #251 concluíram com sucesso (incluindo CodeQL e Browser Session E2E). Entretanto, a PR segue aberta e não mergeável: branch divergente, 3 commits à frente e 5 atrás de `main`; o merge-base permanece `bc1e75fd7ae09f185a049c27542842b38e05a6ef`. O diff envolve `apps/web/package.json`, `pnpm-lock.yaml` e `.github/workflows/ci.yml`. A sincronização e a regeneração do lockfile ainda são necessárias; não presumir que checks do head antigo validem a combinação com a main atual.
+- A consulta atual de proteção da branch confirmou `protected=false` e `protection.enabled=false`; a consulta de rulesets continua vazia. A proteção de `main` está desativada/não configurada, e depende de ação administrativa no GitHub.
+- O artefato NSIS da execução `51139162528` continua disponível e comprova somente build automatizado. Instalação, upgrade, desinstalação e execução em Windows 10/11 físicos permanecem pendentes.
+- Staging continua não provisionado/não homologado. As branches Neon consultadas permanecem arquivadas; o projeto Vercel encontrado não foi aceito como staging. Nenhum recurso de produção foi alterado nem compute novo criado.
+
+**Estado após a retificação:** CI principal aprovada; PR #251, staging, homologação real, backup/restore e proteção de `main` permanecem bloqueadores de release.

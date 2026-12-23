@@ -117,10 +117,21 @@ def backup(archive: Path) -> dict[str, object]:
             "size_bytes": temporary.stat().st_size,
             "sha256": _sha256(temporary),
         }
-        os.replace(temporary, archive)
-        manifest_tmp = manifest_path.with_name(manifest_path.name + ".tmp")
-        manifest_tmp.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        os.replace(manifest_tmp, manifest_path)
+        manifest_fd, manifest_tmp_name = tempfile.mkstemp(
+            prefix=f".{manifest_path.name}.", suffix=".tmp", dir=manifest_path.parent,
+        )
+        manifest_tmp = Path(manifest_tmp_name)
+        try:
+            with os.fdopen(manifest_fd, "w", encoding="utf-8") as manifest_file:
+                manifest_file.write(json.dumps(manifest, indent=2, sort_keys=True) + "\\n")
+            os.replace(temporary, archive)
+            try:
+                os.replace(manifest_tmp, manifest_path)
+            except OSError:
+                archive.unlink(missing_ok=True)
+                raise
+        finally:
+            manifest_tmp.unlink(missing_ok=True)
         return manifest
     finally:
         temporary.unlink(missing_ok=True)

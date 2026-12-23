@@ -177,10 +177,58 @@ def restore(archive: Path, *, confirm_isolated_target: bool) -> dict[str, object
     }
 
 
+def validate_restored_database() -> dict[str, object]:
+    """Validate schema revision and tenant-RLS protections after an isolated restore."""
+    env = _validate_libpq_environment(restore=True)
+    tenant_tables = [
+        "users", "accounts", "categories", "transactions", "transfers", "budgets",
+        "recurrences", "revoked_access_tokens", "refresh_tokens", "shopping_lists",
+        "shopping_list_items", "transfer_reversals",
+    ]
+    table_values = ", ".join(f"'{name}'" for name in tenant_tables)
+    query = (
+        "SELECT "
+        "COALESCE((SELECT version_num = '0042_card_purchase_rev_integrity' "
+        "FROM alembic_version LIMIT 1), false) "
+        "AND NOT EXISTS ("
+        "SELECT expected.table_name "
+        f"FROM unnest(ARRAY[{table_values}]) AS expected(table_name) "
+        "LEFT JOIN pg_class c ON c.relname = expected.table_name "
+        "AND c.relnamespace = current_schema()::regnamespace "
+        "LEFT JOIN pg_policy p ON p.polrelid = c.oid "
+        "AND p.polname = 'sfi_user_isolation' "
+        "WHERE c.oid IS NULL OR NOT c.relrowsecurity "
+        "OR NOT c.relforcerowsecurity OR p.oid IS NULL"
+        ") "
+        "AND to_regprocedure('sfi_validate_card_purchase_reversal_allocation()') IS NOT NULL "
+        "AND to_regprocedure('sfi_validate_card_purchase_reversal_complete()') IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM pg_trigger "
+        "WHERE tgname = 'trg_cc_purchase_reversal_allocation_valid' AND NOT tgisinternal) "
+        "AND EXISTS (SELECT 1 FROM pg_trigger "
+        "WHERE tgname = 'trg_cc_purchase_reversal_complete' AND NOT tgisinternal)"
+    )
+    result = _run([
+        "psql", "--no-password", "--no-psqlrc", "--tuples-only", "--no-align",
+        "--set", "ON_ERROR_STOP=1", "--command", query,
+    ], env=env)
+    if result.strip().casefold() != "t":
+        raise SafetyError(
+            "Validação pós-restore falhou: revisão Alembic, RLS/forçamento/policy "
+            "ou integridade de estornos de cartão ausente."
+        )
+    return {
+        "validated": True,
+        "target_database": env["PGDATABASE"],
+        "alembic_revision": "0042_card_purchase_rev_integrity",
+        "tenant_rls_tables_checked": len(tenant_tables),
+        "card_reversal_integrity": True,
+    }
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    for action in ("backup", "verify", "restore"):
+    for action in ("backup", "verify", "restore", "validate"):
         command = commands.add_parser(action)
         command.add_argument("--archive", type=Path, required=True)
         if action == "restore":
@@ -191,8 +239,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = backup(args.archive)
         elif args.action == "verify":
             result = verify(args.archive)
-        else:
+        elif args.action == "restore":
             result = restore(args.archive, confirm_isolated_target=args.confirm_isolated_target)
+        else:
+            result = validate_restored_database()
     except SafetyError as exc:
         print(f"ERRO: {exc}", file=sys.stderr)
         return 2

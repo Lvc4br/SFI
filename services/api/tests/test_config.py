@@ -111,6 +111,8 @@ def test_production_settings_reject_unsafe_configuration(overrides, message):
 def test_development_settings_keep_local_defaults():
     settings = Settings()
     assert settings.environment == "development"
+    assert settings.storage_endpoint_url is None
+    assert settings.storage_region == "us-east-1"
     assert settings.parsed_cors_origins == ["http://localhost:5173"]
 
 
@@ -162,6 +164,17 @@ def _valid_staging_settings(**overrides):
         "jwt_secret_key": "staging-secret-key-with-more-than-32-bytes",
         "cors_origins": "https://staging.sfi.example.com",
         "frontend_base_url": "https://staging.sfi.example.com",
+        # TEST-NET fixture only; never use this reserved range as a real proxy CIDR.
+        "trusted_proxy_ips": "192.0.2.0/24",
+        "smtp_host": "smtp.sandbox.example.com",
+        "smtp_username": "sfi-staging",
+        "smtp_password": "staging-smtp-password",
+        "smtp_from_email": "no-reply@staging.sfi.example.com",
+        "storage_endpoint_url": "https://storage.sandbox.example.com",
+        "storage_bucket": "sfi-staging-private",
+        "storage_region": "us-east-1",
+        "storage_access_key_id": "staging-storage-key",
+        "storage_secret_access_key": "staging-storage-secret",
         **overrides,
     }
     return Settings(**values)
@@ -191,6 +204,28 @@ def test_staging_settings_accept_isolated_secure_configuration():
         ({"cors_origins": "http://staging.sfi.example.com"}, "Todas as origens CORS devem ser URLs HTTPS explícitas em staging"),
         ({"frontend_base_url": "http://staging.sfi.example.com"}, "SFI_FRONTEND_BASE_URL deve ser uma URL HTTPS em staging"),
         ({"quote_adapter_mode": "sandbox"}, "SFI_QUOTE_ADAPTER_MODE deve permanecer disabled em staging"),
+        ({"pdf_import_enabled": True}, "SFI_PDF_IMPORT_ENABLED deve permanecer false em staging até homologação completa"),
+        ({"trusted_proxy_ips": ""}, "SFI_TRUSTED_PROXY_IPS deve listar CIDRs oficiais do proxy em staging"),
+        ({"trusted_proxy_ips": "   "}, "SFI_TRUSTED_PROXY_IPS deve listar CIDRs oficiais do proxy em staging"),
+        ({"trusted_proxy_ips": "192.0.2.0/24,"}, "SFI_TRUSTED_PROXY_IPS contém uma entrada CIDR vazia"),
+        ({"trusted_proxy_ips": "0.0.0.0/0"}, "SFI_TRUSTED_PROXY_IPS não pode confiar em toda a internet"),
+        ({"smtp_host": None}, "Configuração SMTP sandbox é obrigatória em staging"),
+        ({"smtp_username": None}, "Configuração SMTP sandbox é obrigatória em staging"),
+        ({"smtp_password": None}, "Configuração SMTP sandbox é obrigatória em staging"),
+        ({"smtp_from_email": None}, "Configuração SMTP sandbox é obrigatória em staging"),
+        ({"smtp_host": "   "}, "Configuração SMTP sandbox é obrigatória em staging"),
+        ({"smtp_username": "  "}, "Configuração SMTP sandbox é obrigatória em staging"),
+        ({"smtp_password": " "}, "Configuração SMTP sandbox é obrigatória em staging"),
+        ({"smtp_from_email": " "}, "Configuração SMTP sandbox é obrigatória em staging"),
+        ({"smtp_port": 0}, "SFI_SMTP_PORT deve estar entre 1 e 65535"),
+        ({"smtp_use_ssl": True}, "Escolha SMTP SSL ou STARTTLS, não ambos"),
+        ({"smtp_starttls": False}, "SMTP deve usar SSL ou STARTTLS em staging"),
+        ({"storage_endpoint_url": None}, "Storage privado exclusivo é obrigatório em staging"),
+        ({"storage_bucket": None}, "Storage privado exclusivo é obrigatório em staging"),
+        ({"storage_region": " "}, "Storage privado exclusivo é obrigatório em staging"),
+        ({"storage_access_key_id": None}, "Storage privado exclusivo é obrigatório em staging"),
+        ({"storage_secret_access_key": None}, "Storage privado exclusivo é obrigatório em staging"),
+        ({"storage_endpoint_url": "http://storage.sandbox.example.com"}, "SFI_STORAGE_ENDPOINT_URL deve usar HTTPS em staging e produção"),
     ],
 )
 def test_staging_settings_reject_unsafe_configuration(overrides, message):

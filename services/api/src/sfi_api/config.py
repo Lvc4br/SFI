@@ -65,7 +65,12 @@ class Settings(BaseSettings):
     @field_validator("trusted_proxy_ips")
     @classmethod
     def validate_trusted_proxy_ips(cls, value: str) -> str:
-        for item in value.split(","):
+        entries = value.split(",")
+        if value.strip() and any(not item.strip() for item in entries):
+            raise ValueError(
+                "SFI_TRUSTED_PROXY_IPS contém uma entrada CIDR vazia."
+            )
+        for item in entries:
             network_value = item.strip()
             if network_value:
                 network = ipaddress.ip_network(network_value, strict=False)
@@ -90,13 +95,38 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_settings(self):
         # The field validator parses trusted proxy networks in every environment.
-        storage_values = (self.storage_endpoint_url, self.storage_bucket, self.storage_access_key_id, self.storage_secret_access_key)
-        if any(storage_values) and not all(storage_values):
-            raise ValueError("Configuração de storage exige endpoint, bucket e ambas as credenciais.")
+        storage_values = (
+            self.storage_endpoint_url,
+            self.storage_bucket,
+            self.storage_region,
+            self.storage_access_key_id,
+            self.storage_secret_access_key,
+        )
+        environment = self.environment.strip().lower()
+        configured_storage_values = (
+            self.storage_endpoint_url,
+            self.storage_bucket,
+            self.storage_access_key_id,
+            self.storage_secret_access_key,
+        )
+        if environment != "staging" and any(configured_storage_values) and not all(
+            value and value.strip() for value in storage_values
+        ):
+            raise ValueError(
+                "Configuração de storage exige endpoint, bucket, região e ambas as credenciais."
+            )
+        if environment == "staging" and not all(
+            value and value.strip() for value in storage_values
+        ):
+            raise ValueError(
+                "Storage privado exclusivo é obrigatório em staging."
+            )
         if self.storage_endpoint_url:
             storage_endpoint = urlsplit(self.storage_endpoint_url)
-            if storage_endpoint.scheme != "https" and self.environment.strip().lower() == "production":
-                raise ValueError("SFI_STORAGE_ENDPOINT_URL deve usar HTTPS em produção.")
+            if storage_endpoint.scheme != "https" and environment in {"staging", "production"}:
+                raise ValueError(
+                    "SFI_STORAGE_ENDPOINT_URL deve usar HTTPS em staging e produção."
+                )
             if not storage_endpoint.netloc or storage_endpoint.query or storage_endpoint.fragment:
                 raise ValueError("SFI_STORAGE_ENDPOINT_URL inválida.")
         if self.session_cookie_samesite == "none" and not self.session_cookie_secure:
@@ -105,12 +135,37 @@ class Settings(BaseSettings):
             r"[a-z_][a-z0-9_]*", self.database_runtime_role
         ):
             raise ValueError("SFI_DATABASE_RUNTIME_ROLE contém um identificador inválido.")
-        environment = self.environment.strip().lower()
         if environment == "staging":
+            if not self.parsed_trusted_proxy_networks:
+                raise ValueError(
+                    "SFI_TRUSTED_PROXY_IPS deve listar CIDRs oficiais do proxy em staging."
+                )
             if self.quote_adapter_mode != "disabled":
                 raise ValueError(
                     "SFI_QUOTE_ADAPTER_MODE deve permanecer disabled em staging."
                 )
+            if self.pdf_import_enabled:
+                raise ValueError(
+                    "SFI_PDF_IMPORT_ENABLED deve permanecer false em staging até homologação completa."
+                )
+            if not all(
+                value and value.strip()
+                for value in (
+                    self.smtp_host,
+                    self.smtp_username,
+                    self.smtp_password,
+                    self.smtp_from_email,
+                )
+            ):
+                raise ValueError(
+                    "Configuração SMTP sandbox é obrigatória em staging."
+                )
+            if not 1 <= self.smtp_port <= 65535:
+                raise ValueError("SFI_SMTP_PORT deve estar entre 1 e 65535.")
+            if self.smtp_use_ssl and self.smtp_starttls:
+                raise ValueError("Escolha SMTP SSL ou STARTTLS, não ambos.")
+            if not self.smtp_use_ssl and not self.smtp_starttls:
+                raise ValueError("SMTP deve usar SSL ou STARTTLS em staging.")
             if not self.database_url:
                 raise ValueError("SFI_DATABASE_URL é obrigatória em staging.")
             database = urlsplit(self.database_url)
@@ -200,7 +255,8 @@ class Settings(BaseSettings):
         if self.jwt_algorithm != "HS256":
             raise ValueError("SFI_JWT_ALGORITHM deve ser HS256 em produção.")
         if not all(
-            (
+            value and value.strip()
+            for value in (
                 self.smtp_host,
                 self.smtp_username,
                 self.smtp_password,

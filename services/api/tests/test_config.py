@@ -204,6 +204,7 @@ def test_staging_settings_accept_isolated_secure_configuration():
         ({"cors_origins": "http://staging.sfi.example.com"}, "Todas as origens CORS devem ser URLs HTTPS explícitas em staging"),
         ({"frontend_base_url": "http://staging.sfi.example.com"}, "SFI_FRONTEND_BASE_URL deve ser uma URL HTTPS em staging"),
         ({"quote_adapter_mode": "sandbox"}, "SFI_QUOTE_ADAPTER_MODE deve permanecer disabled em staging"),
+        ({"pdf_import_enabled": True}, "SFI_PDF_IMPORT_ENABLED deve permanecer false em staging até homologação completa"),
         ({"trusted_proxy_ips": ""}, "SFI_TRUSTED_PROXY_IPS deve listar CIDRs oficiais do proxy em staging"),
         ({"trusted_proxy_ips": "   "}, "SFI_TRUSTED_PROXY_IPS deve listar CIDRs oficiais do proxy em staging"),
         ({"trusted_proxy_ips": "192.0.2.0/24,"}, "SFI_TRUSTED_PROXY_IPS contém uma entrada CIDR vazia"),

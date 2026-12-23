@@ -144,6 +144,10 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "SFI_QUOTE_ADAPTER_MODE deve permanecer disabled em staging."
                 )
+            if self.pdf_import_enabled:
+                raise ValueError(
+                    "SFI_PDF_IMPORT_ENABLED deve permanecer false em staging até homologação completa."
+                )
             if not all(
                 value and value.strip()
                 for value in (

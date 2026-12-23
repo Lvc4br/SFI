@@ -5,12 +5,14 @@ Todas as mudanças relevantes do SFI serão registradas aqui. O formato segue as
 ## [Unreleased]
 
 ### Added
+- Política de versionamento SemVer, fluxo de release candidate e critérios de bloqueio documentados em `docs/VERSIONING.md`.
 
 ### Changed
+- Aplicação Web atualizada para Vite 8.4.4 com lockfile pnpm correspondente.
 
 ### Fixed
 
 ### Security
+- Baseline de prontidão de segurança e evidências pós-CI documentadas; homologação operacional permanece pendente.
 
 ### Removed
-

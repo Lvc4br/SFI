@@ -166,6 +166,11 @@ def _valid_staging_settings(**overrides):
         "smtp_username": "sfi-staging",
         "smtp_password": "staging-smtp-password",
         "smtp_from_email": "no-reply@staging.sfi.example.com",
+        "storage_endpoint_url": "https://storage.sandbox.example.com",
+        "storage_bucket": "sfi-staging-private",
+        "storage_region": "us-east-1",
+        "storage_access_key_id": "staging-storage-key",
+        "storage_secret_access_key": "staging-storage-secret",
         **overrides,
     }
     return Settings(**values)
@@ -206,6 +211,12 @@ def test_staging_settings_accept_isolated_secure_configuration():
         ({"smtp_port": 0}, "SFI_SMTP_PORT deve estar entre 1 e 65535"),
         ({"smtp_use_ssl": True}, "Escolha SMTP SSL ou STARTTLS, não ambos"),
         ({"smtp_starttls": False}, "SMTP deve usar SSL ou STARTTLS em staging"),
+        ({"storage_endpoint_url": None}, "Storage privado exclusivo é obrigatório em staging"),
+        ({"storage_bucket": None}, "Storage privado exclusivo é obrigatório em staging"),
+        ({"storage_region": " "}, "Storage privado exclusivo é obrigatório em staging"),
+        ({"storage_access_key_id": None}, "Storage privado exclusivo é obrigatório em staging"),
+        ({"storage_secret_access_key": None}, "Storage privado exclusivo é obrigatório em staging"),
+        ({"storage_endpoint_url": "http://storage.sandbox.example.com"}, "SFI_STORAGE_ENDPOINT_URL deve usar HTTPS em staging e produção"),
     ],
 )
 def test_staging_settings_reject_unsafe_configuration(overrides, message):

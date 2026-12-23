@@ -211,3 +211,41 @@ def test_backup_cleans_temporary_archive_when_dump_fails(tmp_path, monkeypatch):
     assert not _manifest_path(archive).exists()
     assert not list(tmp_path.glob("*.tmp"))
     assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_validate_restored_database_checks_schema_rls_and_card_reversal_guards(monkeypatch):
+    from scripts import backup_restore
+
+    monkeypatch.setattr(
+        backup_restore, "_validate_libpq_environment",
+        lambda *, restore=False: {"PGDATABASE": "sfi_restore_validation"},
+    )
+    commands = []
+
+    def fake_run(command, *, env):
+        commands.append(list(command))
+        return "t"
+
+    monkeypatch.setattr(backup_restore, "_run", fake_run)
+    result = backup_restore.validate_restored_database()
+
+    query = commands[0][commands[0].index("--command") + 1]
+    assert "0042_card_purchase_rev_integrity" in query
+    assert "relforcerowsecurity" in query
+    assert "sfi_user_isolation" in query
+    assert "trg_cc_purchase_reversal_complete" in query
+    assert result["validated"] is True
+    assert result["tenant_rls_tables_checked"] == 12
+
+
+def test_validate_restored_database_fails_closed_on_missing_guards(monkeypatch):
+    from scripts import backup_restore
+
+    monkeypatch.setattr(
+        backup_restore, "_validate_libpq_environment",
+        lambda *, restore=False: {"PGDATABASE": "sfi_restore_validation"},
+    )
+    monkeypatch.setattr(backup_restore, "_run", lambda command, *, env: "f")
+
+    with pytest.raises(SafetyError, match="Validação pós-restore falhou"):
+        backup_restore.validate_restored_database()

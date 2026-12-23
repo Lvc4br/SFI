@@ -155,7 +155,7 @@ def restore(archive: Path, *, confirm_isolated_target: bool) -> dict[str, object
     if count.strip() != "0":
         raise SafetyError("Banco de destino não está vazio; restauração bloqueada.")
     _run([
-        "pg_restore", "--no-password", "--exit-on-error", "--no-owner", "--no-acl",
+        "pg_restore", "--no-password", "--exit-on-error", "--single-transaction", "--no-owner", "--no-acl",
         "--dbname", env["PGDATABASE"], str(archive),
     ], env=env)
     return {

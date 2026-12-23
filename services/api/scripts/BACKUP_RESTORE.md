@@ -23,7 +23,7 @@ Executar a partir de services/api:
 
     python scripts/backup_restore.py backup --archive /caminho-seguro/sfi-staging.dump
     python scripts/backup_restore.py verify --archive /caminho-seguro/sfi-staging.dump
-    python scripts/backup_restore.py restore --archive /caminho-seguro/sfi-staging.dump --confirm-isolated-target
+    python scripts/backup_restore.py restore --archive /caminho-seguro/sfi-staging.dump --confirm-isolated-target\n    python scripts/backup_restore.py validate
 
 O backup usa formato custom do pg_dump, sem owner/ACL, gera manifesto com tamanho, timestamp e SHA-256 e não sobrescreve arquivos. verify compara hash/tamanho e executa pg_restore --list sem conexão com banco.
 
@@ -33,7 +33,7 @@ O restore valida manifesto e arquivo, exige confirmação explícita, verifica q
 
 - SHA-256 prova integridade do arquivo em relação ao manifesto, não autenticidade contra adulteração conjunta dos dois arquivos.
 - O utilitário não configura retenção, criptografia em repouso, cópia off-site, monitoramento nem PITR gerenciado.
-- Após restore, validar alembic_version, contagens, RLS, roles, constraints, índices e jornadas sintéticas.
+- Após restore, execute `validate` com as mesmas credenciais isoladas: verifica a revisão Alembic 0042, RLS/force/policy nas 12 tabelas tenant e funções/triggers de integridade dos estornos de cartão. A validação não substitui contagens, roles, constraints, índices e jornadas sintéticas.
 - Registrar revisão Git, versões PostgreSQL, início/fim, tamanho, hash, RPO/RTO medidos e responsável.
 - Nunca apontar estas operações para produção. Um ensaio em staging não autoriza restore em produção.
 

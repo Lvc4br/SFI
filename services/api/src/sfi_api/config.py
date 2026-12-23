@@ -98,7 +98,13 @@ class Settings(BaseSettings):
             self.storage_secret_access_key,
         )
         environment = self.environment.strip().lower()
-        if any(storage_values) and not all(
+        configured_storage_values = (
+            self.storage_endpoint_url,
+            self.storage_bucket,
+            self.storage_access_key_id,
+            self.storage_secret_access_key,
+        )
+        if any(configured_storage_values) and not all(
             value and value.strip() for value in storage_values
         ):
             raise ValueError(

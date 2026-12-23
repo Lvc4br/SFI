@@ -111,6 +111,8 @@ def test_production_settings_reject_unsafe_configuration(overrides, message):
 def test_development_settings_keep_local_defaults():
     settings = Settings()
     assert settings.environment == "development"
+    assert settings.storage_endpoint_url is None
+    assert settings.storage_region == "us-east-1"
     assert settings.parsed_cors_origins == ["http://localhost:5173"]
 
 

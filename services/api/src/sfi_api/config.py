@@ -65,7 +65,12 @@ class Settings(BaseSettings):
     @field_validator("trusted_proxy_ips")
     @classmethod
     def validate_trusted_proxy_ips(cls, value: str) -> str:
-        for item in value.split(","):
+        entries = value.split(",")
+        if value.strip() and any(not item.strip() for item in entries):
+            raise ValueError(
+                "SFI_TRUSTED_PROXY_IPS contém uma entrada CIDR vazia."
+            )
+        for item in entries:
             network_value = item.strip()
             if network_value:
                 network = ipaddress.ip_network(network_value, strict=False)
@@ -131,6 +136,10 @@ class Settings(BaseSettings):
         ):
             raise ValueError("SFI_DATABASE_RUNTIME_ROLE contém um identificador inválido.")
         if environment == "staging":
+            if not self.parsed_trusted_proxy_networks:
+                raise ValueError(
+                    "SFI_TRUSTED_PROXY_IPS deve listar CIDRs oficiais do proxy em staging."
+                )
             if self.quote_adapter_mode != "disabled":
                 raise ValueError(
                     "SFI_QUOTE_ADAPTER_MODE deve permanecer disabled em staging."

@@ -33,7 +33,7 @@ dev = [
 packages = ["src/sfi_api"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 testpaths = ["tests"]
 
 [tool.ruff]

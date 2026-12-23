@@ -90,3 +90,71 @@ def test_manifest_detects_modified_archive(tmp_path):
     )
     with pytest.raises(SafetyError, match="Integridade"):
         _read_and_verify_manifest(archive)
+
+
+
+def test_restore_uses_single_transaction_for_atomicity(tmp_path, monkeypatch):
+    from scripts import backup_restore
+
+    pgpass = tmp_path / "pgpass"
+    _set_pgpass(pgpass)
+    for key, value in {
+        "SFI_RESTORE_TARGET_ENVIRONMENT": "isolated",
+        "PGHOST": "restore-db.internal",
+        "PGDATABASE": "sfi_restore_atomic",
+        "PGUSER": "restore_user",
+        "PGPASSFILE": str(pgpass),
+        "PGSSLMODE": "require",
+    }.items():
+        monkeypatch.setenv(key, value)
+
+    archive = tmp_path / "backup.dump"
+    archive.write_bytes(b"archive")
+    monkeypatch.setattr(backup_restore, "_read_and_verify_manifest", lambda _: {"sha256": "abc"})
+    commands = []
+
+    def fake_run(command, *, env):
+        commands.append(list(command))
+        if command[0] == "psql":
+            return "0"
+        return ""
+
+    monkeypatch.setattr(backup_restore, "_run", fake_run)
+    result = backup_restore.restore(archive, confirm_isolated_target=True)
+
+    restore_command = next(command for command in commands if command[0] == "pg_restore" and "--dbname" in command)
+    assert "--single-transaction" in restore_command
+    assert result["restored"] is True
+
+
+def test_restore_refuses_nonempty_database_before_restore(tmp_path, monkeypatch):
+    from scripts import backup_restore
+
+    pgpass = tmp_path / "pgpass"
+    _set_pgpass(pgpass)
+    for key, value in {
+        "SFI_RESTORE_TARGET_ENVIRONMENT": "isolated",
+        "PGHOST": "restore-db.internal",
+        "PGDATABASE": "sfi_restore_nonempty",
+        "PGUSER": "restore_user",
+        "PGPASSFILE": str(pgpass),
+        "PGSSLMODE": "require",
+    }.items():
+        monkeypatch.setenv(key, value)
+
+    archive = tmp_path / "backup.dump"
+    archive.write_bytes(b"archive")
+    monkeypatch.setattr(backup_restore, "_read_and_verify_manifest", lambda _: {"sha256": "abc"})
+    commands = []
+
+    def fake_run(command, *, env):
+        commands.append(list(command))
+        if command[0] == "psql":
+            return "3"
+        return ""
+
+    monkeypatch.setattr(backup_restore, "_run", fake_run)
+    with pytest.raises(SafetyError, match="não está vazio"):
+        backup_restore.restore(archive, confirm_isolated_target=True)
+
+    assert not any(command[0] == "pg_restore" and "--dbname" in command for command in commands)

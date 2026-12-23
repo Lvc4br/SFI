@@ -142,9 +142,15 @@ def restore(archive: Path, *, confirm_isolated_target: bool) -> dict[str, object
         "psql", "--no-password", "--no-psqlrc", "--tuples-only", "--no-align",
         "--set", "ON_ERROR_STOP=1",
         "--command",
-        "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
-        "WHERE n.nspname NOT IN ('pg_catalog','information_schema') "
-        "AND c.relkind IN ('r','p','v','m','S','f')",
+        "SELECT "
+        "(SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+        "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema') + "
+        "(SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+        "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema') + "
+        "(SELECT count(*) FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace "
+        "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema') + "
+        "(SELECT count(*) FROM pg_namespace WHERE nspname !~ '^pg_' "
+        "AND nspname NOT IN ('information_schema','public'))",
     ], env=env)
     if count.strip() != "0":
         raise SafetyError("Banco de destino não está vazio; restauração bloqueada.")

@@ -127,9 +127,9 @@ def backup(archive: Path) -> dict[str, object]:
             os.replace(temporary, archive)
             try:
                 os.replace(manifest_tmp, manifest_path)
-            except OSError:
+            except OSError as exc:
                 archive.unlink(missing_ok=True)
-                raise
+                raise SafetyError("Falha ao publicar manifesto; backup incompleto removido.") from exc
         finally:
             manifest_tmp.unlink(missing_ok=True)
         return manifest
